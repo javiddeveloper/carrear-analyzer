@@ -1,0 +1,27 @@
+package com.careear.analyzer.data.reviews
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+/** Plain HTTP GET for sites that serve their content as static HTML/JSON. */
+class HttpClient(
+    private val client: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .build(),
+) {
+    suspend fun get(url: String): String = withContext(Dispatchers.IO) {
+        val request = Request.Builder().url(url)
+            .header("User-Agent", "Mozilla/5.0 (Linux; Android) CareearAnalyzer")
+            .header("Accept-Language", "fa-IR,fa;q=0.9")
+            .build()
+        client.newCall(request).execute().use { res ->
+            if (!res.isSuccessful) throw IOException("HTTP ${res.code}")
+            res.body?.string() ?: throw IOException("پاسخ خالی")
+        }
+    }
+}

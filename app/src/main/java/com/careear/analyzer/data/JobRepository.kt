@@ -1,0 +1,58 @@
+package com.careear.analyzer.data
+
+import android.view.View
+import com.careear.analyzer.data.adapter.JobSiteAdapter
+import com.careear.analyzer.data.cache.JsonCache
+import com.careear.analyzer.data.cache.Loaded
+import com.careear.analyzer.data.model.JobDetail
+import com.careear.analyzer.data.model.JobPage
+import com.careear.analyzer.data.model.JobPosting
+import com.careear.analyzer.data.remote.WebPageLoader
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * Single entry point for job search and ad details. It talks to sites only through their
+ * [JobSiteAdapter]s, always returns the shared models, and serves the cached copy first.
+ */
+class JobRepository(
+    private val loader: WebPageLoader,
+    private val cache: JsonCache,
+    adapters: List<JobSiteAdapter>,
+) {
+    private val adapters = adapters.associateBy { it.site.id }
+
+    /** Site ids waiting for the user to pass a security check. */
+    val sitesNeedingVerification: StateFlow<Set<String>> = loader.sitesNeedingVerification
+
+    fun isSupported(siteId: String) = siteId in adapters
+
+    fun search(siteId: String, query: String, page: Int): Flow<Loaded<JobPage>> {
+        val adapter = adapters[siteId] ?: error("No adapter for $siteId")
+        return cache.cachedThenFresh(searchKey(siteId, query, page), JobPage.serializer()) {
+            adapter.adapt(loader.extract(adapter.site, adapter.searchUrl(query, page), adapter.extractionScript))
+        }
+    }
+
+    /**
+     * First page straight from the site (no cached copy), also stored in the cache so the app
+     * shows it next time. For background checks: a security check fails instead of waiting.
+     */
+    suspend fun fetchFirstPage(siteId: String, query: String): JobPage {
+        val adapter = adapters[siteId] ?: error("No adapter for $siteId")
+        val raw = loader.extract(adapter.site, adapter.searchUrl(query, 1), adapter.extractionScript, interactive = false)
+        return adapter.adapt(raw).also { cache.put(searchKey(siteId, query, 1), JobPage.serializer(), it) }
+    }
+
+    private fun searchKey(siteId: String, query: String, page: Int) = "search:$siteId:${query.trim().lowercase()}:$page"
+
+    fun detail(job: JobPosting): Flow<Loaded<JobDetail>> {
+        val adapter = adapters[job.siteId] ?: error("No adapter for ${job.siteId}")
+        return cache.cachedThenFresh("detail:${job.siteId}:${job.id}", JobDetail.serializer()) {
+            adapter.adaptDetail(loader.extract(adapter.site, job.url, adapter.detailScript), job)
+        }
+    }
+
+    /** View the user interacts with to pass a site's security check. Main thread only. */
+    fun verificationView(siteId: String): View = loader.viewFor(adapters.getValue(siteId).site)
+}

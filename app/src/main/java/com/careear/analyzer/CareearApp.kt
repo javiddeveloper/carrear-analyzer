@@ -1,0 +1,95 @@
+package com.careear.analyzer
+
+import android.app.Application
+import android.webkit.CookieManager
+import android.webkit.WebSettings
+import androidx.room.Room
+import coil.ImageLoader
+import coil.ImageLoaderFactory
+import okhttp3.OkHttpClient
+import com.careear.analyzer.data.AccountStore
+import com.careear.analyzer.data.SearchHistoryStore
+import com.careear.analyzer.data.watch.WatchStore
+import com.careear.analyzer.work.JobAlerts
+import kotlinx.coroutines.flow.MutableStateFlow
+import com.careear.analyzer.data.JobRepository
+import com.careear.analyzer.data.adapter.jobinja.JobinjaAdapter
+import com.careear.analyzer.data.adapter.jobvision.JobvisionAdapter
+import com.careear.analyzer.data.cache.CacheDatabase
+import com.careear.analyzer.data.cache.JsonCache
+import com.careear.analyzer.data.remote.WebPageLoader
+import com.careear.analyzer.data.reviews.HttpClient
+import com.careear.analyzer.data.reviews.ReviewRepository
+import com.careear.analyzer.data.reviews.tajrobegithub.TajrobeGithubAdapter
+import com.careear.analyzer.data.reviews.tajrobewiki.TajrobewikiAdapter
+
+/** Manual dependency container; one instance of each shared object for the whole app. */
+class AppContainer(private val app: Application) {
+    val accountStore = AccountStore(app)
+    val searchHistory = SearchHistoryStore(app)
+    val watchStore = WatchStore(app)
+
+    /** A search to open, e.g. from a new-ads notification; the search screen consumes it. */
+    val openQuery = MutableStateFlow<String?>(null)
+
+    /** Turns new-ad alerts for a search on/off and (un)schedules the background check. */
+    fun setWatched(query: String, on: Boolean) {
+        watchStore.setWatched(query, on)
+        JobAlerts.sync(app, watchStore.watched.value.isNotEmpty())
+    }
+
+    private val cache = JsonCache(
+        Room.databaseBuilder(app, CacheDatabase::class.java, "cache.db")
+            .fallbackToDestructiveMigration()
+            .build()
+            .cache()
+    )
+    private val http = HttpClient()
+
+    val jobRepository = JobRepository(
+        loader = WebPageLoader(app),
+        cache = cache,
+        // Register new job-site adapters (e-Estekhdam, IranTalent, ...) here.
+        adapters = listOf(JobinjaAdapter(), JobvisionAdapter()),
+    )
+
+    val reviewRepository = ReviewRepository(
+        cache = cache,
+        adapters = listOf(TajrobewikiAdapter(http), TajrobeGithubAdapter(http)),
+    )
+}
+
+class CareearApp : Application(), ImageLoaderFactory {
+    lateinit var container: AppContainer
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        container = AppContainer(this)
+        JobAlerts.createChannel(this)
+        // Re-register in case the schedule was lost (e.g. app data restored); KEEP leaves a running one alone.
+        JobAlerts.sync(this, container.watchStore.watched.value.isNotEmpty())
+    }
+
+    /**
+     * Logos are loaded with the WebView's cookies and user agent, so images on sites behind a
+     * security check (e.g. Jobinja) load once the user has passed it in the app.
+     */
+    override fun newImageLoader(): ImageLoader {
+        val userAgent = runCatching { WebSettings.getDefaultUserAgent(this) }.getOrNull()
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val req = chain.request()
+                val cookies = runCatching { CookieManager.getInstance().getCookie(req.url.toString()) }.getOrNull()
+                chain.proceed(
+                    req.newBuilder().apply {
+                        if (!cookies.isNullOrEmpty()) header("Cookie", cookies)
+                        if (userAgent != null) header("User-Agent", userAgent)
+                    }.build()
+                )
+            }
+            .build()
+        // Keep logos on disk even when the site says not to, so they show offline too.
+        return ImageLoader.Builder(this).okHttpClient(client).respectCacheHeaders(false).crossfade(true).build()
+    }
+}

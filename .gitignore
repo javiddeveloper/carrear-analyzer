@@ -6,3 +6,8 @@ local.properties
 *.iml
 .DS_Store
 .kotlin/
+
+# Release signing (never commit)
+keystore.properties
+*.jks
+*.keystore

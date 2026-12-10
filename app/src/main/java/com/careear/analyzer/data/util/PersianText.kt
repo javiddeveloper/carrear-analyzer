@@ -1,0 +1,120 @@
+package com.careear.analyzer.data.util
+
+import java.util.Calendar
+import java.util.TimeZone
+
+/** Helpers for Persian text: digits, Jalali dates and company-name matching. */
+object PersianText {
+
+    private val MONTHS = listOf(
+        "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
+        "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند",
+    )
+
+    /** Persian/Arabic-Indic digits and decimal separator to ASCII. */
+    fun toLatinDigits(s: String): String = buildString(s.length) {
+        for (c in s) append(
+            when (c) {
+                in '۰'..'۹' -> '0' + (c - '۰')
+                in '٠'..'٩' -> '0' + (c - '٠')
+                '٫' -> '.'
+                '٬' -> ','
+                else -> c
+            }
+        )
+    }
+
+    /** "۸ آذر ۱۴۰۵" → epoch millis (UTC midnight), or null if it isn't such a date. */
+    fun parseJalaliText(text: String): Long? {
+        val m = Regex("""(\d{1,2})\s+(\S+)\s+(\d{4})""").find(toLatinDigits(text)) ?: return null
+        val month = MONTHS.indexOf(m.groupValues[2].replace('ي', 'ی')) + 1
+        if (month == 0) return null
+        return jalaliToEpochMillis(m.groupValues[3].toInt(), month, m.groupValues[1].toInt())
+    }
+
+    /** Jalali (Persian calendar) date → epoch millis at UTC midnight. */
+    fun jalaliToEpochMillis(jy: Int, jm: Int, jd: Int): Long {
+        val (gy, gm, gd) = jalaliToGregorian(jy, jm, jd)
+        return Calendar.getInstance(TimeZone.getTimeZone("UTC")).run {
+            clear()
+            set(gy, gm - 1, gd)
+            timeInMillis
+        }
+    }
+
+    /** Epoch millis → "۲۰ مهر ۱۴۰۵" (Tehran time). */
+    fun formatJalali(epochMillis: Long): String {
+        val c = Calendar.getInstance(TimeZone.getTimeZone("Asia/Tehran")).apply { timeInMillis = epochMillis }
+        val (jy, jm, jd) = gregorianToJalali(c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH))
+        return toPersianDigits("$jd ${MONTHS[jm - 1]} $jy")
+    }
+
+    fun toPersianDigits(s: String): String = buildString(s.length) {
+        for (c in s) append(if (c in '0'..'9') '۰' + (c - '0') else c)
+    }
+
+    /** Standard Gregorian → Jalali conversion (same algorithm as jalaali-js). */
+    fun gregorianToJalali(gy: Int, gm: Int, gd: Int): Triple<Int, Int, Int> {
+        val gDm = intArrayOf(0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334)
+        val gy2 = if (gm > 2) gy + 1 else gy
+        var days = 355666 + 365 * gy + (gy2 + 3) / 4 - (gy2 + 99) / 100 + (gy2 + 399) / 400 + gd + gDm[gm - 1]
+        var jy = -1595 + 33 * (days / 12053)
+        days %= 12053
+        jy += 4 * (days / 1461)
+        days %= 1461
+        if (days > 365) {
+            jy += (days - 1) / 365
+            days = (days - 1) % 365
+        }
+        val jm = if (days < 186) 1 + days / 31 else 7 + (days - 186) / 30
+        val jd = 1 + if (days < 186) days % 31 else (days - 186) % 30
+        return Triple(jy, jm, jd)
+    }
+
+    /** Standard Jalali → Gregorian conversion (same algorithm as jalaali-js). */
+    fun jalaliToGregorian(jy0: Int, jm: Int, jd: Int): Triple<Int, Int, Int> {
+        val jy = jy0 + 1595
+        var days = -355668 + 365 * jy + (jy / 33) * 8 + ((jy % 33) + 3) / 4 + jd +
+            if (jm < 7) (jm - 1) * 31 else (jm - 7) * 30 + 186
+        var gy = 400 * (days / 146097)
+        days %= 146097
+        if (days > 36524) {
+            days--
+            gy += 100 * (days / 36524)
+            days %= 36524
+            if (days >= 365) days++
+        }
+        gy += 4 * (days / 1461)
+        days %= 1461
+        if (days > 365) {
+            gy += (days - 1) / 365
+            days = (days - 1) % 365
+        }
+        var gd = days + 1
+        val leap = (gy % 4 == 0 && gy % 100 != 0) || gy % 400 == 0
+        val monthDays = intArrayOf(0, 31, if (leap) 29 else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
+        var gm = 0
+        while (gm < 13 && gd > monthDays[gm]) {
+            gd -= monthDays[gm]
+            gm++
+        }
+        return Triple(gy, gm, gd)
+    }
+
+    /** Lower-cased, Arabic letters unified, no spaces/ZWNJ/punctuation and no "شرکت"; for name matching. */
+    fun normalizeName(s: String): String = s.lowercase()
+        .replace('ي', 'ی').replace('ك', 'ک').replace('ة', 'ه')
+        .replace(Regex("""شرکت|گروه|company|co\.|ltd|inc"""), "")
+        .replace(Regex("""[\s‌‏\-_.,،|()\[\]"'«»]+"""), "")
+
+    /**
+     * Names to look a company up by. Job sites often write "نام فارسی | English Name";
+     * each part is tried on its own.
+     */
+    fun companyNameCandidates(company: String): List<String> =
+        (listOf(company) + company.split('|', '/'))
+            .map { it.replace(Regex("""\(.*?\)"""), "").trim() }
+            .filter { normalizeName(it).length >= 2 }
+            .distinctBy(::normalizeName)
+            .let { list -> if (list.size > 1) list.drop(1) + list.first() else list }
+}
