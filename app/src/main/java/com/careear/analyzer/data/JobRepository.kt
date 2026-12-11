@@ -44,6 +44,10 @@ class JobRepository(
         return adapter.adapt(raw).also { cache.put(searchKey(siteId, query, 1), JobPage.serializer(), it) }
     }
 
+    /** First results page as last cached, without going to the site. */
+    suspend fun cachedFirstPage(siteId: String, query: String): JobPage? =
+        cache.get(searchKey(siteId, query, 1), JobPage.serializer())?.value
+
     private fun searchKey(siteId: String, query: String, page: Int) = "search:$siteId:${query.trim().lowercase()}:$page"
 
     fun detail(job: JobPosting): Flow<Loaded<JobDetail>> {
@@ -51,6 +55,16 @@ class JobRepository(
         return cache.cachedThenFresh("detail:${job.siteId}:${job.id}", JobDetail.serializer()) {
             adapter.adaptDetail(loader.extract(adapter.site, job.url, adapter.detailScript), job)
         }
+    }
+
+    /**
+     * Reads an ad's page for a background check (no security check can be passed then) and
+     * caches it, so opening the ad from the notification shows it at once.
+     */
+    suspend fun fetchDetail(job: JobPosting): JobDetail {
+        val adapter = adapters[job.siteId] ?: error("No adapter for ${job.siteId}")
+        val raw = loader.extract(adapter.site, job.url, adapter.detailScript, interactive = false)
+        return adapter.adaptDetail(raw, job).also { cache.put("detail:${job.siteId}:${job.id}", JobDetail.serializer(), it) }
     }
 
     /** View the user interacts with to pass a site's security check. Main thread only. */

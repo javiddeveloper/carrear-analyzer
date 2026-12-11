@@ -5,6 +5,7 @@ import android.webkit.CookieManager
 import android.webkit.WebSettings
 import androidx.room.Room
 import coil.ImageLoader
+import com.careear.analyzer.data.model.JobPosting
 import coil.ImageLoaderFactory
 import okhttp3.OkHttpClient
 import com.careear.analyzer.data.AccountStore
@@ -34,6 +35,8 @@ class AppContainer(private val app: Application) {
 
     /** A search to open, e.g. from a new-ads notification; the search screen consumes it. */
     val openQuery = MutableStateFlow<String?>(null)
+    /** Ad to open, set when the user taps a new-ad notification. */
+    val openJob = MutableStateFlow<JobPosting?>(null)
 
     /** Turns new-ad alerts for a search on/off and (un)schedules the background check. */
     fun setWatched(query: String, on: Boolean) {

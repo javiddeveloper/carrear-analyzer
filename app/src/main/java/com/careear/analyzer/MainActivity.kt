@@ -27,11 +27,20 @@ class MainActivity : ComponentActivity() {
         handleIntent(intent)
     }
 
-    /** A new-ads notification carries the search to show. */
+    /** A new-ads notification carries the search to show, or a single ad to open. */
     private fun handleIntent(intent: Intent?) {
-        val query = intent?.getStringExtra(JobAlerts.EXTRA_QUERY) ?: return
+        intent ?: return
+        val container = (application as CareearApp).container
+        intent.getStringExtra(JobAlerts.EXTRA_JOB)?.let { json ->
+            intent.removeExtra(JobAlerts.EXTRA_JOB)
+            runCatching { JobDetailRoute(json).job }.getOrNull()?.let { job ->
+                container.watchStore.markOpened("${job.siteId}:${job.id}")
+                container.openJob.value = job
+            }
+        }
+        val query = intent.getStringExtra(JobAlerts.EXTRA_QUERY) ?: return
         intent.removeExtra(JobAlerts.EXTRA_QUERY)
-        (application as CareearApp).container.openQuery.value = query
+        container.openQuery.value = query
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -45,6 +54,13 @@ class MainActivity : ComponentActivity() {
                     val nav = rememberNavController()
                     val openQuery by (application as CareearApp).container.openQuery.collectAsState()
                     LaunchedEffect(openQuery) { if (openQuery != null) nav.popBackStack(SearchRoute, inclusive = false) }
+                    val openJob by (application as CareearApp).container.openJob.collectAsState()
+                    LaunchedEffect(openJob) {
+                        val job = openJob ?: return@LaunchedEffect
+                        nav.popBackStack(SearchRoute, inclusive = false)
+                        nav.navigate(JobDetailRoute(job))
+                        (application as CareearApp).container.openJob.value = null
+                    }
                     NavHost(nav, startDestination = SearchRoute) {
                         composable<SearchRoute> {
                             SearchScreen(onOpenJob = { nav.navigate(JobDetailRoute(it)) })
