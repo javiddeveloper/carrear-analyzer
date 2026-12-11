@@ -12,6 +12,7 @@ class AccountsViewModel(private val store: AccountStore) : ViewModel() {
 
     val sites: List<JobSite> = JobSites.all
     val connected: StateFlow<Set<String>> = store.connected
+    val guests: StateFlow<Set<String>> = store.guests
 
     /** Site whose login Custom Tab was opened; on return the user confirms whether it worked. */
     private val _pendingLogin = MutableStateFlow<JobSite?>(null)
@@ -31,10 +32,13 @@ class AccountsViewModel(private val store: AccountStore) : ViewModel() {
     fun onAppResumed(): Boolean = _pendingLogin.value != null && leftApp
 
     fun confirmLogin(success: Boolean) {
-        _pendingLogin.value?.let { if (success) store.setConnected(it.id, true) }
+        _pendingLogin.value?.let { if (success) store.connect(it.id, asGuest = false) }
         _pendingLogin.value = null
         leftApp = false
     }
 
-    fun disconnect(site: JobSite) = store.setConnected(site.id, false)
+    /** Connects without signing in: the site gets a search tab right away. */
+    fun connectAsGuest(site: JobSite) = store.connect(site.id, asGuest = true)
+
+    fun disconnect(site: JobSite) = store.disconnect(site.id)
 }

@@ -11,7 +11,7 @@ tags: [gf]
 - `data/cache/CacheDatabase.kt` — Room، جدول `cache(cache_key, json, saved_at)`، نسخهٔ ۱.
 - `data/cache/JsonCache.kt` — `Loaded.Cached`/`Loaded.Fresh`؛ `cachedThenFresh(key, serializer, fetch)`.
 - `data/SearchHistoryStore.kt` — prefs `search_history`، حداکثر ۱۲ جستجو، جدیدترین اول؛ `add`، `clear`.
-- `data/AccountStore.kt` — prefs `accounts`، کلید `connected_sites` (فقط تأیید کاربر).
+- `data/AccountStore.kt` — prefs `accounts`، کلید `connected_sites` (همهٔ سایت‌های وصل، فقط تأیید کاربر) و `guest_sites` (زیرمجموعهٔ وصل‌شده‌ها در حالت مهمان)؛ `connect(siteId, asGuest)`، `disconnect`.
 - `data/watch/WatchStore.kt` — prefs `watch`: `watched` (جستجوهای تحت نظر)، `seen` (آی‌دی‌های دیده‌شده به ازای `siteId|query`، حداکثر ۳۰۰)، `unopened` (`siteId:jobId` برای برچسب «جدید»). `diffAndRemember` بار اول فقط ثبت می‌کند و خالی برمی‌گرداند؛ `seed` نتایج فعلی را دیده‌شده می‌کند.
 
 ## وابستگی‌ها

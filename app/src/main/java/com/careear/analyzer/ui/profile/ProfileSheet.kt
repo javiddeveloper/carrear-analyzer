@@ -38,6 +38,7 @@ import com.careear.analyzer.ui.openInCustomTab
 fun ProfileSheet(vm: AccountsViewModel, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val connected by vm.connected.collectAsStateWithLifecycle()
+    val guests by vm.guests.collectAsStateWithLifecycle()
     val pending by vm.pendingLogin.collectAsStateWithLifecycle()
     var askConfirm by remember { mutableStateOf(false) }
 
@@ -50,7 +51,7 @@ fun ProfileSheet(vm: AccountsViewModel, onDismiss: () -> Unit) {
             Spacer(Modifier.height(20.dp))
             Text("توکن‌ها و اتصال حساب‌ها", style = MaterialTheme.typography.titleMedium)
             Text(
-                "ورود در Chrome انجام می‌شود؛ آگهی‌هایی که از اپ باز می‌کنید هم در Chrome باز می‌شوند و با همین حساب می‌توانید درخواست بدهید.",
+                "ورود با حساب در Chrome انجام می‌شود و با همان حساب می‌توانید رزومه بفرستید. در حالت مهمان بدون ورود جستجو می‌کنید؛ برای ارسال رزومه باید در خود سایت وارد شوید.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
@@ -60,10 +61,12 @@ fun ProfileSheet(vm: AccountsViewModel, onDismiss: () -> Unit) {
                 SiteRow(
                     site = site,
                     isConnected = site.id in connected,
+                    isGuest = site.id in guests,
                     onLogin = {
                         vm.onLoginStarted(site)
                         openInCustomTab(context, site.loginUrl)
                     },
+                    onGuest = { vm.connectAsGuest(site) },
                     onDisconnect = { vm.disconnect(site) },
                 )
             }
@@ -83,7 +86,14 @@ fun ProfileSheet(vm: AccountsViewModel, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun SiteRow(site: JobSite, isConnected: Boolean, onLogin: () -> Unit, onDisconnect: () -> Unit) {
+private fun SiteRow(
+    site: JobSite,
+    isConnected: Boolean,
+    isGuest: Boolean,
+    onLogin: () -> Unit,
+    onGuest: () -> Unit,
+    onDisconnect: () -> Unit,
+) {
     Row(
         Modifier.fillMaxWidth().padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -92,15 +102,22 @@ private fun SiteRow(site: JobSite, isConnected: Boolean, onLogin: () -> Unit, on
         Column(Modifier.weight(1f)) {
             Text(site.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
             Text(
-                if (isConnected) "متصل" else "متصل نیست",
+                when {
+                    !isConnected -> "متصل نیست"
+                    isGuest -> "متصل · مهمان"
+                    else -> "متصل با حساب"
+                },
                 style = MaterialTheme.typography.labelMedium,
                 color = if (isConnected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         if (isConnected) {
+            // A guest can still sign in later.
+            if (isGuest) TextButton(onClick = onLogin) { Text("ورود با حساب") }
             OutlinedButton(onClick = onDisconnect) { Text("قطع اتصال") }
         } else {
-            Button(onClick = onLogin) { Text("ورود") }
+            OutlinedButton(onClick = onGuest) { Text("مهمان") }
+            Button(onClick = onLogin) { Text("ورود با حساب") }
         }
     }
 }

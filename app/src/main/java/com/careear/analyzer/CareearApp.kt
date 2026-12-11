@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import com.careear.analyzer.data.JobRepository
 import com.careear.analyzer.data.adapter.eestekhdam.EEstekhdamAdapter
 import com.careear.analyzer.data.adapter.irantalent.IranTalentAdapter
+import com.careear.analyzer.data.adapter.karboom.KarboomAdapter
 import com.careear.analyzer.data.adapter.jobinja.JobinjaAdapter
 import com.careear.analyzer.data.adapter.jobvision.JobvisionAdapter
 import com.careear.analyzer.data.cache.CacheDatabase
@@ -52,7 +53,7 @@ class AppContainer(private val app: Application) {
         loader = WebPageLoader(app),
         cache = cache,
         // Register new job-site adapters (e-Estekhdam, IranTalent, ...) here.
-        adapters = listOf(JobinjaAdapter(), JobvisionAdapter(), EEstekhdamAdapter(), IranTalentAdapter()),
+        adapters = listOf(JobinjaAdapter(), JobvisionAdapter(), EEstekhdamAdapter(), KarboomAdapter(), IranTalentAdapter()),
     )
 
     val reviewRepository = ReviewRepository(

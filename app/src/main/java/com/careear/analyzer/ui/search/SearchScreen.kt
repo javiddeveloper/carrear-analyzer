@@ -171,7 +171,7 @@ fun SearchScreen(
                 EmptyState(
                     icon = Icons.Filled.AccountCircle,
                     title = "هنوز به هیچ سایتی وصل نشده‌اید",
-                    body = "از پروفایل وارد سایت‌های کاریابی شوید تا برای هر سایت یک تب جستجو ساخته شود.",
+                    body = "از پروفایل به سایت‌های کاریابی وصل شوید (با حساب یا مهمان) تا برای هر سایت یک تب جستجو ساخته شود.",
                     actionLabel = "اتصال حساب‌ها",
                     onAction = { showProfile = true },
                     modifier = Modifier.weight(1f),

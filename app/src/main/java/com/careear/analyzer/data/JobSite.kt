@@ -14,7 +14,8 @@ object JobSites {
     val JOBINJA = JobSite("jobinja", "جابینجا", "jobinja.ir", "https://jobinja.ir/login/user")
     val JOBVISION = JobSite("jobvision", "جاب‌ویژن", "jobvision.ir", "https://jobvision.ir/")
     val E_ESTEKHDAM = JobSite("e-estekhdam", "ای‌استخدام", "e-estekhdam.com", "https://www.e-estekhdam.com/")
+    val KARBOOM = JobSite("karboom", "کاربوم", "karboom.io", "https://karboom.io/account")
     val IRANTALENT = JobSite("irantalent", "ایران‌تلنت", "irantalent.com", "https://www.irantalent.com/")
 
-    val all = listOf(JOBINJA, JOBVISION, E_ESTEKHDAM, IRANTALENT)
+    val all = listOf(JOBINJA, JOBVISION, E_ESTEKHDAM, KARBOOM, IRANTALENT)
 }

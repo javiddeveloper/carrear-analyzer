@@ -27,7 +27,7 @@ UI (Compose) → ViewModel (`StateFlow`) → Repository → Adapter → منبع
 ## سرویس‌های بیرونی
 - jobinja.ir، jobvision.ir، e-estekhdam.com، irantalent.com — از طریق WebView (کوکی WebView برای لوگوها هم به Coil داده می‌شود)
 - tajrobewiki.com، tajrobe.github.io — HTTP مستقیم
-- ورود کاربر: Chrome Custom Tab؛ اپ کوکی Chrome را نمی‌بیند، پس «وصل بودن» فقط تأیید خود کاربر است (`AccountStore`)
+- ورود کاربر: Chrome Custom Tab؛ اپ کوکی Chrome را نمی‌بیند، پس «وصل بودن» فقط تأیید خود کاربر است (`AccountStore`)؛ حالت مهمان بدون ورود هم تب می‌سازد
 
 ## تصمیم‌های مهم
 - WebView به‌جای API چون سایت‌ها SPA هستند یا API عمومی ندارند؛ برای هر سایت یک WebView و یک Mutex.

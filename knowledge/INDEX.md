@@ -4,8 +4,8 @@ tags: [gf]
 ---
 # کاریابی (Careear Analyzer) — نقشهٔ پروژه
 
-اپ اندروید (Jetpack Compose، فارسی و راست‌به‌چپ) که آگهی‌های شغلی را هم‌زمان از چهار سایت ایرانی
-(جابینجا، جاب‌ویژن، ای‌استخدام، ایران‌تلنت) جستجو می‌کند و برای هر سایت یک تب نشان می‌دهد. صفحهٔ
+اپ اندروید (Jetpack Compose، فارسی و راست‌به‌چپ) که آگهی‌های شغلی را هم‌زمان از پنج سایت ایرانی
+(جابینجا، جاب‌ویژن، ای‌استخدام، کاربوم، ایران‌تلنت) جستجو می‌کند و برای هر سایت یک تب نشان می‌دهد. صفحهٔ
 جزئیات هر آگهی، تجربهٔ کارکنان شرکت را از tajrobewiki.com و tajrobe.github.io کنار آگهی می‌آورد.
 همه‌چیز در Room کش می‌شود (آفلاین کار می‌کند). جستجوهای «تحت نظر» هر ۲۰ دقیقه با WorkManager در
 پس‌زمینه بررسی می‌شوند و برای آگهی جدید اعلان می‌آید.
@@ -34,7 +34,7 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 
 ## ماژول‌ها
 - [[modules/app-core]] — `CareearApp`/`AppContainer`، `MainActivity`، ناوبری
-- [[modules/job-sites]] — مدل‌ها، Adapterهای چهار سایت، `WebPageLoader` و `JobRepository`
+- [[modules/job-sites]] — مدل‌ها، Adapterهای پنج سایت، `WebPageLoader` و `JobRepository`
 - [[modules/reviews]] — تجربهٔ کارکنان از tajrobewiki و tajrobe.github.io
 - [[modules/storage]] — کش Room، تاریخچهٔ جستجو، سایت‌های وصل‌شده، `WatchStore`
 - [[modules/alerts]] — بررسی دوره‌ای ۲۰ دقیقه‌ای با WorkManager و اعلان
