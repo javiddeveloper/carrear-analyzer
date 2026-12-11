@@ -7,12 +7,15 @@ import androidx.work.WorkerParameters
 import com.careear.analyzer.CareearApp
 import com.careear.analyzer.data.JobSites
 import com.careear.analyzer.data.model.JobPosting
+import com.careear.analyzer.data.util.PersianText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Background check: for each watched search and each connected site, read the newest page and
- * notify about ads that weren't there last time. A site that fails (network, security check,
+ * notify about new ads: ones that weren't there last time and whose posting time, when the card
+ * shows one, is at most [MAX_AGE_DAYS] days ago. The date check matters for sites that don't sort
+ * by date (Karboom), where an old ad can move onto the first page. A site that fails (network, security check,
  * timeout) is skipped until the next run.
  */
 class NewJobsWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
@@ -34,8 +37,9 @@ class NewJobsWorker(context: Context, params: WorkerParameters) : CoroutineWorke
                         continue
                     }
                     val fresh = c.watchStore.diffAndRemember(site.id, query, page.jobs.map { it.id }).toSet()
-                    newJobs += page.jobs.filter { it.id in fresh }
-                    Log.d(TAG, "${site.id} '$query': ${page.jobs.size} ads, ${fresh.size} new")
+                    val found = page.jobs.filter { it.id in fresh && isRecent(it) }
+                    newJobs += found
+                    Log.d(TAG, "${site.id} '$query': ${page.jobs.size} ads, ${fresh.size} unseen, ${found.size} new")
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -50,8 +54,14 @@ class NewJobsWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         return Result.success()
     }
 
+    /** Cards without a readable date (e-Estekhdam) count as recent: unseen is all we know. */
+    private fun isRecent(job: JobPosting): Boolean =
+        PersianText.postedAgeDays(job.postedAgo)?.let { it <= MAX_AGE_DAYS } ?: true
+
     private companion object {
         const val TAG = "NewJobsWorker"
+        /** «امروز», «دیروز» or «۲ روز پیش»; leaves room for a phone that was off for a while. */
+        const val MAX_AGE_DAYS = 2
         const val SITE_TIMEOUT_MS = 120_000L
     }
 }

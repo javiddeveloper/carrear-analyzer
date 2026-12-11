@@ -32,6 +32,27 @@ object PersianText {
         return jalaliToEpochMillis(m.groupValues[3].toInt(), month, m.groupValues[1].toInt())
     }
 
+    /**
+     * Age in days of a card's posting time as the sites show it: «امروز», «دیروز», «۳ روز پیش»,
+     * «۱ هفته قبل», «بیش از ۱ ماه قبل», «More Than a Month», or a date like «۸ آذر ۱۴۰۵».
+     * Null when there is no text or it can't be read.
+     */
+    fun postedAgeDays(text: String?, nowMillis: Long = System.currentTimeMillis()): Int? {
+        if (text.isNullOrBlank()) return null
+        val t = toLatinDigits(text).lowercase()
+        val n = Regex("""\d+""").find(t)?.value?.toIntOrNull() ?: 1
+        return when {
+            Regex("دقیقه|ساعت|لحظ|امروز|همین الان|today|minute|hour|just now").containsMatchIn(t) -> 0
+            Regex("دیروز|yesterday").containsMatchIn(t) -> 1
+            Regex("سال|year").containsMatchIn(t) -> 365 * n
+            // «بیش از ۱ ماه» / «More Than a Month»: at least a month.
+            Regex("ماه|month").containsMatchIn(t) -> 30 * n
+            Regex("هفته|week").containsMatchIn(t) -> 7 * n
+            Regex("روز|day").containsMatchIn(t) -> n
+            else -> parseJalaliText(text)?.let { ((nowMillis - it) / 86_400_000L).toInt().coerceAtLeast(0) }
+        }
+    }
+
     /** Jalali (Persian calendar) date → epoch millis at UTC midnight. */
     fun jalaliToEpochMillis(jy: Int, jm: Int, jd: Int): Long {
         val (gy, gm, gd) = jalaliToGregorian(jy, jm, jd)

@@ -32,3 +32,28 @@ class PersianTextTest {
         assertEquals(PersianText.normalizeName("كيميا"), PersianText.normalizeName("کیمیا"))
     }
 }
+
+class PostedAgeTest {
+    @Test fun relativePersianAndEnglish() {
+        assertEquals(0, PersianText.postedAgeDays("امروز"))
+        assertEquals(0, PersianText.postedAgeDays("۳ ساعت پیش"))
+        assertEquals(1, PersianText.postedAgeDays("دیروز"))
+        assertEquals(4, PersianText.postedAgeDays("۴ روز قبل"))
+        assertEquals(3, PersianText.postedAgeDays("3 روز پیش"))
+        assertEquals(14, PersianText.postedAgeDays("۲ هفته قبل"))
+        assertEquals(30, PersianText.postedAgeDays("بیش از ۱ ماه قبل"))
+        assertEquals(30, PersianText.postedAgeDays("More Than a Month"))
+        assertEquals(1, PersianText.postedAgeDays("Yesterday"))
+    }
+
+    @Test fun jalaliDate() {
+        val now = PersianText.jalaliToEpochMillis(1405, 9, 20)
+        assertEquals(5, PersianText.postedAgeDays("۱۵ آذر ۱۴۰۵", now))
+    }
+
+    @Test fun unknownOrMissing() {
+        assertNull(PersianText.postedAgeDays(null))
+        assertNull(PersianText.postedAgeDays(""))
+        assertNull(PersianText.postedAgeDays("فوری"))
+    }
+}

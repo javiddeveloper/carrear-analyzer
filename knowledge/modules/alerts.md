@@ -16,8 +16,10 @@ tags: [gf]
 [[modules/job-sites]]، [[modules/storage]]، [[modules/app-core]]؛ دکمهٔ زنگوله در [[modules/ui-search]]
 
 ## نکته‌ها
+- معیار «جدید»: شناسه در فهرست دیده‌شده‌ها نباشد **و** زمان انتشار کارت حداکثر ۲ روز باشد (`PersianText.postedAgeDays`، `MAX_AGE_DAYS`)؛ کارت بدون تاریخ (ای‌استخدام) فقط با شناسه سنجیده می‌شود. لازم برای کاربوم که بر اساس مرتبط بودن مرتب می‌کند.
 - اجرای اول فقط آگهی‌ها را ثبت می‌کند.
 - Force stop از تنظیمات، کار را تا باز شدن دوبارهٔ اپ متوقف می‌کند؛ Doze ممکن است اجرا را عقب بیندازد.
 - سایتی که بررسی امنیتی بخواهد در پس‌زمینه رد می‌شود.
+- اجرای دستی با `run -f` را WorkManager برای کار دوره‌ای قبل از موعد رد می‌کند («being executed before schedule»)؛ برای تست منتظر موعد بمانید.
 - اجرای دستی: `adb shell cmd jobscheduler run -f -n androidx.work.systemjobscheduler com.careear.analyzer <jobId>` (آی‌دی از `dumpsys jobscheduler`).
 - در تست ۲۰۲۶-۱۲-۱۱ در حالت kill سر موعد اجرا شد و اعلان «۳ آگهی جدید» آمد.
