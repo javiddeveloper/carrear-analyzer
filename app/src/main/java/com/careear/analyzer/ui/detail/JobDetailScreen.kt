@@ -1,5 +1,10 @@
 package com.careear.analyzer.ui.detail
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.OutlinedButton
+import com.careear.analyzer.ui.common.AppIcons
+import com.careear.analyzer.data.model.JobPosting
 import android.content.Intent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
@@ -80,6 +85,7 @@ import com.careear.analyzer.ui.openInCustomTab
 @Composable
 fun JobDetailScreen(
     onBack: () -> Unit,
+    onAnalyze: (JobPosting) -> Unit,
     vm: JobDetailViewModel = viewModel(factory = AppViewModels.Factory),
 ) {
     val detail by vm.detail.collectAsStateWithLifecycle()
@@ -110,14 +116,23 @@ fun JobDetailScreen(
         // The main action stays reachable on both tabs.
         bottomBar = {
             Surface(tonalElevation = 3.dp, shadowElevation = 8.dp) {
-                Button(
-                    onClick = { openInCustomTab(context, vm.job.url) },
-                    modifier = Modifier
+                Row(
+                    Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
-                        .heightIn(min = 52.dp),
-                ) { Text("مشاهده و ارسال رزومه در ${vm.site.name}") }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedButton(onClick = { onAnalyze(vm.job) }, modifier = Modifier.heightIn(min = 52.dp)) {
+                        Icon(AppIcons.Analytics, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("تحلیل")
+                    }
+                    Button(
+                        onClick = { openInCustomTab(context, vm.job.url) },
+                        modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                    ) { Text("ارسال رزومه در ${vm.site.name}") }
+                }
             }
         },
     ) { padding ->

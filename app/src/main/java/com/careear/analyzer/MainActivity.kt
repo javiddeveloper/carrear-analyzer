@@ -5,21 +5,59 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import com.careear.analyzer.ui.AboutRoute
+import com.careear.analyzer.ui.AlertsRoute
+import com.careear.analyzer.ui.AnalysisRoute
+import com.careear.analyzer.ui.JobAnalysisRoute
 import com.careear.analyzer.ui.JobDetailRoute
+import com.careear.analyzer.ui.ProfileRoute
+import com.careear.analyzer.ui.ResumeRoute
 import com.careear.analyzer.ui.SearchRoute
+import com.careear.analyzer.ui.alerts.AlertsScreen
+import com.careear.analyzer.ui.common.AppIcons
 import com.careear.analyzer.ui.detail.JobDetailScreen
+import com.careear.analyzer.ui.more.AboutScreen
+import com.careear.analyzer.ui.more.AnalysisScreen
+import com.careear.analyzer.ui.more.ResumeScreen
+import com.careear.analyzer.ui.profile.ProfileScreen
 import com.careear.analyzer.ui.search.SearchScreen
 import com.careear.analyzer.ui.theme.CareearAnalyzerTheme
 import com.careear.analyzer.work.JobAlerts
+
+/** A bottom-bar tab. */
+private data class TopLevel(val route: Any, val label: String, val icon: ImageVector)
+
+private val TABS = listOf(
+    TopLevel(SearchRoute, "جستجو", Icons.Filled.Search),
+    TopLevel(AnalysisRoute, "تحلیل‌ها", AppIcons.Analytics),
+    TopLevel(ProfileRoute, "پروفایل", Icons.Filled.AccountCircle),
+)
 
 class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
@@ -47,26 +85,79 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         handleIntent(intent)
+        val container = (application as CareearApp).container
         setContent {
             CareearAnalyzerTheme {
                 // The app is Persian-first, so lay out right-to-left regardless of device locale.
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     val nav = rememberNavController()
-                    val openQuery by (application as CareearApp).container.openQuery.collectAsState()
+                    val entry by nav.currentBackStackEntryAsState()
+                    val destination = entry?.destination
+                    // The bar shows only on the three top-level screens.
+                    val currentTab = TABS.firstOrNull { tab -> destination?.hasRoute(tab.route::class) == true }
+
+                    fun goTo(route: Any) = nav.navigate(route) {
+                        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+
+                    val openQuery by container.openQuery.collectAsState()
                     LaunchedEffect(openQuery) { if (openQuery != null) nav.popBackStack(SearchRoute, inclusive = false) }
-                    val openJob by (application as CareearApp).container.openJob.collectAsState()
+                    val openJob by container.openJob.collectAsState()
                     LaunchedEffect(openJob) {
                         val job = openJob ?: return@LaunchedEffect
                         nav.popBackStack(SearchRoute, inclusive = false)
                         nav.navigate(JobDetailRoute(job))
-                        (application as CareearApp).container.openJob.value = null
+                        container.openJob.value = null
                     }
-                    NavHost(nav, startDestination = SearchRoute) {
-                        composable<SearchRoute> {
-                            SearchScreen(onOpenJob = { nav.navigate(JobDetailRoute(it)) })
+
+                    // No insets of its own: the bar pads itself for the gesture area, and each
+                    // screen's own Scaffold handles the status bar.
+                    Scaffold(contentWindowInsets = WindowInsets(0), bottomBar = {
+                        if (currentTab != null) NavigationBar {
+                            TABS.forEach { tab ->
+                                NavigationBarItem(
+                                    selected = tab == currentTab,
+                                    onClick = { goTo(tab.route) },
+                                    icon = { Icon(tab.icon, contentDescription = null) },
+                                    label = { Text(tab.label) },
+                                )
+                            }
                         }
-                        composable<JobDetailRoute> {
-                            JobDetailScreen(onBack = { nav.popBackStack() })
+                    }) { padding ->
+                        NavHost(
+                            nav,
+                            startDestination = SearchRoute,
+                            // Inner screens have their own top bars; give them only the bar's space.
+                            modifier = Modifier.padding(padding).consumeWindowInsets(padding),
+                        ) {
+                            composable<SearchRoute> {
+                                SearchScreen(
+                                    onOpenJob = { nav.navigate(JobDetailRoute(it)) },
+                                    onOpenAlerts = { nav.navigate(AlertsRoute) },
+                                )
+                            }
+                            composable<AnalysisRoute> { AnalysisScreen() }
+                            composable<ProfileRoute> {
+                                ProfileScreen(
+                                    onOpenAlerts = { nav.navigate(AlertsRoute) },
+                                    onOpenResume = { nav.navigate(ResumeRoute) },
+                                    onOpenAbout = { nav.navigate(AboutRoute) },
+                                )
+                            }
+                            composable<JobDetailRoute> {
+                                JobDetailScreen(
+                                    onBack = { nav.popBackStack() },
+                                    onAnalyze = { nav.navigate(JobAnalysisRoute(it)) },
+                                )
+                            }
+                            composable<JobAnalysisRoute> { e ->
+                                AnalysisScreen(job = e.toRoute<JobAnalysisRoute>().job, onBack = { nav.popBackStack() })
+                            }
+                            composable<AlertsRoute> { AlertsScreen(onBack = { nav.popBackStack() }) }
+                            composable<ResumeRoute> { ResumeScreen(onBack = { nav.popBackStack() }) }
+                            composable<AboutRoute> { AboutScreen(onBack = { nav.popBackStack() }) }
                         }
                     }
                 }

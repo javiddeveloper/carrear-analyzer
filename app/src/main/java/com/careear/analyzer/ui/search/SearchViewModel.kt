@@ -72,7 +72,7 @@ class SearchViewModel(
     private val history: SearchHistoryStore,
     private val watchStore: WatchStore,
     private val openQuery: MutableStateFlow<String?>,
-    private val setWatched: (query: String, on: Boolean) -> Unit,
+    private val setWatched: (query: String, on: Boolean) -> Boolean,
 ) : ViewModel() {
 
     private val input = MutableStateFlow(Input())
@@ -140,13 +140,16 @@ class SearchViewModel(
      * Turns new-ad alerts for the shown search on or off. What is on screen now counts as seen,
      * so only ads published after this are announced.
      */
-    fun setWatching(on: Boolean) {
-        val q = input.value.submitted ?: return
+    fun setWatching(on: Boolean): Boolean {
+        val q = input.value.submitted ?: return false
+        if (on && !watchStore.isWatched(q) && watchStore.watched.value.size >= WatchStore.MAX_WATCHED) return false
         if (on) results.value.forEach { (siteId, r) ->
             if (r.query == q) watchStore.seed(siteId, q, r.pages[1]?.jobs.orEmpty().map { it.id })
         }
-        setWatched(q, on)
+        return setWatched(q, on)
     }
+
+    val intervalMinutes: StateFlow<Long> = watchStore.intervalMinutes
 
     fun onJobOpened(job: JobPosting) = watchStore.markOpened("${job.siteId}:${job.id}")
 

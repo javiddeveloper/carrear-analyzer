@@ -16,6 +16,8 @@ class SearchHistoryStore(context: Context) {
 
     fun clear() = save(emptyList())
 
+    fun remove(query: String) = save(_recent.value.filterNot { it.equals(query, ignoreCase = true) })
+
     private fun save(list: List<String>) {
         val next = list.take(MAX)
         prefs.edit().putString(KEY, JSONArray(next).toString()).apply()
@@ -29,6 +31,6 @@ class SearchHistoryStore(context: Context) {
 
     private companion object {
         const val KEY = "queries"
-        const val MAX = 12
+        const val MAX = 50
     }
 }

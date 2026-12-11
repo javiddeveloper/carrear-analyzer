@@ -87,11 +87,14 @@ import com.careear.analyzer.ui.common.InfoBanner
 import com.careear.analyzer.ui.common.VerificationOverlay
 import com.careear.analyzer.ui.profile.AccountsViewModel
 import com.careear.analyzer.ui.profile.ProfileSheet
+import com.careear.analyzer.data.watch.WatchStore
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchScreen(
     onOpenJob: (JobPosting) -> Unit,
+    /** Opens the notifications settings (used when the watched-search limit is reached). */
+    onOpenAlerts: () -> Unit,
     vm: SearchViewModel = viewModel(factory = AppViewModels.Factory),
     accountsVm: AccountsViewModel = viewModel(factory = AppViewModels.Factory),
 ) {
@@ -104,12 +107,21 @@ fun SearchScreen(
     val scope = rememberCoroutineScope()
 
     fun watchOn() {
-        vm.setWatching(true)
+        val ok = vm.setWatching(true)
         scope.launch {
-            snackbar.showSnackbar(
-                "هر ${JobAlerts.INTERVAL_MINUTES} دقیقه آگهی‌های جدید «${state.submittedQuery}» بررسی و اعلان می‌شود.",
-                withDismissAction = true,
-            )
+            if (ok) {
+                snackbar.showSnackbar(
+                    "هر ${vm.intervalMinutes.value} دقیقه آگهی‌های جدید «${state.submittedQuery}» بررسی و اعلان می‌شود.",
+                    withDismissAction = true,
+                )
+            } else {
+                val r = snackbar.showSnackbar(
+                    "حداکثر ${WatchStore.MAX_WATCHED} جستجو می‌تواند اعلان داشته باشد.",
+                    actionLabel = "مدیریت",
+                    withDismissAction = true,
+                )
+                if (r == SnackbarResult.ActionPerformed) onOpenAlerts()
+            }
         }
     }
 
@@ -159,9 +171,6 @@ fun SearchScreen(
                     IconButton(onClick = { vm.refresh(selected.site.id) }) {
                         Icon(Icons.Filled.Refresh, contentDescription = "به‌روزرسانی نتایج")
                     }
-                }
-                IconButton(onClick = { showProfile = true }) {
-                    Icon(Icons.Filled.AccountCircle, contentDescription = "پروفایل و اتصال حساب‌ها")
                 }
             },
         )

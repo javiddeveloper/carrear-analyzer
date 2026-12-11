@@ -38,11 +38,24 @@ class AppContainer(private val app: Application) {
     /** Ad to open, set when the user taps a new-ad notification. */
     val openJob = MutableStateFlow<JobPosting?>(null)
 
-    /** Turns new-ad alerts for a search on/off and (un)schedules the background check. */
-    fun setWatched(query: String, on: Boolean) {
-        watchStore.setWatched(query, on)
-        JobAlerts.sync(app, watchStore.watched.value.isNotEmpty())
+    /**
+     * Turns new-ad alerts for a search on/off and (un)schedules the background check. Returns
+     * false when [WatchStore.MAX_WATCHED] searches are already on.
+     */
+    fun setWatched(query: String, on: Boolean): Boolean {
+        if (!watchStore.setWatched(query, on)) return false
+        syncAlerts()
+        return true
     }
+
+    fun setAlertInterval(minutes: Long) {
+        watchStore.setIntervalMinutes(minutes)
+        syncAlerts(intervalChanged = true)
+    }
+
+    fun syncAlerts(intervalChanged: Boolean = false) = JobAlerts.sync(
+        app, watchStore.watched.value.isNotEmpty(), watchStore.intervalMinutes.value, intervalChanged,
+    )
 
     private val cache = JsonCache(
         Room.databaseBuilder(app, CacheDatabase::class.java, "cache.db")
@@ -74,7 +87,7 @@ class CareearApp : Application(), ImageLoaderFactory {
         container = AppContainer(this)
         JobAlerts.createChannel(this)
         // Re-register in case the schedule was lost (e.g. app data restored); KEEP leaves a running one alone.
-        JobAlerts.sync(this, container.watchStore.watched.value.isNotEmpty())
+        container.syncAlerts()
     }
 
     /**

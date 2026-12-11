@@ -5,6 +5,7 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.careear.analyzer.CareearApp
+import com.careear.analyzer.ui.alerts.AlertsViewModel
 import com.careear.analyzer.ui.detail.JobDetailViewModel
 import com.careear.analyzer.ui.profile.AccountsViewModel
 import com.careear.analyzer.ui.search.SearchViewModel
@@ -15,6 +16,10 @@ object AppViewModels {
         initializer {
             val c = (this[APPLICATION_KEY] as CareearApp).container
             SearchViewModel(c.jobRepository, c.accountStore, c.searchHistory, c.watchStore, c.openQuery, c::setWatched)
+        }
+        initializer {
+            val c = (this[APPLICATION_KEY] as CareearApp).container
+            AlertsViewModel(c.watchStore, c.searchHistory, c::setWatched, c::setAlertInterval)
         }
         initializer {
             AccountsViewModel((this[APPLICATION_KEY] as CareearApp).container.accountStore)

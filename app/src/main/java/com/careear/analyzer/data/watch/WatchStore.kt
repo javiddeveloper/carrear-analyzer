@@ -22,13 +22,29 @@ class WatchStore(context: Context) {
     private val _unopened = MutableStateFlow(readList(KEY_UNOPENED).toSet())
     val unopened: StateFlow<Set<String>> = _unopened.asStateFlow()
 
+    private val _intervalMinutes = MutableStateFlow(prefs.getLong(KEY_INTERVAL, DEFAULT_INTERVAL_MINUTES))
+    /** How often the background check runs. */
+    val intervalMinutes: StateFlow<Long> = _intervalMinutes.asStateFlow()
+
+    fun setIntervalMinutes(minutes: Long) {
+        prefs.edit().putLong(KEY_INTERVAL, minutes).apply()
+        _intervalMinutes.value = minutes
+    }
+
     fun isWatched(query: String) = _watched.value.any { it.equals(query, ignoreCase = true) }
 
+    /**
+     * Turns alerts for [query] on or off. At most [MAX_WATCHED] searches can be on: returns
+     * false (and changes nothing) when turning on one more.
+     */
     @Synchronized
-    fun setWatched(query: String, on: Boolean) {
-        val next = _watched.value.filterNot { it.equals(query, ignoreCase = true) } + listOfNotNull(query.takeIf { on })
+    fun setWatched(query: String, on: Boolean): Boolean {
+        val others = _watched.value.filterNot { it.equals(query, ignoreCase = true) }
+        if (on && others.size >= MAX_WATCHED) return false
+        val next = others + listOfNotNull(query.takeIf { on })
         writeList(KEY_WATCHED, next)
         _watched.value = next
+        return true
     }
 
     /**
@@ -76,10 +92,16 @@ class WatchStore(context: Context) {
 
     private fun writeList(key: String, list: List<String>) = prefs.edit().putString(key, JSONArray(list).toString()).apply()
 
-    private companion object {
-        const val KEY_WATCHED = "watched"
-        const val KEY_SEEN = "seen"
-        const val KEY_UNOPENED = "unopened"
-        const val MAX_SEEN = 300
+    companion object {
+        /** Each watched search costs a page load per site on every check. */
+        const val MAX_WATCHED = 3
+        /** WorkManager won't run periodic work more often than every 15 minutes. */
+        val INTERVAL_CHOICES = listOf(15L, 20L, 30L, 60L, 120L)
+        const val DEFAULT_INTERVAL_MINUTES = 20L
+        private const val KEY_INTERVAL = "interval_minutes"
+        private const val KEY_WATCHED = "watched"
+        private const val KEY_SEEN = "seen"
+        private const val KEY_UNOPENED = "unopened"
+        private const val MAX_SEEN = 300
     }
 }

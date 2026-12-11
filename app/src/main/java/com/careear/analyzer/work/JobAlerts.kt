@@ -29,23 +29,23 @@ object JobAlerts {
     const val EXTRA_JOB = "open_job"
     private const val WORK_NAME = "new-jobs-check"
     private const val CHANNEL_ID = "new_jobs"
-    const val INTERVAL_MINUTES = 20L
-
     /**
-     * Runs every 20 minutes while any search is watched, with network; WorkManager keeps it
-     * across app kills and reboots. Cancelled when nothing is watched.
+     * Runs every [intervalMinutes] while any search is watched, with network; WorkManager keeps it
+     * across app kills and reboots. Cancelled when nothing is watched. [intervalChanged] restarts
+     * the schedule with the new interval; otherwise the running clock is kept.
      */
-    fun sync(context: Context, hasWatches: Boolean) {
+    fun sync(context: Context, hasWatches: Boolean, intervalMinutes: Long, intervalChanged: Boolean = false) {
         val wm = WorkManager.getInstance(context)
         if (!hasWatches) {
             wm.cancelUniqueWork(WORK_NAME)
             return
         }
-        val request = PeriodicWorkRequestBuilder<NewJobsWorker>(INTERVAL_MINUTES, TimeUnit.MINUTES)
+        val request = PeriodicWorkRequestBuilder<NewJobsWorker>(intervalMinutes, TimeUnit.MINUTES)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
-        // KEEP: don't restart the 20-minute clock every time the app starts.
-        wm.enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
+        // KEEP: don't restart the clock every time the app starts.
+        val policy = if (intervalChanged) ExistingPeriodicWorkPolicy.UPDATE else ExistingPeriodicWorkPolicy.KEEP
+        wm.enqueueUniquePeriodicWork(WORK_NAME, policy, request)
     }
 
     fun createChannel(context: Context) {

@@ -14,3 +14,28 @@ data class JobDetailRoute(val jobJson: String) {
 
     val job: JobPosting get() = Json.decodeFromString(JobPosting.serializer(), jobJson)
 }
+
+// Bottom-bar destinations.
+@Serializable
+object AnalysisRoute
+
+@Serializable
+object ProfileRoute
+
+// Opened from the profile list.
+@Serializable
+object AlertsRoute
+
+@Serializable
+object ResumeRoute
+
+@Serializable
+object AboutRoute
+
+/** Analysis of one ad, opened from its detail screen. */
+@Serializable
+data class JobAnalysisRoute(val jobJson: String) {
+    constructor(job: JobPosting) : this(Json.encodeToString(JobPosting.serializer(), job))
+
+    val job: JobPosting get() = Json.decodeFromString(JobPosting.serializer(), jobJson)
+}
