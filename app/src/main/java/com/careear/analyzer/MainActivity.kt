@@ -30,7 +30,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.toRoute
 import com.careear.analyzer.ui.AboutRoute
 import com.careear.analyzer.ui.AlertsRoute
 import com.careear.analyzer.ui.AnalysisRoute
@@ -43,7 +42,10 @@ import com.careear.analyzer.ui.alerts.AlertsScreen
 import com.careear.analyzer.ui.common.AppIcons
 import com.careear.analyzer.ui.detail.JobDetailScreen
 import com.careear.analyzer.ui.more.AboutScreen
-import com.careear.analyzer.ui.more.AnalysisScreen
+import com.careear.analyzer.ui.AiSettingsRoute
+import com.careear.analyzer.ui.ai.AiSettingsScreen
+import com.careear.analyzer.ui.analysis.AnalysesScreen
+import com.careear.analyzer.ui.analysis.JobAnalysisScreen
 import com.careear.analyzer.ui.resume.ResumeScreen
 import com.careear.analyzer.ui.profile.ProfileScreen
 import com.careear.analyzer.ui.search.SearchScreen
@@ -138,12 +140,13 @@ class MainActivity : ComponentActivity() {
                                     onOpenAlerts = { nav.navigate(AlertsRoute) },
                                 )
                             }
-                            composable<AnalysisRoute> { AnalysisScreen() }
+                            composable<AnalysisRoute> { AnalysesScreen(onOpen = { nav.navigate(JobAnalysisRoute(it)) }) }
                             composable<ProfileRoute> {
                                 ProfileScreen(
                                     onOpenAlerts = { nav.navigate(AlertsRoute) },
                                     onOpenResume = { nav.navigate(ResumeRoute) },
                                     onOpenAbout = { nav.navigate(AboutRoute) },
+                                    onOpenAi = { nav.navigate(AiSettingsRoute) },
                                 )
                             }
                             composable<JobDetailRoute> {
@@ -152,11 +155,16 @@ class MainActivity : ComponentActivity() {
                                     onAnalyze = { nav.navigate(JobAnalysisRoute(it)) },
                                 )
                             }
-                            composable<JobAnalysisRoute> { e ->
-                                AnalysisScreen(job = e.toRoute<JobAnalysisRoute>().job, onBack = { nav.popBackStack() })
+                            composable<JobAnalysisRoute> {
+                                JobAnalysisScreen(
+                                    onBack = { nav.popBackStack() },
+                                    onOpenResume = { nav.navigate(ResumeRoute) },
+                                    onOpenAiSettings = { nav.navigate(AiSettingsRoute) },
+                                )
                             }
+                            composable<AiSettingsRoute> { AiSettingsScreen(onBack = { nav.popBackStack() }) }
                             composable<AlertsRoute> { AlertsScreen(onBack = { nav.popBackStack() }) }
-                            composable<ResumeRoute> { ResumeScreen(onBack = { nav.popBackStack() }) }
+                            composable<ResumeRoute> { ResumeScreen(onBack = { nav.popBackStack() }, onOpenAiSettings = { nav.navigate(AiSettingsRoute) }) }
                             composable<AboutRoute> { AboutScreen(onBack = { nav.popBackStack() }) }
                         }
                     }

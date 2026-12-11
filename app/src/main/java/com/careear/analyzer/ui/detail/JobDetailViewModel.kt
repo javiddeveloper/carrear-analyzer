@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -66,9 +67,14 @@ class JobDetailViewModel(
     savedStateHandle: SavedStateHandle,
     private val jobs: JobRepository,
     private val reviewRepo: ReviewRepository,
+    analyses: com.careear.analyzer.data.analysis.AnalysisStore,
 ) : ViewModel() {
 
     val job: JobPosting = savedStateHandle.toRoute<JobDetailRoute>().job
+
+    /** Whether this ad was analysed before; its report then opens without a new request. */
+    val analysed: StateFlow<Boolean> = analyses.all.map { all -> all.any { it.key == "${job.siteId}:${job.id}" } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, analyses.get(job.siteId, job.id) != null)
     val site = JobSites.all.first { it.id == job.siteId }
 
     private val _detail = MutableStateFlow(DetailState())

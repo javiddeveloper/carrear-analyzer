@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -45,6 +46,7 @@ fun ProfileScreen(
     onOpenAlerts: () -> Unit,
     onOpenResume: () -> Unit,
     onOpenAbout: () -> Unit,
+    onOpenAi: () -> Unit,
     accountsVm: AccountsViewModel = viewModel(factory = AppViewModels.Factory),
 ) {
     var showTokens by rememberSaveable { mutableStateOf(false) }
@@ -63,7 +65,9 @@ fun ProfileScreen(
             HorizontalDivider()
             Row(Icons.Filled.Notifications, "اعلان‌ها", "جستجوهای تحت نظر و فاصلهٔ بررسی", onOpenAlerts)
             HorizontalDivider()
-            Row(AppIcons.Resume, "رزومهٔ من", null, onOpenResume)
+            Row(AppIcons.Resume, "رزومهٔ من", "رزومه، پروفایل و موقعیت هدف", onOpenResume)
+            HorizontalDivider()
+            Row(Icons.Filled.Settings, "هوش مصنوعی", "سرویس، مدل و کلید API برای تحلیل", onOpenAi)
             HorizontalDivider()
             Row(Icons.Filled.Info, "دربارهٔ ما", null, onOpenAbout)
             Spacer(Modifier.weight(1f))

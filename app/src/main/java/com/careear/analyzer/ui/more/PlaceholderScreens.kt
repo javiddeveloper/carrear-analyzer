@@ -15,7 +15,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import com.careear.analyzer.data.model.JobPosting
 import com.careear.analyzer.ui.common.AppIcons
 import com.careear.analyzer.ui.common.EmptyState
 
@@ -36,16 +35,6 @@ private fun ComingSoon(title: String, icon: ImageVector, body: String, onBack: (
         EmptyState(icon = icon, title = "به‌زودی", body = body, modifier = Modifier.padding(padding).fillMaxSize())
     }
 }
-
-/** Analyses tab; [job] is set when opened from an ad's detail screen. */
-@Composable
-fun AnalysisScreen(job: JobPosting? = null, onBack: (() -> Unit)? = null) = ComingSoon(
-    title = "تحلیل‌ها",
-    icon = AppIcons.Analytics,
-    body = job?.let { "تحلیل «${it.title}»${it.company?.let { c -> " در $c" } ?: ""} بر اساس تجربهٔ کارکنان و موقعیت هدف شما اینجا می‌آید." }
-        ?: "تحلیل شرکت‌ها و آگهی‌ها بر اساس تجربهٔ کارکنان و موقعیت هدف شما اینجا می‌آید.",
-    onBack = onBack,
-)
 
 @Composable
 fun AboutScreen(onBack: () -> Unit) = ComingSoon("دربارهٔ ما", Icons.Filled.Info, "دربارهٔ کاریابی اینجا می‌آید.", onBack)

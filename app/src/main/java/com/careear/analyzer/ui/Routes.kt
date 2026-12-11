@@ -39,3 +39,6 @@ data class JobAnalysisRoute(val jobJson: String) {
 
     val job: JobPosting get() = Json.decodeFromString(JobPosting.serializer(), jobJson)
 }
+
+@Serializable
+object AiSettingsRoute

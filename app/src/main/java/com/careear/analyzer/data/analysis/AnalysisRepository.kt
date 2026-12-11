@@ -1,0 +1,119 @@
+package com.careear.analyzer.data.analysis
+
+import com.careear.analyzer.data.ai.AiClient
+import com.careear.analyzer.data.ai.AiException
+import com.careear.analyzer.data.model.CompanyReview
+import com.careear.analyzer.data.model.JobAnalysis
+import com.careear.analyzer.data.model.JobDetail
+import com.careear.analyzer.data.model.JobPosting
+import com.careear.analyzer.data.model.ResumeProfile
+import com.careear.analyzer.data.model.SavedAnalysis
+import kotlinx.serialization.json.Json
+
+/** Turns a résumé into a profile, and a profile plus an ad and its reviews into an analysis. */
+class AnalysisRepository(
+    private val ai: AiClient,
+    private val store: AnalysisStore,
+) {
+    /** Characters of the answer received so far, while the model writes. */
+    val progress = ai.received
+
+    private val json = Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true; encodeDefaults = true }
+
+    suspend fun buildProfile(resumeText: String): ResumeProfile {
+        val answer = ai.chatJson(PROFILE_SYSTEM, "Résumé text:\n\n" + resumeText.take(MAX_RESUME_CHARS), maxTokens = 2_000)
+        return decode(answer.json, ResumeProfile.serializer())
+    }
+
+    suspend fun analyze(
+        profile: ResumeProfile,
+        job: JobPosting,
+        detail: JobDetail,
+        reviews: List<CompanyReview>,
+    ): SavedAnalysis {
+        val payload = AnalysisPayload.build(profile, job, detail, reviews)
+        val answer = ai.chatJson(ANALYSIS_SYSTEM, payload.json, maxTokens = 2_000)
+        val analysis = decode(answer.json, JobAnalysis.serializer()).let {
+            it.copy(
+                score = it.score.coerceIn(0, 100),
+                breakdown = it.breakdown?.let { b ->
+                    b.copy(
+                        skills = b.skills.coerceIn(0, 100), experience = b.experience.coerceIn(0, 100),
+                        seniority = b.seniority.coerceIn(0, 100), domain = b.domain.coerceIn(0, 100),
+                    )
+                },
+                company = it.company.copy(relevantReviews = payload.relatedReviews, totalReviews = payload.totalReviews),
+            )
+        }
+        return SavedAnalysis(
+            job, profile.targetRole, analysis, System.currentTimeMillis(),
+            promptTokens = answer.promptTokens, completionTokens = answer.completionTokens,
+        ).also { store.put(it) }
+    }
+
+    private fun <T> decode(text: String, serializer: kotlinx.serialization.KSerializer<T>): T =
+        runCatching { json.decodeFromString(serializer, text) }
+            .getOrElse { throw AiException("پاسخ مدل با قالب خواسته‌شده جور نبود.") }
+
+    private companion object {
+        /** Two to three pages of résumé; longer ones are cut. */
+        const val MAX_RESUME_CHARS = 12_000
+
+        val PROFILE_SYSTEM = """
+            You read a job seeker's résumé (Persian and/or English) and return ONLY a JSON object:
+            {
+              "name": string|null,
+              "title": string|null,            // current or latest job title
+              "targetRole": string,            // the kind of role they are looking for, short, e.g. "اندروید" or "Backend (Go)"
+              "seniority": "junior"|"mid"|"senior"|"lead"|null,
+              "yearsOfExperience": number|null,// total professional years
+              "summary": string|null,          // 1–2 sentences in Persian
+              "skills": [string],              // technologies, tools, methods; keep names as written (Kotlin, Jetpack Compose)
+              "experiences": [{"role": string, "company": string|null, "period": string|null, "highlights": [string]}],
+              "education": [string],
+              "languages": [string],
+              "location": string|null
+            }
+            Use only what the résumé says; never invent. Write descriptive text in Persian, keep technical names in their original form.
+            Do not include phone numbers, e-mail addresses, birth dates or other contact or personal identifiers.
+            Be brief, the answer must stay short: at most 30 skills, at most 2 highlights per experience, each under 10 words;
+            summary at most 2 sentences. Output compact JSON without extra whitespace.
+        """.trimIndent()
+
+        val ANALYSIS_SYSTEM = """
+            You are a careful career advisor for the Iranian job market. You get JSON with:
+            the candidate's target role and profile, a job ad (its text may be cut), and employee reviews of the ad's company
+            (reviews with "aboutTargetRole": true are from people in or near the candidate's target role).
+
+            Return ONLY a JSON object, all text in Persian (keep technical names as written):
+            {
+              "score": integer 0-100,          // how well the candidate fits THIS ad
+              "verdict": string,               // one or two sentences
+              "breakdown": {"skills": int, "experience": int, "seniority": int, "domain": int},
+                                               // each 0-100: skills asked vs held, years/kind of experience,
+                                               // seniority level asked vs held, fit with the business domain
+              "requirements": [{"item": string, "status": "met"|"partial"|"missing", "evidence": string}],
+                                               // every requirement the ad states; evidence cites the profile, or says what is missing
+              "strengths": [string],
+              "gaps": [string],
+              "resumeTips": [string],          // concrete changes to the résumé for this ad
+              "company": {
+                "summary": string,             // what the reviews say overall
+                "forTargetRole": string,       // what reviews say about the team/role closest to the target role;
+                                               // if no review is about it, say so plainly instead of generalising
+                "salary": string,              // only from reviews or the ad; empty if unknown
+                "interview": string,           // the interview process from reviews; empty if unknown
+                "redFlags": [string],
+                "sentiment": {"positive": int, "neutral": int, "negative": int}
+                                               // how many of the given reviews are positive, mixed or negative; all 0 if none
+              },
+              "interviewQuestions": [string]   // 3-6 likely questions for this ad
+            }
+            Length: at most 10 requirements, at most 5 items in every other list, each item one short sentence;
+            "summary" and "forTargetRole" at most 3 sentences each. Output compact JSON without extra whitespace.
+            Rules: base everything only on the given data; do not invent facts about the company.
+            If there are no reviews, leave company fields empty and say in "summary" that no reviews were found.
+            Judge the fit for the ad's own role, and note when the ad's role differs from the target role.
+        """.trimIndent()
+    }
+}

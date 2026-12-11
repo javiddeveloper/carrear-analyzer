@@ -3,46 +3,71 @@ package com.careear.analyzer.ui.resume
 import android.app.Application
 import android.net.Uri
 import android.provider.OpenableColumns
-import android.util.Log
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.careear.analyzer.data.resume.PdfTextExtractor
-import kotlinx.coroutines.Dispatchers
+import com.careear.analyzer.data.ai.AiSettings
+import com.careear.analyzer.data.analysis.AnalysisRepository
+import com.careear.analyzer.data.model.ResumeProfile
+import com.careear.analyzer.data.model.StoredResume
+import com.careear.analyzer.data.resume.ResumeStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
-sealed interface ResumeState {
-    data object Empty : ResumeState
-    data class Reading(val fileName: String) : ResumeState
-    data class Read(val fileName: String, val pages: Int, val text: String) : ResumeState
-    data class Failed(val fileName: String, val message: String) : ResumeState
-}
+enum class ResumeWork { Importing, Profiling }
 
-/** Prototype: turns a résumé PDF into text on the device. */
-class ResumeViewModel(private val app: Application) : AndroidViewModel(app) {
-    private val _state = MutableStateFlow<ResumeState>(ResumeState.Empty)
-    val state: StateFlow<ResumeState> = _state.asStateFlow()
+class ResumeViewModel(
+    private val app: Application,
+    private val store: ResumeStore,
+    private val analysis: AnalysisRepository,
+    private val ai: AiSettings,
+) : ViewModel() {
+    val resume: StateFlow<StoredResume?> = store.resume
+    val aiConfig: StateFlow<AiSettings.Config> = ai.config
+    /** Characters the model has written so far. */
+    val progress: StateFlow<Int?> = analysis.progress
 
-    fun open(uri: Uri) {
-        val name = displayName(uri)
-        _state.value = ResumeState.Reading(name)
+    private val _work = MutableStateFlow<ResumeWork?>(null)
+    val work: StateFlow<ResumeWork?> = _work.asStateFlow()
+
+    private val _error = MutableStateFlow<String?>(null)
+    val error: StateFlow<String?> = _error.asStateFlow()
+
+    fun import(uri: Uri) = run(ResumeWork.Importing) {
+        store.import(uri, displayName(uri))
+    }
+
+    fun buildProfile() = run(ResumeWork.Profiling) {
+        val r = store.resume.value ?: return@run
+        val built = analysis.buildProfile(r.text)
+        // Keep a target role the user already chose.
+        val keep = r.profile?.targetRole?.takeIf { it.isNotBlank() }
+        store.setProfile(if (keep != null) built.copy(targetRole = keep) else built)
+    }
+
+    fun saveProfile(profile: ResumeProfile) = run(null) { store.setProfile(profile) }
+
+    fun delete() = run(null) { store.delete() }
+
+    fun agreeToAi() = ai.setConsented()
+
+    fun dismissError() { _error.value = null }
+
+    private fun run(work: ResumeWork?, block: suspend () -> Unit) {
+        _work.value = work
+        _error.value = null
         viewModelScope.launch {
-            _state.value = withContext(Dispatchers.IO) {
-                val started = System.currentTimeMillis()
-                runCatching { PdfTextExtractor.extract(app, uri) }.fold(
-                    onSuccess = { r ->
-                        Log.i(TAG, "$name: ${r.pages} pages, ${r.text.length} chars in ${System.currentTimeMillis() - started} ms")
-                        if (r.text.isBlank()) ResumeState.Failed(name, "متنی در این PDF پیدا نشد؛ احتمالاً اسکن‌شده (تصویری) است.")
-                        else ResumeState.Read(name, r.pages, r.text)
-                    },
-                    onFailure = { e ->
-                        Log.w(TAG, "reading $name failed", e)
-                        ResumeState.Failed(name, "خواندن فایل ممکن نشد: ${e.message ?: e.javaClass.simpleName}")
-                    },
-                )
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("ResumeViewModel", "$work failed", e)
+                _error.value = e.message ?: e.javaClass.simpleName
+            } finally {
+                _work.value = null
             }
         }
     }
@@ -51,9 +76,5 @@ class ResumeViewModel(private val app: Application) : AndroidViewModel(app) {
         app.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
             if (c.moveToFirst()) c.getString(0) else null
         }
-    }.getOrNull() ?: uri.lastPathSegment.orEmpty()
-
-    private companion object {
-        const val TAG = "ResumePdf"
-    }
+    }.getOrNull() ?: "resume.pdf"
 }

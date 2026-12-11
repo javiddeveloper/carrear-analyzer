@@ -123,10 +123,11 @@ fun JobDetailScreen(
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    val analysed by vm.analysed.collectAsStateWithLifecycle()
                     OutlinedButton(onClick = { onAnalyze(vm.job) }, modifier = Modifier.heightIn(min = 52.dp)) {
                         Icon(AppIcons.Analytics, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("تحلیل")
+                        Text(if (analysed) "دیدن تحلیل" else "تحلیل")
                     }
                     Button(
                         onClick = { openInCustomTab(context, vm.job.url) },

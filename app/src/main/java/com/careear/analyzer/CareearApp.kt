@@ -9,6 +9,11 @@ import com.careear.analyzer.data.model.JobPosting
 import coil.ImageLoaderFactory
 import okhttp3.OkHttpClient
 import com.careear.analyzer.data.AccountStore
+import com.careear.analyzer.data.ai.AiClient
+import com.careear.analyzer.data.ai.AiSettings
+import com.careear.analyzer.data.analysis.AnalysisRepository
+import com.careear.analyzer.data.analysis.AnalysisStore
+import com.careear.analyzer.data.resume.ResumeStore
 import com.careear.analyzer.data.SearchHistoryStore
 import com.careear.analyzer.data.watch.WatchStore
 import com.careear.analyzer.work.JobAlerts
@@ -71,6 +76,12 @@ class AppContainer(private val app: Application) {
         // Register new job-site adapters (e-Estekhdam, IranTalent, ...) here.
         adapters = listOf(JobinjaAdapter(), JobvisionAdapter(), EEstekhdamAdapter(), KarboomAdapter(), IranTalentAdapter()),
     )
+
+    val aiSettings = AiSettings(app)
+    val resumeStore = ResumeStore(app)
+    val analysisStore = AnalysisStore(app)
+    val aiClient = AiClient(aiSettings)
+    val analysisRepository = AnalysisRepository(aiClient, analysisStore)
 
     val reviewRepository = ReviewRepository(
         cache = cache,
