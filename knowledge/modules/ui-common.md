@@ -10,9 +10,10 @@ tags: [gf]
 ## فایل‌ها
 - `ui/theme/Theme.kt` — طرح رنگ روشن/تیره ثابت (primary `#1D5FAE`، tertiary سبز `#1B6C3A`)، `RatingColors.forRating()`، `AppTheme.rating`؛ dynamic color خاموش.
 - `ui/common/Components.kt` — `RatingBadge`، `StarRow`، `Label`، `EmptyState`، `InfoBanner`، `SectionHeader` (با semantics heading).
-- `ui/common/CompanyLogo.kt` — لوگو با Coil یا حرف اول نام.
+- `ui/common/CompanyLogo.kt` — لوگو با Coil یا حرف اول نام؛ پس‌زمینهٔ سفید فقط بعد از بارگذاری موفق (لوگوی خراب، حرف را نپوشاند).
 - `ui/common/VerificationOverlay.kt` — نمایش WebView سایت برای اینکه کاربر بررسی امنیتی را خودش کامل کند.
-- `ui/profile/ProfileSheet.kt`، `ui/profile/AccountsViewModel.kt` — BottomSheet ورود: Custom Tab را باز می‌کند و بعد از برگشت به اپ از کاربر می‌پرسد ورود موفق بود یا نه. دکمهٔ «مهمان» سایت را بدون ورود وصل می‌کند؛ سایت مهمان بعداً هم «ورود با حساب» دارد.
+- `ui/profile/ProfileSheet.kt`، `ui/profile/AccountsViewModel.kt`، `ui/profile/SiteLoginDialog.kt` — ورود داخل اپ با WebView تمام‌صفحه و دکمهٔ «وارد شدم» (کوکی‌ها با WebViewهای اپ مشترک‌اند)؛ قطع اتصال کوکی‌های آن سایت را پاک می‌کند و `syncAlerts` را صدا می‌زند.
+- `ui/profile/ProfileScreen.kt` — ردیف «هوش مصنوعی» مصرف یا اعتبار را نشان می‌دهد. دکمهٔ «مهمان» سایت را بدون ورود وصل می‌کند؛ سایت مهمان بعداً هم «ورود با حساب» دارد.
 
 ## وابستگی‌ها
 [[modules/storage]] (`AccountStore`)، [[modules/job-sites]]

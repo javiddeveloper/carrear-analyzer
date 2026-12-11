@@ -3,6 +3,7 @@ package com.careear.analyzer.data.resume
 import android.content.Context
 import android.net.Uri
 import com.careear.analyzer.data.model.ResumeProfile
+import com.careear.analyzer.data.model.ResumeReview
 import com.careear.analyzer.data.model.StoredResume
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,6 +43,10 @@ class ResumeStore(private val context: Context) {
 
     suspend fun setProfile(profile: ResumeProfile) = withContext(Dispatchers.IO) {
         _resume.value?.copy(profile = profile)?.let(::write)
+    }
+
+    suspend fun setReview(review: ResumeReview) = withContext(Dispatchers.IO) {
+        _resume.value?.copy(review = review)?.let(::write)
     }
 
     suspend fun delete() = withContext(Dispatchers.IO) {

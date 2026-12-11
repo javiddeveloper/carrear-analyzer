@@ -29,6 +29,9 @@ class AiException(message: String) : IOException(message)
 /** The model's JSON answer and the tokens it cost (0 when the service doesn't report usage). */
 data class AiAnswer(val json: String, val promptTokens: Int, val completionTokens: Int)
 
+/** Remaining credit on the AI service's account, in its unit (USD/USDT on GapGPT). */
+data class AiBalance(val remaining: Double, val unlimited: Boolean, val used: Double = 0.0, val checkedAt: Long = System.currentTimeMillis())
+
 /** Calls an OpenAI-compatible `/chat/completions` endpoint and returns the model's JSON answer. */
 class AiClient(
     private val settings: AiSettings,
@@ -41,6 +44,37 @@ class AiClient(
     private val _received = MutableStateFlow<Int?>(null)
     /** Characters of the answer received so far, while a request runs; null otherwise. */
     val received: StateFlow<Int?> = _received.asStateFlow()
+
+    private val _balance = MutableStateFlow<AiBalance?>(null)
+    /** The last balance read; refreshed after each request. Null until read or if the service has none. */
+    val balance: StateFlow<AiBalance?> = _balance.asStateFlow()
+
+    /**
+     * Reads the credit left, from the OpenAI-style billing endpoints that one-api/new-api gateways
+     * (GapGPT among them) keep: the limit is everything ever charged, usage is spent (in cents).
+     */
+    suspend fun refreshBalance(): AiBalance = withContext(Dispatchers.IO) {
+        val key = settings.apiKey() ?: throw AiException("کلید API ذخیره نشده.")
+        val base = settings.config.value.baseUrl.trimEnd('/')
+        fun get(path: String): JsonObject {
+            val request = Request.Builder().url(base + path).header("Authorization", "Bearer $key").build()
+            http.newCall(request).execute().use { r ->
+                val body = r.body?.string().orEmpty()
+                if (!r.isSuccessful) throw AiException(if (r.code == 404) "این سرویس موجودی را گزارش نمی‌کند." else describeError(r.code, body))
+                return Json.parseToJsonElement(body).jsonObject
+            }
+        }
+        val limit = get("/dashboard/billing/subscription")["hard_limit_usd"]?.jsonPrimitive?.contentOrNull?.toDoubleOrNull()
+            ?: throw AiException("پاسخ موجودی قابل‌خواندن نبود.")
+        val today = java.time.LocalDate.now()
+        val used = get("/dashboard/billing/usage?start_date=${today.minusDays(99)}&end_date=${today.plusDays(1)}")["total_usage"]
+            ?.jsonPrimitive?.contentOrNull?.toDoubleOrNull() ?: 0.0
+        // A key without its own cap reports a huge limit: there's no balance to show for it.
+        val balance = AiBalance(remaining = (limit - used / 100).coerceAtLeast(0.0), unlimited = limit >= UNLIMITED, used = used / 100)
+        Log.d(TAG, "balance: ${if (balance.unlimited) "unlimited" else "%.3f".format(balance.remaining)}, used %.3f".format(balance.used))
+        _balance.value = balance
+        balance
+    }
 
     /** Asks for a JSON object; returns its text, without any code fence around it. */
     suspend fun chatJson(system: String, user: String, maxTokens: Int = 1_500): AiAnswer = withContext(Dispatchers.IO) {
@@ -55,6 +89,8 @@ class AiClient(
         } finally {
             _received.value = null
         }
+        // The request cost credit: update the balance shown, quietly.
+        runCatching { refreshBalance() }
         Log.i(TAG, "${config.model}: sent ${system.length + user.length} chars, ${reply.promptTokens} prompt + ${reply.completionTokens} completion tokens")
         reply.copy(json = extractJson(reply.json) ?: throw AiException("پاسخ مدل قابل‌خواندن نبود."))
     }
@@ -170,6 +206,7 @@ class AiClient(
 
     companion object {
         private const val TAG = "AiClient"
+        private const val UNLIMITED = 1_000_000.0
         /** Longest a whole answer may take. */
         private const val MAX_TOTAL_MS = 600_000L
 

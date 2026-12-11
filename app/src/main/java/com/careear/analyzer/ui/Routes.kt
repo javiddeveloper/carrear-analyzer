@@ -17,6 +17,9 @@ data class JobDetailRoute(val jobJson: String) {
 
 // Bottom-bar destinations.
 @Serializable
+object ApplicationsRoute
+
+@Serializable
 object AnalysisRoute
 
 @Serializable
@@ -42,3 +45,6 @@ data class JobAnalysisRoute(val jobJson: String) {
 
 @Serializable
 object AiSettingsRoute
+
+@Serializable
+object ResumeReviewRoute

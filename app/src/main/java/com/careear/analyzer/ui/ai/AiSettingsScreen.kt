@@ -1,6 +1,7 @@
 package com.careear.analyzer.ui.ai
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -45,6 +46,9 @@ import com.careear.analyzer.ui.AppViewModels
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AiSettingsScreen(onBack: () -> Unit, vm: AiSettingsViewModel = viewModel(factory = AppViewModels.Factory)) {
+    val balance by vm.balance.collectAsStateWithLifecycle()
+    val balanceError by vm.balanceError.collectAsStateWithLifecycle()
+    val balanceLoading by vm.balanceLoading.collectAsStateWithLifecycle()
     val config by vm.config.collectAsStateWithLifecycle()
     val test by vm.test.collectAsStateWithLifecycle()
     var baseUrl by rememberSaveable { mutableStateOf(config.baseUrl) }
@@ -70,6 +74,7 @@ fun AiSettingsScreen(onBack: () -> Unit, vm: AiSettingsViewModel = viewModel(fac
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (config.hasKey) BalanceCard(balance, balanceError, balanceLoading, vm::refreshBalance)
             OutlinedTextField(
                 value = baseUrl, onValueChange = { baseUrl = it }, label = { Text("آدرس سرویس") },
                 singleLine = true, textStyle = ltr, modifier = Modifier.fillMaxWidth(),
@@ -106,5 +111,51 @@ fun AiSettingsScreen(onBack: () -> Unit, vm: AiSettingsViewModel = viewModel(fac
                 }
             }
         }
+    }
+}
+
+/** Credit left on the service's account, e.g. «۱٫۵۹۸ USDT». */
+fun formatBalance(b: com.careear.analyzer.data.ai.AiBalance): String = usdt(b.remaining)
+
+fun usdt(v: Double): String =
+    com.careear.analyzer.data.util.PersianText.toPersianDigits(String.format(java.util.Locale.US, "%.3f", v)).replace('.', '٫').let { "\u2066$it USDT\u2069" }
+
+@Composable
+private fun BalanceCard(
+    balance: com.careear.analyzer.data.ai.AiBalance?,
+    error: String?,
+    loading: Boolean,
+    onRefresh: () -> Unit,
+) = androidx.compose.material3.Card(
+    Modifier.fillMaxWidth(),
+    colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+) {
+    androidx.compose.foundation.layout.Row(
+        Modifier.padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(if (balance?.unlimited == true) "مصرف این کلید" else "اعتبار باقی‌مانده", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            when {
+                balance?.unlimited == true -> {
+                    Text(usdt(balance.used), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text(
+                        "این کلید سقف جداگانه ندارد و از موجودی کیف پول برداشت می‌کند؛ خود موجودی را سرویس فقط در پنل حساب نشان می‌دهد.",
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                    )
+                }
+                balance != null -> {
+                    Text(formatBalance(balance), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text(
+                        "به‌روز: ${com.careear.analyzer.data.util.PersianText.formatJalali(balance.checkedAt)}",
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
+                    )
+                }
+                error != null -> Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                else -> Text("در حال خواندن…", style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        if (loading) androidx.compose.material3.CircularProgressIndicator(Modifier.padding(12.dp).size(22.dp), strokeWidth = 2.dp)
+        else IconButton(onClick = onRefresh) { Icon(Icons.Filled.Refresh, "به‌روزرسانی موجودی") }
     }
 }

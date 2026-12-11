@@ -40,6 +40,8 @@ class AppContainer(private val app: Application) {
 
     /** A search to open, e.g. from a new-ads notification; the search screen consumes it. */
     val openQuery = MutableStateFlow<String?>(null)
+    /** Set when the user taps an application-status notification; opens the Applications tab. */
+    val openApplications = MutableStateFlow(false)
     /** Ad to open, set when the user taps a new-ad notification. */
     val openJob = MutableStateFlow<JobPosting?>(null)
 
@@ -58,8 +60,10 @@ class AppContainer(private val app: Application) {
         syncAlerts(intervalChanged = true)
     }
 
+    /** The background check runs while a search is watched or a site is signed in for status tracking. */
     fun syncAlerts(intervalChanged: Boolean = false) = JobAlerts.sync(
-        app, watchStore.watched.value.isNotEmpty(), watchStore.intervalMinutes.value, intervalChanged,
+        app, watchStore.watched.value.isNotEmpty() || applications.signedIn().isNotEmpty(),
+        watchStore.intervalMinutes.value, intervalChanged,
     )
 
     private val cache = JsonCache(
@@ -70,12 +74,18 @@ class AppContainer(private val app: Application) {
     )
     private val http = HttpClient()
 
+    /** One off-screen WebView per site, shared by search and the application reader. */
+    private val loader = WebPageLoader(app)
+
     val jobRepository = JobRepository(
-        loader = WebPageLoader(app),
+        loader = loader,
         cache = cache,
         // Register new job-site adapters (e-Estekhdam, IranTalent, ...) here.
         adapters = listOf(JobinjaAdapter(), JobvisionAdapter(), EEstekhdamAdapter(), KarboomAdapter(), IranTalentAdapter()),
     )
+
+    val applicationStore = com.careear.analyzer.data.applications.ApplicationStore(app)
+    val applications = com.careear.analyzer.data.applications.ApplicationRepository(loader, accountStore, applicationStore)
 
     val aiSettings = AiSettings(app)
     val resumeStore = ResumeStore(app)
@@ -95,8 +105,13 @@ class CareearApp : Application(), ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        // Debug builds only: lets Chrome DevTools inspect the app's WebViews while building site readers.
+        if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            android.webkit.WebView.setWebContentsDebuggingEnabled(true)
+        }
         container = AppContainer(this)
         JobAlerts.createChannel(this)
+        com.careear.analyzer.work.ApplicationAlerts.createChannel(this)
         // Re-register in case the schedule was lost (e.g. app data restored); KEEP leaves a running one alone.
         container.syncAlerts()
     }

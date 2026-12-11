@@ -80,7 +80,12 @@ class TajrobewikiAdapter(private val http: HttpClient) : CompanyReviewAdapter {
                 }
             }
         }
-        val cards = completeTruncated(doc.select("main article").mapNotNull(::parseCard))
+        // The page also lists reviews of other companies in the same industry («تجربه‌های مرتبط»): keep only this company's.
+        val own = Uri.decode(company.path).trimEnd('/')
+        val articles = doc.select("main article").filter { a ->
+            a.select("a[href^=/companies/]").firstOrNull()?.let { Uri.decode(it.attr("href")).substringBefore('?').trimEnd('/') == own } == true
+        }
+        val cards = completeTruncated(articles.mapNotNull(::parseCard))
         val reviews = cards.map(::toDomain).sortedByDescending { it.timestamp ?: 0L }
         return CompanyReviews(
             sourceId = source.id,

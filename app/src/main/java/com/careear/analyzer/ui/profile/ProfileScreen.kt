@@ -50,6 +50,11 @@ fun ProfileScreen(
     accountsVm: AccountsViewModel = viewModel(factory = AppViewModels.Factory),
 ) {
     var showTokens by rememberSaveable { mutableStateOf(false) }
+    val ai = (LocalContext.current.applicationContext as com.careear.analyzer.CareearApp).container
+    val balance by ai.aiClient.balance.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (ai.aiSettings.config.value.hasKey) runCatching { ai.aiClient.refreshBalance() }
+    }
     val connected by accountsVm.connected.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val version = remember {
@@ -67,7 +72,11 @@ fun ProfileScreen(
             HorizontalDivider()
             Row(AppIcons.Resume, "رزومهٔ من", "رزومه، پروفایل و موقعیت هدف", onOpenResume)
             HorizontalDivider()
-            Row(Icons.Filled.Settings, "هوش مصنوعی", "سرویس، مدل و کلید API برای تحلیل", onOpenAi)
+            Row(
+                Icons.Filled.Settings, "هوش مصنوعی",
+                balance?.let { if (it.unlimited) "مصرف این کلید: ${com.careear.analyzer.ui.ai.usdt(it.used)}" else "اعتبار باقی‌مانده: ${com.careear.analyzer.ui.ai.formatBalance(it)}" } ?: "سرویس، مدل و کلید API برای تحلیل",
+                onOpenAi,
+            )
             HorizontalDivider()
             Row(Icons.Filled.Info, "دربارهٔ ما", null, onOpenAbout)
             Spacer(Modifier.weight(1f))

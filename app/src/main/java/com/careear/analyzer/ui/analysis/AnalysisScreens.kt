@@ -1,6 +1,9 @@
 package com.careear.analyzer.ui.analysis
 
 import androidx.compose.foundation.background
+import com.careear.analyzer.ui.common.CompanyLogo
+import com.careear.analyzer.data.model.overallScore
+import com.careear.analyzer.data.model.companyScore
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -82,16 +85,47 @@ fun AnalysesScreen(onOpen: (JobPosting) -> Unit, vm: AnalysesViewModel = viewMod
 
 @Composable
 private fun AnalysisRow(a: SavedAnalysis, onClick: () -> Unit) = OutlinedCard(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+    val b = a.analysis.breakdown
+    val parts = b?.let {
+        listOf(
+            Slice("مهارت", it.skills, PartColors.skills),
+            Slice("تجربه", it.experience, PartColors.experience),
+            Slice("سطح", it.seniority, PartColors.seniority),
+            Slice("حوزه", it.domain, PartColors.domain),
+        ) + listOfNotNull(a.analysis.companyScore?.let { c -> Slice("شرکت", c, PartColors.company) })
+    }
+    val overall = a.analysis.overallScore
+    // In RTL: logo at the start (right), details, then the chart at the end (left).
     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        ScoreRing(a.analysis.score, 52.dp, 6.dp)
-        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+        CompanyLogo(a.job.logoUrl, a.job.company, size = 44.dp)
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(a.job.title, style = MaterialTheme.typography.titleSmall.copy(textDirection = contentDir), maxLines = 2)
             a.job.company?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             Text(
-                "برای «${a.targetRole}» · ${PersianText.formatJalali(a.createdAt)}",
-                style = MaterialTheme.typography.labelSmall,
+                "برای «\u2068${a.targetRole}\u2069» · ${PersianText.formatJalali(a.createdAt)}",
+                style = MaterialTheme.typography.labelSmall.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Rtl),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            parts?.let { PartsLegend(it) }
+        }
+        if (parts != null) SegmentRing(parts, 64.dp, 7.dp) {
+            Text("${fa(overall)}٪", color = ChartColors.forScore(overall), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+        } else ScoreRing(overall, 64.dp, 7.dp)
+    }
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+/** «● مهارت ۸۰  ● تجربه ۶۰ …» in the parts' colors. */
+@Composable
+private fun PartsLegend(parts: List<Slice>) = androidx.compose.foundation.layout.FlowRow(
+    Modifier.padding(top = 4.dp),
+    horizontalArrangement = Arrangement.spacedBy(10.dp),
+    verticalArrangement = Arrangement.spacedBy(2.dp),
+) {
+    parts.forEach { p ->
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Box(Modifier.size(7.dp).background(p.color, androidx.compose.foundation.shape.CircleShape))
+            Text("${p.label} ${fa(p.value)}", style = MaterialTheme.typography.labelSmall, color = p.color, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -185,12 +219,19 @@ private fun Report(saved: SavedAnalysis) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Panel {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                ScoreRing(a.score, 112.dp)
+                ScoreRing(a.overallScore, 112.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("تطابق کلی", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("امتیاز کلی", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    a.companyScore?.let { cs ->
+                        Text(
+                            "تطابق رزومه ${fa(a.score)}٪ · اعتبار شرکت ${fa(cs)}٪ از روی تجربه‌های کارکنان",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (cs < 40) ChartColors.bad else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     Text(a.verdict, style = MaterialTheme.typography.bodyLarge.copy(textDirection = contentDir))
                     Text(
-                        "برای «${saved.targetRole}» · ${PersianText.formatJalali(saved.createdAt)}",
+                        "برای «\u2068${saved.targetRole}\u2069» · ${PersianText.formatJalali(saved.createdAt)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -205,6 +246,7 @@ private fun Report(saved: SavedAnalysis) {
                     Aspect("سابقه", b.experience)
                     Aspect("سطح", b.seniority)
                     Aspect("حوزهٔ کاری", b.domain)
+                    a.companyScore?.let { Aspect("شرکت", it) }
                 }
             }
         }
@@ -271,6 +313,12 @@ private fun Report(saved: SavedAnalysis) {
         }
 
         if (c.redFlags.isNotEmpty()) Panel("هشدارها") { BulletList(null, c.redFlags, ChartColors.bad) }
+        if (saved.reviews.isNotEmpty()) Panel("تجربه‌هایی که خوانده شد") {
+            saved.reviews.forEachIndexed { i, r ->
+                if (i > 0) Divider()
+                ReviewRefRow(r)
+            }
+        }
         if (a.interviewQuestions.isNotEmpty()) Panel("سؤال‌های احتمالی مصاحبه") { BulletList(null, a.interviewQuestions, ChartColors.info) }
 
         if (saved.promptTokens + saved.completionTokens > 0) Text(
@@ -283,6 +331,34 @@ private fun Report(saved: SavedAnalysis) {
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/** One review the analysis read: where it's from, its gist, and a link to it. */
+@Composable
+private fun ReviewRefRow(r: com.careear.analyzer.data.model.ReviewRef) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val source = when (r.sourceId) { "tajrobewiki" -> "ویکی‌تجربه"; "tajrobe-github" -> "تجربه‌های کاری"; else -> r.sourceId }
+    Column(
+        Modifier.fillMaxWidth().clickable(enabled = r.url != null) { r.url?.let { com.careear.analyzer.ui.openInCustomTab(context, it) } },
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                source, color = ChartColors.info, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
+                modifier = Modifier.background(ChartColors.info.copy(alpha = 0.12f), androidx.compose.foundation.shape.RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
+            )
+            r.rating?.let {
+                val color = if (it >= 4) ChartColors.good else if (it >= 3) ChartColors.mid else ChartColors.bad
+                Text("★ ${fa(it.toInt())}", color = color, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            }
+            if (r.aboutTarget) Text("مرتبط با نقش شما", color = ChartColors.good, style = MaterialTheme.typography.labelSmall)
+            Spacer(Modifier.weight(1f))
+            r.dateText?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        (r.title ?: r.position)?.let { Text(it, style = MaterialTheme.typography.titleSmall.copy(textDirection = contentDir), maxLines = 1) }
+        Text(r.snippet, style = MaterialTheme.typography.bodySmall.copy(textDirection = contentDir), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3)
+        if (r.url != null) Text("دیدن در $source ←", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
     }
 }
 

@@ -11,6 +11,7 @@ tags: [gf]
 - `work/JobAlerts.kt` — کار یکتای دوره‌ای `"new-jobs-check"` (۲۰ دقیقه، نیاز به شبکه، `KEEP`)؛ `sync(context, hasWatches)`؛ کانال `"new_jobs"`؛ `canNotify`؛ `notifyNewJobs` (InboxStyle تا ۶ خط، PendingIntent با `open_query`، شناسه = hashCode کوئری).
 - `work/JobAlerts.kt` (`notifyNewJobs`): برای هر آگهی یک اعلان جدا (لوگو به‌عنوان largeIcon، عنوان، شرکت · زمان انتشار، سایت در subText، BigText با «نیازمندی‌ها: …»؛ لمس = جزئیات آگهی با `open_job`) زیر یک خلاصهٔ گروهی برای هر جستجو (فقط خلاصه صدا دارد)؛ حداکثر ۸ اعلان جدا.
 - `work/NewJobsWorker.kt` — `CoroutineWorker`؛ برای هر جستجو و هر سایت وصل‌شده `fetchFirstPage` با timeout ۱۲۰ ثانیه، `diffAndRemember`، `addUnopened`، اعلان؛ همیشه `Result.success()`؛ لاگ با تگ `NewJobsWorker`.
+- `work/NewJobsWorker.kt` (`checkApplications`) — در هر اجرا اول درخواست‌ها را بررسی می‌کند؛ [[modules/applications]].
 - `res/drawable/ic_stat_job.xml` — آیکن اعلان.
 
 ## وابستگی‌ها

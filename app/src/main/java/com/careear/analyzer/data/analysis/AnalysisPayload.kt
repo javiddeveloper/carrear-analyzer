@@ -1,6 +1,7 @@
 package com.careear.analyzer.data.analysis
 
 import com.careear.analyzer.data.model.CompanyReview
+import com.careear.analyzer.data.model.ReviewRef
 import com.careear.analyzer.data.model.JobDetail
 import com.careear.analyzer.data.model.JobPosting
 import com.careear.analyzer.data.model.ResumeProfile
@@ -27,7 +28,13 @@ object AnalysisPayload {
     const val PROFILE_EXPERIENCES = 6
     const val PROFILE_HIGHLIGHTS = 3
 
-    data class Built(val json: String, val relatedReviews: Int, val totalReviews: Int)
+    data class Built(val json: String, val relatedReviews: Int, val totalReviews: Int, val sent: List<ReviewRef> = emptyList())
+
+    private fun ref(r: CompanyReview, aboutTarget: Boolean) = ReviewRef(
+        sourceId = r.sourceId, title = r.title, position = r.position, rating = r.rating, dateText = r.dateText,
+        snippet = r.body.replace(SPACES, " ").trim().let { if (it.length > 180) it.take(180).trimEnd() + "…" else it },
+        url = r.url, aboutTarget = aboutTarget,
+    )
 
     // Leaves out nulls and empty lists, which only cost tokens.
     private val compact = Json { explicitNulls = false; encodeDefaults = false }
@@ -55,7 +62,7 @@ object AnalysisPayload {
                 sentOther.forEach { add(review(it, aboutTarget = false, OTHER_REVIEW_CHARS)) }
             })
         }.toString()
-        return Built(json, sentRelated.size, sentRelated.size + sentOther.size)
+        return Built(json, sentRelated.size, sentRelated.size + sentOther.size, sentRelated.map { ref(it, true) } + sentOther.map { ref(it, false) })
     }
 
     /** Facts then sections as one text, whitespace collapsed, cut at [AD_CHARS]. */

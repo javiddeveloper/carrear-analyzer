@@ -29,6 +29,43 @@ import androidx.compose.ui.unit.dp
 data class Slice(val label: String, val value: Int, val color: Color)
 
 /** Status colours shared by every chart, so «met» looks the same everywhere. */
+/** The four parts of a match, each in its own color everywhere. */
+object PartColors {
+    val skills = Color(0xFF1565C0)
+    val experience = Color(0xFF2E7D32)
+    val seniority = Color(0xFF7B1FA2)
+    val domain = Color(0xFFEF6C00)
+    val company = Color(0xFF00838F)
+}
+
+/**
+ * A ring of equal segments, one per part, each filled as far as its 0-100 score in its own
+ * color, with [center] inside.
+ */
+@Composable
+fun SegmentRing(parts: List<Slice>, size: Dp, thickness: Dp, center: @Composable () -> Unit) {
+    val track = MaterialTheme.colorScheme.surfaceVariant
+    val grow = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { grow.animateTo(1f, tween(700)) }
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(size)) {
+            val stroke = thickness.toPx()
+            val arcSize = androidx.compose.ui.geometry.Size(this.size.width - stroke, this.size.height - stroke)
+            val topLeft = androidx.compose.ui.geometry.Offset(stroke / 2, stroke / 2)
+            val gap = 8f
+            val sweep = 360f / parts.size
+            parts.forEachIndexed { i, p ->
+                val start = -90f + i * sweep + gap / 2
+                val full = sweep - gap
+                drawArc(track, start, full, false, topLeft, arcSize, style = Stroke(stroke, cap = StrokeCap.Butt))
+                val filled = full * (p.value.coerceIn(0, 100) / 100f) * grow.value
+                if (filled > 0f) drawArc(p.color, start, filled, false, topLeft, arcSize, style = Stroke(stroke, cap = StrokeCap.Butt))
+            }
+        }
+        center()
+    }
+}
+
 object ChartColors {
     val good = Color(0xFF2E7D32)
     val mid = Color(0xFFE09A00)

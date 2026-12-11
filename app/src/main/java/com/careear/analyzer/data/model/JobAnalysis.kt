@@ -69,6 +69,45 @@ data class SavedAnalysis(
     /** Tokens the analysis cost, as the service reported them. */
     val promptTokens: Int = 0,
     val completionTokens: Int = 0,
+    /** The reviews sent with the analysis, with their links; empty in older analyses. */
+    val reviews: List<ReviewRef> = emptyList(),
 ) {
     val key get() = "${job.siteId}:${job.id}"
 }
+
+/** A short pointer to one review an analysis read. */
+@Serializable
+data class ReviewRef(
+    val sourceId: String,
+    val title: String? = null,
+    val position: String? = null,
+    val rating: Float? = null,
+    val dateText: String? = null,
+    val snippet: String = "",
+    val url: String? = null,
+    val aboutTarget: Boolean = false,
+)
+
+/**
+ * The company's standing from the reviews sent with the analysis (positive 100, neutral 50,
+ * negative 0); null when there were none.
+ */
+val JobAnalysis.companyScore: Int?
+    get() {
+        val s = company.sentiment ?: return null
+        val total = s.positive + s.neutral + s.negative
+        if (total == 0) return null
+        return ((s.positive * 100 + s.neutral * 50).toDouble() / total).let { Math.round(it).toInt() }
+    }
+
+/**
+ * What the job is worth to the user: the résumé match, pulled toward the company's reviews,
+ * by 30% with 3 or more reviews, 15% with fewer, not at all without any.
+ */
+val JobAnalysis.overallScore: Int
+    get() {
+        val c = companyScore ?: return score
+        val total = company.sentiment!!.let { it.positive + it.neutral + it.negative }
+        val w = if (total >= 3) 30 else 15
+        return (score * (100 - w) + c * w + 50) / 100
+    }

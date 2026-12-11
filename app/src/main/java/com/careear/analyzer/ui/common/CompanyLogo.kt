@@ -9,6 +9,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,11 +37,15 @@ fun CompanyLogo(url: String?, name: String?, size: Dp = 48.dp, modifier: Modifie
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (!url.isNullOrBlank()) {
+            // White behind the logo only once it's there: a broken image must not hide the letter.
+            var loaded by androidx.compose.runtime.remember(url) { androidx.compose.runtime.mutableStateOf(false) }
             AsyncImage(
                 model = url,
                 contentDescription = name?.let { "لوگوی $it" },
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.White),
+                onSuccess = { loaded = true },
+                onError = { loaded = false },
+                modifier = Modifier.fillMaxSize().then(if (loaded) Modifier.background(androidx.compose.ui.graphics.Color.White) else Modifier),
             )
         }
     }

@@ -9,7 +9,7 @@ tags: [gf]
 
 ## فایل‌ها
 - `ui/detail/JobDetailViewModel.kt` — جزئیات از `JobRepository.detail`؛ `ReviewsState` (`found`، `overallRating` وزن‌دار بر اساس تعداد، `totalCount`)؛ `refreshReviews()`.
-- `ui/detail/JobDetailScreen.kt` — TopAppBar (برگشت، رفرش، اشتراک)؛ CTA پایین «مشاهده و ارسال رزومه در {سایت}»؛ هدر (لوگو، عنوان، شرکت، برچسب‌ها)؛ تب‌ها: `DetailTab` (FactsCard + بخش‌ها) و `ReviewsTab` (`RatingSummary`، `SourceRow`، فیلتر منبع، `ReviewCard` با «ادامهٔ متن»). همه با PullToRefreshBox.
+- `ui/detail/JobDetailScreen.kt` — TopAppBar (برگشت، رفرش، اشتراک)؛ CTA پایین «مشاهده و ارسال رزومه در {سایت}»؛ هدر (لوگو، عنوان، شرکت، برچسب‌ها)؛ تب‌ها: `DetailTab` (FactsCard + بخش‌ها) و `ReviewsTab` (`RatingSummary`، `SourceRow`، فیلتر منبع، `ReviewCard` با «ادامهٔ متن» و دکمهٔ همیشگی «در سایت»؛ صفحهٔ شرکتِ بدون تجربه پیام و لینک صفحه دارد). همه با PullToRefreshBox.
 
 ## وابستگی‌ها
 [[modules/job-sites]]، [[modules/reviews]]، [[modules/ui-common]]

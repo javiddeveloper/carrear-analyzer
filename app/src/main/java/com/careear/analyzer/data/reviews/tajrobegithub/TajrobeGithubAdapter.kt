@@ -26,7 +26,7 @@ class TajrobeGithubAdapter(private val http: HttpClient) : CompanyReviewAdapter 
         val company = findCompany(companyName) ?: return null
         val url = BASE + company.path
         val doc = Jsoup.parse(http.get(url), url)
-        val reviews = doc.select("main article").mapNotNull(::parseCard).map(::toDomain)
+        val reviews = doc.select("main article").mapNotNull(::parseCard).map { toDomain(it, url) }
             .sortedByDescending { it.timestamp ?: 0L }
         return CompanyReviews(
             sourceId = source.id,
@@ -86,7 +86,8 @@ class TajrobeGithubAdapter(private val http: HttpClient) : CompanyReviewAdapter 
         )
     }
 
-    private fun toDomain(dto: TajrobeReviewDto): CompanyReview {
+    /** Reviews have no page of their own: they link to the company's page, where they're listed. */
+    private fun toDomain(dto: TajrobeReviewDto, pageUrl: String): CompanyReview {
         val position = dto.heading?.takeIf { '|' in it }?.substringBefore('|')?.trim()
         return CompanyReview(
             sourceId = source.id,
@@ -101,7 +102,7 @@ class TajrobeGithubAdapter(private val http: HttpClient) : CompanyReviewAdapter 
             body = dto.body,
             pros = dto.pros,
             cons = dto.cons,
-            url = null,
+            url = pageUrl,
         )
     }
 

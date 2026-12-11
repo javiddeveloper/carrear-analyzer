@@ -34,6 +34,10 @@ object AppViewModels {
             val c = (this[APPLICATION_KEY] as CareearApp).container
             AiSettingsViewModel(c.aiSettings, c.aiClient)
         }
+        initializer {
+            val c = (this[APPLICATION_KEY] as CareearApp).container
+            com.careear.analyzer.ui.resume.ResumeReviewViewModel(c.resumeStore, c.analysisRepository, c.analysisStore, c.aiSettings)
+        }
         initializer { AnalysesViewModel((this[APPLICATION_KEY] as CareearApp).container.analysisStore) }
         initializer {
             val c = (this[APPLICATION_KEY] as CareearApp).container
@@ -43,7 +47,12 @@ object AppViewModels {
             )
         }
         initializer {
-            AccountsViewModel((this[APPLICATION_KEY] as CareearApp).container.accountStore)
+            val c = (this[APPLICATION_KEY] as CareearApp).container
+            com.careear.analyzer.ui.applications.ApplicationsViewModel(c.applications, c.accountStore)
+        }
+        initializer {
+            val c = (this[APPLICATION_KEY] as CareearApp).container
+            AccountsViewModel(c.accountStore, onAccountsChanged = { c.syncAlerts() }, forgetApplications = { c.applicationStore.forget(it) })
         }
         initializer {
             val c = (this[APPLICATION_KEY] as CareearApp).container

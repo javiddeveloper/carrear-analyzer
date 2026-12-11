@@ -1,6 +1,8 @@
 package com.careear.analyzer.ui.profile
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
 import com.careear.analyzer.data.AccountStore
 import com.careear.analyzer.data.JobSite
 import com.careear.analyzer.data.JobSites
@@ -8,37 +10,40 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-class AccountsViewModel(private val store: AccountStore) : ViewModel() {
+class AccountsViewModel(
+    private val store: AccountStore,
+    /** Re-plans the background check: a signed-in site needs it even with no watched search. */
+    private val onAccountsChanged: () -> Unit = {},
+    private val forgetApplications: suspend (String) -> Unit = {},
+) : ViewModel() {
 
     val sites: List<JobSite> = JobSites.all
     val connected: StateFlow<Set<String>> = store.connected
     val guests: StateFlow<Set<String>> = store.guests
 
-    /** Site whose login Custom Tab was opened; on return the user confirms whether it worked. */
-    private val _pendingLogin = MutableStateFlow<JobSite?>(null)
-    val pendingLogin: StateFlow<JobSite?> = _pendingLogin.asStateFlow()
+    /** Site whose in-app login page is open. */
+    private val _loggingIn = MutableStateFlow<JobSite?>(null)
+    val loggingIn: StateFlow<JobSite?> = _loggingIn.asStateFlow()
 
-    /** Set once the app actually went to the background after opening the tab. */
-    private var leftApp = false
+    fun startLogin(site: JobSite) { _loggingIn.value = site }
 
-    fun onLoginStarted(site: JobSite) {
-        _pendingLogin.value = site
-        leftApp = false
-    }
+    fun cancelLogin() { _loggingIn.value = null }
 
-    fun onAppPaused() { if (_pendingLogin.value != null) leftApp = true }
-
-    /** Returns true when the confirm dialog should be shown. */
-    fun onAppResumed(): Boolean = _pendingLogin.value != null && leftApp
-
-    fun confirmLogin(success: Boolean) {
-        _pendingLogin.value?.let { if (success) store.connect(it.id, asGuest = false) }
-        _pendingLogin.value = null
-        leftApp = false
+    /** The user says they signed in; the reader finds out for sure on its next visit. */
+    fun finishLogin() {
+        _loggingIn.value?.let { store.connect(it.id, asGuest = false) }
+        _loggingIn.value = null
+        onAccountsChanged()
     }
 
     /** Connects without signing in: the site gets a search tab right away. */
     fun connectAsGuest(site: JobSite) = store.connect(site.id, asGuest = true)
 
-    fun disconnect(site: JobSite) = store.disconnect(site.id)
+    /** Also signs the app out of an account connection, so its session doesn't linger. */
+    fun disconnect(site: JobSite) {
+        if (site.id !in store.guests.value) clearSiteCookies(site)
+        store.disconnect(site.id)
+        viewModelScope.launch { forgetApplications(site.id) }
+        onAccountsChanged()
+    }
 }

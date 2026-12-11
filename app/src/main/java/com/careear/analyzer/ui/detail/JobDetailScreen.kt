@@ -285,7 +285,15 @@ private fun ReviewsTab(state: ReviewsState, onRetry: (String) -> Unit, onRefresh
                     ReviewCard(r, sourceName = names[r.sourceId].orEmpty(), onOpen = { r.url?.let { openInCustomTab(context, it) } })
                 }
             } else if (!state.loading) item(key = "empty") {
-                EmptyState(Icons.Filled.Info, "هنوز تجربه‌ای ثبت نشده", "برای این شرکت در سایت‌های تجربه نظری پیدا نشد.")
+                // A site may have the company's page with nobody having written on it yet.
+                val page = state.found.firstOrNull()?.let { it.source.name to it.data!!.companyUrl }
+                if (page != null) EmptyState(
+                    Icons.Filled.Info, "هنوز کسی تجربه‌ای ننوشته",
+                    "صفحهٔ «${state.found.first().data!!.companyName}» در ${page.first} هست، ولی هنوز تجربه‌ای از کار یا مصاحبه در آن ثبت نشده. " +
+                        "تجربه‌هایی که پایین همان صفحه زیر «تجربه‌های مرتبط در …» آمده، مال شرکت‌های دیگرِ همین صنعت‌اند و نام شرکتشان روی هر کارت نوشته شده.",
+                    actionLabel = "دیدن صفحه در ${page.first}",
+                    onAction = { openInCustomTab(context, page.second) },
+                ) else EmptyState(Icons.Filled.Info, "این شرکت در سایت‌های تجربه نیست", "نه ویکی‌تجربه و نه تجربه‌های کاری صفحه‌ای برای این شرکت ندارند.")
             }
         }
     }
@@ -355,7 +363,8 @@ private fun SourceRow(s: SourceReviews, onRetry: () -> Unit, onOpen: () -> Unit)
                     ReviewStatus.NotFound -> "این شرکت در این سایت نیست"
                     ReviewStatus.NoCompany -> "نام شرکت در آگهی نیامده"
                     ReviewStatus.Error -> "خطا در دریافت"
-                    ReviewStatus.Found -> "${d?.reviewCount ?: 0} تجربه · ${d?.companyName}"
+                    ReviewStatus.Found -> if ((d?.reviewCount ?: 0) == 0) "صفحهٔ «${d?.companyName}» هست · هنوز تجربه‌ای ندارد"
+                        else "${d?.reviewCount} تجربه · ${d?.companyName}"
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = if (s.status == ReviewStatus.Error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -437,7 +446,7 @@ private fun ReviewCard(r: CompanyReview, sourceName: String, onOpen: () -> Unit)
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
-                if (expanded && r.url != null) TextButton(onClick = onOpen) { Text("در سایت") }
+                if (r.url != null) TextButton(onClick = onOpen) { Text("در سایت") }
                 TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "بستن" else "ادامهٔ متن") }
             }
         }

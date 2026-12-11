@@ -33,6 +33,7 @@ import androidx.navigation.compose.rememberNavController
 import com.careear.analyzer.ui.AboutRoute
 import com.careear.analyzer.ui.AlertsRoute
 import com.careear.analyzer.ui.AnalysisRoute
+import com.careear.analyzer.ui.ApplicationsRoute
 import com.careear.analyzer.ui.JobAnalysisRoute
 import com.careear.analyzer.ui.JobDetailRoute
 import com.careear.analyzer.ui.ProfileRoute
@@ -43,6 +44,7 @@ import com.careear.analyzer.ui.common.AppIcons
 import com.careear.analyzer.ui.detail.JobDetailScreen
 import com.careear.analyzer.ui.more.AboutScreen
 import com.careear.analyzer.ui.AiSettingsRoute
+import com.careear.analyzer.ui.ResumeReviewRoute
 import com.careear.analyzer.ui.ai.AiSettingsScreen
 import com.careear.analyzer.ui.analysis.AnalysesScreen
 import com.careear.analyzer.ui.analysis.JobAnalysisScreen
@@ -57,6 +59,7 @@ private data class TopLevel(val route: Any, val label: String, val icon: ImageVe
 
 private val TABS = listOf(
     TopLevel(SearchRoute, "جستجو", Icons.Filled.Search),
+    TopLevel(ApplicationsRoute, "درخواست‌ها", AppIcons.Resume),
     TopLevel(AnalysisRoute, "تحلیل‌ها", AppIcons.Analytics),
     TopLevel(ProfileRoute, "پروفایل", Icons.Filled.AccountCircle),
 )
@@ -71,6 +74,10 @@ class MainActivity : ComponentActivity() {
     private fun handleIntent(intent: Intent?) {
         intent ?: return
         val container = (application as CareearApp).container
+        if (intent.getBooleanExtra(com.careear.analyzer.work.ApplicationAlerts.EXTRA_OPEN, false)) {
+            intent.removeExtra(com.careear.analyzer.work.ApplicationAlerts.EXTRA_OPEN)
+            container.openApplications.value = true
+        }
         intent.getStringExtra(JobAlerts.EXTRA_JOB)?.let { json ->
             intent.removeExtra(JobAlerts.EXTRA_JOB)
             runCatching { JobDetailRoute(json).job }.getOrNull()?.let { job ->
@@ -106,6 +113,12 @@ class MainActivity : ComponentActivity() {
 
                     val openQuery by container.openQuery.collectAsState()
                     LaunchedEffect(openQuery) { if (openQuery != null) nav.popBackStack(SearchRoute, inclusive = false) }
+                    val openApplications by container.openApplications.collectAsState()
+                    LaunchedEffect(openApplications) {
+                        if (!openApplications) return@LaunchedEffect
+                        goTo(ApplicationsRoute)
+                        container.openApplications.value = false
+                    }
                     val openJob by container.openJob.collectAsState()
                     LaunchedEffect(openJob) {
                         val job = openJob ?: return@LaunchedEffect
@@ -140,6 +153,7 @@ class MainActivity : ComponentActivity() {
                                     onOpenAlerts = { nav.navigate(AlertsRoute) },
                                 )
                             }
+                            composable<ApplicationsRoute> { com.careear.analyzer.ui.applications.ApplicationsScreen(onOpenJob = { nav.navigate(JobDetailRoute(it)) }) }
                             composable<AnalysisRoute> { AnalysesScreen(onOpen = { nav.navigate(JobAnalysisRoute(it)) }) }
                             composable<ProfileRoute> {
                                 ProfileScreen(
@@ -164,7 +178,19 @@ class MainActivity : ComponentActivity() {
                             }
                             composable<AiSettingsRoute> { AiSettingsScreen(onBack = { nav.popBackStack() }) }
                             composable<AlertsRoute> { AlertsScreen(onBack = { nav.popBackStack() }) }
-                            composable<ResumeRoute> { ResumeScreen(onBack = { nav.popBackStack() }, onOpenAiSettings = { nav.navigate(AiSettingsRoute) }) }
+                            composable<ResumeRoute> {
+                                ResumeScreen(
+                                    onBack = { nav.popBackStack() },
+                                    onOpenAiSettings = { nav.navigate(AiSettingsRoute) },
+                                    onOpenReview = { nav.navigate(ResumeReviewRoute) },
+                                )
+                            }
+                            composable<ResumeReviewRoute> {
+                                com.careear.analyzer.ui.resume.ResumeReviewScreen(
+                                    onBack = { nav.popBackStack() },
+                                    onOpenAiSettings = { nav.navigate(AiSettingsRoute) },
+                                )
+                            }
                             composable<AboutRoute> { AboutScreen(onBack = { nav.popBackStack() }) }
                         }
                     }

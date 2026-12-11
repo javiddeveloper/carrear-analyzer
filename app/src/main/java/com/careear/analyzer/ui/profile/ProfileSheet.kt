@@ -36,14 +36,9 @@ import com.careear.analyzer.ui.openInCustomTab
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileSheet(vm: AccountsViewModel, onDismiss: () -> Unit) {
-    val context = LocalContext.current
     val connected by vm.connected.collectAsStateWithLifecycle()
     val guests by vm.guests.collectAsStateWithLifecycle()
-    val pending by vm.pendingLogin.collectAsStateWithLifecycle()
-    var askConfirm by remember { mutableStateOf(false) }
-
-    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { vm.onAppPaused() }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (vm.onAppResumed()) askConfirm = true }
+    val loggingIn by vm.loggingIn.collectAsStateWithLifecycle()
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
@@ -51,7 +46,7 @@ fun ProfileSheet(vm: AccountsViewModel, onDismiss: () -> Unit) {
             Spacer(Modifier.height(20.dp))
             Text("توکن‌ها و اتصال حساب‌ها", style = MaterialTheme.typography.titleMedium)
             Text(
-                "ورود با حساب در Chrome انجام می‌شود و با همان حساب می‌توانید رزومه بفرستید. در حالت مهمان بدون ورود جستجو می‌کنید؛ برای ارسال رزومه باید در خود سایت وارد شوید.",
+                "ورود با حساب داخل اپ انجام می‌شود تا وضعیت رزومه‌هایی که فرستاده‌اید خوانده شود و اگر شرکتی رزومه را دید اعلان بیاید. در حالت مهمان فقط جستجو می‌کنید.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
@@ -62,10 +57,7 @@ fun ProfileSheet(vm: AccountsViewModel, onDismiss: () -> Unit) {
                     site = site,
                     isConnected = site.id in connected,
                     isGuest = site.id in guests,
-                    onLogin = {
-                        vm.onLoginStarted(site)
-                        openInCustomTab(context, site.loginUrl)
-                    },
+                    onLogin = { vm.startLogin(site) },
                     onGuest = { vm.connectAsGuest(site) },
                     onDisconnect = { vm.disconnect(site) },
                 )
@@ -73,16 +65,7 @@ fun ProfileSheet(vm: AccountsViewModel, onDismiss: () -> Unit) {
         }
     }
 
-    val site = pending
-    if (askConfirm && site != null) {
-        AlertDialog(
-            onDismissRequest = { askConfirm = false; vm.confirmLogin(false) },
-            title = { Text("ورود به ${site.name}") },
-            text = { Text("وارد حساب ${site.name} شدید؟") },
-            confirmButton = { TextButton(onClick = { askConfirm = false; vm.confirmLogin(true) }) { Text("بله، وارد شدم") } },
-            dismissButton = { TextButton(onClick = { askConfirm = false; vm.confirmLogin(false) }) { Text("نه هنوز") } },
-        )
-    }
+    loggingIn?.let { site -> SiteLoginDialog(site, onDone = vm::finishLogin, onCancel = vm::cancelLogin) }
 }
 
 @Composable

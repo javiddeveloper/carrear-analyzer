@@ -66,6 +66,7 @@ import com.careear.analyzer.ui.common.Label
 fun ResumeScreen(
     onBack: () -> Unit,
     onOpenAiSettings: () -> Unit,
+    onOpenReview: () -> Unit,
     vm: ResumeViewModel = viewModel(factory = AppViewModels.Factory),
 ) {
     val resume by vm.resume.collectAsStateWithLifecycle()
@@ -110,6 +111,7 @@ fun ResumeScreen(
             )
             else -> Column(modifier.imePadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 FileCard(r, onReplace = choose)
+                if (work == null && ai.hasKey) ReviewCard(r, onOpenReview)
                 when {
                     work == ResumeWork.Profiling -> Busy(
                         progress?.takeIf { it > 0 }?.let { "در حال دریافت پاسخ… ${fa(it)} نویسه" } ?: "در انتظار پاسخ هوش مصنوعی…",
@@ -137,6 +139,29 @@ fun ResumeScreen(
         confirmButton = { TextButton(onClick = { confirmDelete = false; vm.delete() }) { Text("حذف") } },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("انصراف") } },
     )
+}
+
+/** Opens the improvement review; shows its score once one was made. */
+@Composable
+private fun ReviewCard(r: StoredResume, onOpen: () -> Unit) = Card(
+    onClick = onOpen,
+    modifier = Modifier.fillMaxWidth(),
+    colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+) {
+    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        val review = r.review
+        if (review != null) com.careear.analyzer.ui.analysis.ScoreRing(review.score, 52.dp, 6.dp)
+        else Icon(AppIcons.Analytics, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+            Text("پیشنهاد بهبود رزومه", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Text(
+                if (review != null) "امتیاز هر بخش، بازنویسی جمله‌ها و کمبودهای تکراری"
+                else "بررسی کل رزومه، با بازنویسی آماده برای جمله‌های ضعیف",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        }
+    }
 }
 
 @Composable

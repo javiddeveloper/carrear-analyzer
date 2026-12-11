@@ -18,7 +18,7 @@ class ReviewRepository(
     /** One flow per site; a null value means the site has no page for this company. */
     fun reviews(sourceId: String, companyName: String): Flow<Loaded<CompanyReviews?>> {
         val adapter = adapters.first { it.source.id == sourceId }
-        val key = "reviews:$sourceId:${PersianText.normalizeName(companyName)}"
+        val key = "reviews2:$sourceId:${PersianText.normalizeName(companyName)}"
         return cache.cachedThenFresh(key, CompanyReviews.serializer().nullable) { adapter.reviewsFor(companyName) }
     }
 }

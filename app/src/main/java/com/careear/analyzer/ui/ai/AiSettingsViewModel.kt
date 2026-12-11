@@ -19,12 +19,31 @@ sealed interface TestState {
 class AiSettingsViewModel(private val settings: AiSettings, private val client: AiClient) : ViewModel() {
     val config: StateFlow<AiSettings.Config> = settings.config
 
+    val balance: StateFlow<com.careear.analyzer.data.ai.AiBalance?> = client.balance
+
+    private val _balanceError = MutableStateFlow<String?>(null)
+    val balanceError: StateFlow<String?> = _balanceError.asStateFlow()
+    private val _balanceLoading = MutableStateFlow(false)
+    val balanceLoading: StateFlow<Boolean> = _balanceLoading.asStateFlow()
+
+    init { if (settings.config.value.hasKey) refreshBalance() }
+
+    fun refreshBalance() {
+        if (_balanceLoading.value) return
+        _balanceLoading.value = true
+        viewModelScope.launch {
+            _balanceError.value = runCatching { client.refreshBalance() }.exceptionOrNull()?.let { it.message ?: it.javaClass.simpleName }
+            _balanceLoading.value = false
+        }
+    }
+
     private val _test = MutableStateFlow<TestState>(TestState.Idle)
     val test: StateFlow<TestState> = _test.asStateFlow()
 
     fun save(baseUrl: String, model: String, apiKey: String) {
         settings.save(baseUrl, model, apiKey)
         _test.value = TestState.Idle
+        if (settings.config.value.hasKey) refreshBalance()
     }
 
     fun clearKey() {

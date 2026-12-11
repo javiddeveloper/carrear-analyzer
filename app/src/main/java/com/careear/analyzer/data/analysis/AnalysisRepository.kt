@@ -7,6 +7,7 @@ import com.careear.analyzer.data.model.JobAnalysis
 import com.careear.analyzer.data.model.JobDetail
 import com.careear.analyzer.data.model.JobPosting
 import com.careear.analyzer.data.model.ResumeProfile
+import com.careear.analyzer.data.model.ResumeReview
 import com.careear.analyzer.data.model.SavedAnalysis
 import kotlinx.serialization.json.Json
 
@@ -48,7 +49,38 @@ class AnalysisRepository(
         return SavedAnalysis(
             job, profile.targetRole, analysis, System.currentTimeMillis(),
             promptTokens = answer.promptTokens, completionTokens = answer.completionTokens,
+            reviews = payload.sent,
         ).also { store.put(it) }
+    }
+
+    /**
+     * Reviews the whole résumé for [targetRole]. What the saved analyses found missing is
+     * counted here and sent as a short list, so the model can rank recurring gaps cheaply.
+     */
+    suspend fun reviewResume(resumeText: String, targetRole: String, analyses: List<SavedAnalysis>): ResumeReview {
+        // One ad is no pattern; and an ad far outside the target role says nothing about the résumé.
+        val counted = analyses.filter { it.analysis.score >= MIN_GAP_SCORE }.takeIf { it.size >= 2 }.orEmpty()
+        val missing = counted.flatMap { a ->
+            a.analysis.requirements.filterNot { it.status.equals("met", true) }.map { it.item.take(90) }
+        }.take(MAX_GAP_ITEMS)
+        val user = buildString {
+            append("Target role: ").append(targetRole.ifBlank { "unknown" }).append("\n")
+            append("Requirements the candidate lacked or partly met in ").append(counted.size).append(" analysed ads")
+            append(missing.joinToString(prefix = " (one per line):\n", separator = "\n", postfix = "\n\n"))
+            append("Résumé text:\n\n").append(resumeText.take(MAX_RESUME_CHARS))
+        }
+        val answer = ai.chatJson(REVIEW_SYSTEM, user, maxTokens = 2_500)
+        val r = decode(answer.json, ResumeReview.serializer())
+        return r.copy(
+            score = r.score.coerceIn(0, 100),
+            sections = r.sections.map { it.copy(score = it.score.coerceIn(0, 100)) },
+            recurringGaps = if (counted.isEmpty()) emptyList()
+            else r.recurringGaps.filter { it.count >= 2 }.map { it.copy(count = it.count.coerceAtMost(counted.size)) }.sortedByDescending { it.count },
+            createdAt = System.currentTimeMillis(),
+            analysesUsed = counted.size,
+            promptTokens = answer.promptTokens,
+            completionTokens = answer.completionTokens,
+        )
     }
 
     private fun <T> decode(text: String, serializer: kotlinx.serialization.KSerializer<T>): T =
@@ -58,6 +90,38 @@ class AnalysisRepository(
     private companion object {
         /** Two to three pages of résumé; longer ones are cut. */
         const val MAX_RESUME_CHARS = 12_000
+        /** Missing requirements sent from saved analyses; about 1,500 tokens at most. */
+        const val MAX_GAP_ITEMS = 60
+        /** Analyses below this fit were ads outside the target role; their gaps are not the résumé's. */
+        const val MIN_GAP_SCORE = 35
+
+        val REVIEW_SYSTEM = """
+            You are a résumé coach for the Iranian tech job market. You get the candidate's target role,
+            requirements they lacked in ads they analysed (may be empty), and their résumé text (Persian and/or English;
+            text from a PDF, so line order may be imperfect).
+
+            Return ONLY a JSON object, all text in Persian (keep technical names as written):
+            {
+              "score": integer 0-100,          // how strong the résumé is for the target role
+              "verdict": string,               // one or two sentences
+              "sections": [{"name": string, "score": integer 0-100, "comment": string}],
+                                               // 4-6 parts, e.g. خلاصه, سوابق کاری, مهارت‌ها, پروژه‌ها, تحصیلات, ساختار و خوانایی
+              "rewrites": [{"section": string, "original": string, "improved": string, "improvedFa": string, "why": string}],
+                                               // 3-6 weak lines copied exactly from the résumé, rewritten with action and measurable
+                                               // result. "improved" MUST be in the same language as "original" (an English
+                                               // line stays English, a Persian line stays Persian). "improvedFa": a natural
+                                               // Persian translation of "improved", keeping technical names as written;
+                                               // empty string when "improved" is already Persian. Never invent numbers;
+                                               // use a placeholder like [X%] where a number is needed
+              "recurringGaps": [{"skill": string, "count": integer, "advice": string}],
+                                               // group the lacked requirements by skill, count ads per skill, at most 6;
+                                               // advice: how to close it or show it in the résumé; empty if no list given
+              "tips": [string]                 // 3-5 other concrete changes
+            }
+            Judge the résumé only for the target role; do not push the candidate toward other roles or stacks.
+            Each comment, why, advice and tip is one short sentence. Base everything only on the given text.
+            Output compact JSON without extra whitespace.
+        """.trimIndent()
 
         val PROFILE_SYSTEM = """
             You read a job seeker's résumé (Persian and/or English) and return ONLY a JSON object:
