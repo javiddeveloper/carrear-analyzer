@@ -1,0 +1,27 @@
+---
+updated: 2026-12-11
+tags: [gf]
+---
+# app-core
+
+## هدف
+راه‌اندازی اپ، DI دستی، Activity اصلی و ناوبری.
+
+## فایل‌ها
+- `app/src/main/java/com/careear/analyzer/CareearApp.kt` — `Application`؛ `AppContainer` (همهٔ وابستگی‌ها: `JsonCache`، `WebPageLoader`، `JobRepository` با لیست Adapterها، `ReviewRepository`، `AccountStore`، `SearchHistoryStore`، `WatchStore`، `openQuery`)؛ `ImageLoader` Coil با کوکی/UA WebView و `respectCacheHeaders(false)`؛ ساخت کانال اعلان و `JobAlerts.sync`.
+- `app/src/main/java/com/careear/analyzer/MainActivity.kt` — `singleTop`؛ `handleIntent` اکسترای `open_query` اعلان را به `container.openQuery` می‌دهد؛ NavHost.
+- `app/src/main/java/com/careear/analyzer/ui/Routes.kt` — `SearchRoute`، `JobDetailRoute(jobJson)`.
+- `app/src/main/java/com/careear/analyzer/ui/AppViewModels.kt` — Factory ویومدل‌ها.
+- `app/src/main/java/com/careear/analyzer/ui/CustomTabs.kt` — باز کردن لینک در Custom Tab.
+- `app/src/main/AndroidManifest.xml` — `INTERNET`، `POST_NOTIFICATIONS`.
+
+## وابستگی‌ها
+[[modules/job-sites]]، [[modules/reviews]]، [[modules/storage]]، [[modules/alerts]]، [[modules/ui-search]]، [[modules/ui-detail]]
+
+## نکته‌ها
+- `container.setWatched(q, on)` علاوه بر ذخیره، کار WorkManager را روشن/خاموش می‌کند.
+- **امولاتور پر**: اگر نصب خطای `INSUFFICIENT_STORAGE` داد، با تأیید کاربر حد را موقتاً پایین بیاور و بعد برگردان:
+  `adb shell settings put global sys_storage_threshold_percentage 1` و
+  `adb shell settings put global sys_storage_threshold_max_bytes 52428800`، نصب، سپس
+  `adb shell settings delete global sys_storage_threshold_percentage` و `... sys_storage_threshold_max_bytes`.
+- `am kill` پروسه را نمی‌کشد؛ برای تست حالت kill از `adb shell run-as com.careear.analyzer kill <pid>` استفاده کن.

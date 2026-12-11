@@ -1,0 +1,28 @@
+---
+updated: 2026-12-11
+tags: [gf]
+---
+# job-sites
+
+## هدف
+جستجو و خواندن آگهی از چهار سایت با الگوی Adapter و تبدیل به مدل مشترک.
+
+## فایل‌ها
+- `data/JobSite.kt` — `JobSite(id, name, host, loginUrl)` و `JobSites` (JOBINJA، JOBVISION، E_ESTEKHDAM، IRANTALENT).
+- `data/model/JobPosting.kt` — `JobPosting`، `JobPage`، `JobDetail(Fact, Section)` (همه `@Serializable`).
+- `data/adapter/JobSiteAdapter.kt` — اینترفیس `JobSiteAdapter` (`searchUrl`، `extractionScript`، `adapt`، `detailScript`، `adaptDetail`) و پایهٔ `DtoJobSiteAdapter<Dto>` (parse → toDomain؛ `adaptDetail` پیش‌فرض و fallback عنوان وقتی عنوان صفحه = نام شرکت).
+- `data/adapter/jobinja/` — `?sort_by=published_at_desc`؛ تشخیص بررسی امنیتی Arvan.
+- `data/adapter/jobvision/` — اپ Angular، `sort=0`، کارت‌های `<job-card>`؛ جزئیات از JSON-LD.
+- `data/adapter/eestekhdam/` — Nuxt؛ `/jobs/استخدام-برای-{q}?sort=جدیدترین&page=n`، ۲۰ در صفحه؛ تا عنوان «جستجو برای …» نشده `pending`؛ کارت‌ها تاریخ ندارند (زمان انتشار فقط در جزئیات)؛ استان/شهر/محدوده در یک ردیف «محل کار».
+- `data/adapter/irantalent/` — Angular SSR؛ `/jobs/search?title={q}&sortBy=lived_at&page=n`، ~۳۰ در صفحه؛ آگهی‌های «ارتقا یافته» بالای صفحه با برچسب «ویژه»؛ لوگوی `.avif` به نسخهٔ اصلی تبدیل می‌شود؛ توضیحات بر اساس خط‌های «...:» بخش‌بندی می‌شود.
+- `data/remote/WebPageLoader.kt` — یک WebView خارج از صفحه برای هر سایت، Mutex برای هر سایت، اجرای اسکریپت با تکرار تا وقتی `pending`؛ `extract(site, url, script, interactive)`؛ `ChallengeRequiredException` در حالت غیرتعاملی؛ `isOnSite` زیردامنه‌ها را هم قبول می‌کند.
+- `data/JobRepository.kt` — `search()` (cachedThenFresh)، `fetchFirstPage()` (برای Worker، غیرتعاملی)، `detail()`، `isSupported`، `sitesNeedingVerification`.
+
+## وابستگی‌ها
+[[modules/storage]] (کش)، [[modules/ui-common]] (`VerificationOverlay`)
+
+## نکته‌ها
+- اسکریپت‌ها رشتهٔ خام Kotlin هستند؛ `\\` در Kotlin = `\` در JS. اسم متغیر JS را `location` نگذار (window.location را می‌پوشاند).
+- برای ساخت Adapter جدید: ساختار صفحه را در مرورگر بررسی کن، اسکریپت را روی صفحهٔ واقعی تست کن، بعد در `AppContainer` ثبت کن.
+- ایران‌تلنت فعلاً برای «android» هیچ نتیجه‌ای ندارد (از خود سایت).
+- جستجوی ای‌استخدام گسترده است و آگهی‌های نامرتبط هم می‌آورد.

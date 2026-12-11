@@ -1,0 +1,18 @@
+---
+updated: 2026-12-11
+tags: [gf]
+---
+# ui-detail
+
+## هدف
+جزئیات آگهی و تجربهٔ کارکنان شرکت.
+
+## فایل‌ها
+- `ui/detail/JobDetailViewModel.kt` — جزئیات از `JobRepository.detail`؛ `ReviewsState` (`found`، `overallRating` وزن‌دار بر اساس تعداد، `totalCount`)؛ `refreshReviews()`.
+- `ui/detail/JobDetailScreen.kt` — TopAppBar (برگشت، رفرش، اشتراک)؛ CTA پایین «مشاهده و ارسال رزومه در {سایت}»؛ هدر (لوگو، عنوان، شرکت، برچسب‌ها)؛ تب‌ها: `DetailTab` (FactsCard + بخش‌ها) و `ReviewsTab` (`RatingSummary`، `SourceRow`، فیلتر منبع، `ReviewCard` با «ادامهٔ متن»). همه با PullToRefreshBox.
+
+## وابستگی‌ها
+[[modules/job-sites]]، [[modules/reviews]]، [[modules/ui-common]]
+
+## نکته‌ها
+- آیکن‌های جهت‌دار از نسخهٔ `AutoMirrored` (RTL).
