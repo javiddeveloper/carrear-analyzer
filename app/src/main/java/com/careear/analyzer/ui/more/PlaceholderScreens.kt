@@ -48,7 +48,4 @@ fun AnalysisScreen(job: JobPosting? = null, onBack: (() -> Unit)? = null) = Comi
 )
 
 @Composable
-fun ResumeScreen(onBack: () -> Unit) = ComingSoon("رزومهٔ من", AppIcons.Resume, "رزومهٔ شما اینجا می‌آید.", onBack)
-
-@Composable
 fun AboutScreen(onBack: () -> Unit) = ComingSoon("دربارهٔ ما", Icons.Filled.Info, "دربارهٔ کاریابی اینجا می‌آید.", onBack)

@@ -44,7 +44,7 @@ import com.careear.analyzer.ui.common.AppIcons
 import com.careear.analyzer.ui.detail.JobDetailScreen
 import com.careear.analyzer.ui.more.AboutScreen
 import com.careear.analyzer.ui.more.AnalysisScreen
-import com.careear.analyzer.ui.more.ResumeScreen
+import com.careear.analyzer.ui.resume.ResumeScreen
 import com.careear.analyzer.ui.profile.ProfileScreen
 import com.careear.analyzer.ui.search.SearchScreen
 import com.careear.analyzer.ui.theme.CareearAnalyzerTheme

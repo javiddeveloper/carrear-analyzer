@@ -8,6 +8,7 @@ import com.careear.analyzer.CareearApp
 import com.careear.analyzer.ui.alerts.AlertsViewModel
 import com.careear.analyzer.ui.detail.JobDetailViewModel
 import com.careear.analyzer.ui.profile.AccountsViewModel
+import com.careear.analyzer.ui.resume.ResumeViewModel
 import com.careear.analyzer.ui.search.SearchViewModel
 
 /** Builds ViewModels from the app's [com.careear.analyzer.AppContainer]. */
@@ -21,6 +22,7 @@ object AppViewModels {
             val c = (this[APPLICATION_KEY] as CareearApp).container
             AlertsViewModel(c.watchStore, c.searchHistory, c::setWatched, c::setAlertInterval)
         }
+        initializer { ResumeViewModel(this[APPLICATION_KEY] as CareearApp) }
         initializer {
             AccountsViewModel((this[APPLICATION_KEY] as CareearApp).container.accountStore)
         }
