@@ -57,7 +57,8 @@ class FreelanceRepository(
                 e.reviews.take(5).forEach { appendLine("- review: ${it.text.take(200)}") }
             }
         }
-        val answer = ai.chatJson(BID_SYSTEM, user, maxTokens = 1_600)
+        val system = if (job.siteId == JobSites.DIVAR.id) BID_SYSTEM + "\n" + DIVAR_NOTE else BID_SYSTEM
+        val answer = ai.chatJson(system, user, maxTokens = 1_600)
         val draft = runCatching { json.decodeFromString(BidDraft.serializer(), answer.json) }
             .getOrElse { throw AiException("پاسخ مدل با قالب خواسته‌شده جور نبود.") }
             .let { it.copy(fit = it.fit.coerceIn(0, 100), days = it.days.coerceAtLeast(1)) }
@@ -90,6 +91,15 @@ class FreelanceRepository(
              "questions": up to 3 short Persian questions to ask the employer,
              "priceNote": one Persian sentence on why this price and time, against the budget and the other bids}
             Keep the price inside the budget unless the scope clearly needs more, and say so in priceNote.
+        """.trimIndent()
+
+        /** Divar: a classified ad from a person or small shop, answered in Divar's chat. */
+        internal val DIVAR_NOTE = """
+            This is not a marketplace project but a Divar (classified ads) post, usually a short job for a person or
+            a small business; the bid is sent as a Divar chat message. So: "text" is 60-120 words, warm and direct,
+            and asks one question to agree on scope or a call; there are no other bids, so don't mention competition.
+            If the post gives a monthly salary or no price at all, set "amount" to 0 (meaning: to be agreed) and say in
+            priceNote what range is fair for this work in Iran today; "days" is your realistic delivery or start time.
         """.trimIndent()
     }
 }

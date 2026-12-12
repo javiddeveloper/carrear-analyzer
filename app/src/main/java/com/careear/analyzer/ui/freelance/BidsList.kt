@@ -95,7 +95,7 @@ private fun BidRow(r: BidRecord, onClick: () -> Unit) = AppCard(Modifier.fillMax
         Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(r.job.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
-                listOfNotNull(site?.name, r.draft.amount.takeIf { it > 0 }?.let { "${tomans(it)} تومان" }, r.draft.days.takeIf { it > 0 }?.let { "${PersianText.toPersianDigits(it.toString())} روز" }).joinToString(" · "),
+                listOfNotNull(site?.name, price(r.draft.amount), r.draft.days.takeIf { it > 0 }?.let { "${PersianText.toPersianDigits(it.toString())} روز" }).joinToString(" · "),
                 style = MaterialTheme.typography.labelMedium, color = site?.let { siteColor(it.id) } ?: MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )

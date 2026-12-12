@@ -169,7 +169,12 @@ fun JobDetailScreen(
     // A freelance project is a different job: the employer is a person with a track record, the
     // other bids are the competition, and the main act is a bid written for it, not a résumé.
     val freelance = vm.site.kind == com.careear.analyzer.data.SiteKind.Freelance
+    // Divar ads are mostly short jobs for a person, not a company: a bid sent in Divar's chat fits them
+    // better than a résumé, and there is no company to look up.
+    val divar = vm.site.id == com.careear.analyzer.data.JobSites.DIVAR.id
+    val bidding = freelance || divar
     val pages = if (freelance) listOf(DetailPage.Ad, DetailPage.Employer, DetailPage.Bid)
+    else if (divar) listOfNotNull(DetailPage.Ad, DetailPage.Bid, DetailPage.Resume, DetailPage.Analysis.takeIf { savedAnalysis != null })
     else listOfNotNull(DetailPage.Ad, DetailPage.Resume, DetailPage.Company, DetailPage.Analysis.takeIf { savedAnalysis != null }, DetailPage.Reviews)
     val container = (context.applicationContext as com.careear.analyzer.CareearApp).container
     val bids by container.freelance.bids.all.collectAsStateWithLifecycle()
@@ -209,7 +214,7 @@ fun JobDetailScreen(
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "بازگشت") }
                 },
                 actions = {
-                    com.careear.analyzer.ui.common.HelpButton(com.careear.analyzer.ui.common.HelpTopics.jobDetail(page.name, freelance))
+                    com.careear.analyzer.ui.common.HelpButton(com.careear.analyzer.ui.common.HelpTopics.jobDetail(page.name, freelance, divar))
                     // Same as pull-to-refresh, for people who don't swipe.
                     val isSaved = savedJobs.any { it.key == vm.job.key }
                     IconToggleButton(checked = isSaved, onCheckedChange = { shelf.toggleSaved(vm.job) }) {
@@ -240,7 +245,7 @@ fun JobDetailScreen(
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    if (freelance) {
+                    if (bidding) {
                         OutlinedButton(onClick = { openInCustomTab(context, vm.job.url) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("دیدن در ${vm.site.name}") }
                         Button(
                             onClick = { if (bid == null) { chosen = DetailPage.Bid; writeBid = true } else sending = true },
@@ -320,7 +325,7 @@ fun JobDetailScreen(
                     },
                 ).filterNotNull(),
                 modifier = Modifier.collapsingHeader(header),
-                actions = if (freelance) null else { {
+                actions = if (bidding) null else { {
                 // As on the company page, but tonal: «ارسال رزومه» below stays the one main action.
                 val hit = companyHit
                 FollowButton(follow.following, Modifier.weight(1f), primary = false, onClick = follow.toggle)
@@ -338,7 +343,7 @@ fun JobDetailScreen(
                         DetailPage.Analysis -> com.careear.analyzer.ui.common.PillTab(p.label, count = savedAnalysis?.analysis?.overallScore)
                         DetailPage.Reviews -> com.careear.analyzer.ui.common.PillTab(p.label, count = n.takeIf { it > 0 })
                         DetailPage.Bid -> com.careear.analyzer.ui.common.PillTab(p.label, count = bid?.draft?.fit)
-                        DetailPage.Ad -> com.careear.analyzer.ui.common.PillTab(if (freelance) "پروژه" else p.label)
+                        DetailPage.Ad -> com.careear.analyzer.ui.common.PillTab(if (freelance) "پروژه" else if (divar) "آگهی" else p.label)
                         else -> com.careear.analyzer.ui.common.PillTab(p.label)
                     }
                 },

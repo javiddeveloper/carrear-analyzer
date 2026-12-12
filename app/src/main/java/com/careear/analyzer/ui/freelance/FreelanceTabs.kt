@@ -97,6 +97,9 @@ private fun fa1(f: Float) = PersianText.toPersianDigits("%.1f".format(java.util.
 /** 12500000 → «۱۲٬۵۰۰٬۰۰۰». */
 fun tomans(n: Long) = PersianText.toPersianDigits("%,d".format(java.util.Locale.US, n)).replace(',', '٬')
 
+/** «۵٬۰۰۰٬۰۰۰ تومان», or «توافقی» when the price is left to agree (Divar posts without one). */
+fun price(n: Long) = if (n > 0) "${tomans(n)} تومان" else "توافقی"
+
 @Composable
 private fun Title(text: String, trailing: String? = null) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -330,7 +333,7 @@ private fun BidEditor(r: BidRecord, onCopy: () -> Unit, onAgain: () -> Unit, onS
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     amount, { amount = it.filter { ch -> ch.isDigit() }; save() }, label = { Text("مبلغ (تومان)") }, singleLine = true,
-                    supportingText = { amount.toLongOrNull()?.let { Text(tomans(it)) } },
+                    supportingText = { Text(amount.toLongOrNull()?.takeIf { it > 0 }?.let { tomans(it) } ?: "خالی یعنی توافقی") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1.6f),
                 )
                 OutlinedTextField(
@@ -434,8 +437,11 @@ fun SendBidDialog(site: JobSite, record: BidRecord, onSent: () -> Unit, onClose:
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                 Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        "اگر وارد ${site.name} نیستید، اول همین‌جا وارد شوید. فرم پیشنهاد تا جای ممکن پر می‌شود و متن هم کپی شده؛ " +
-                            "مبلغ ${tomans(record.draft.amount)} تومان، ${fa(record.draft.days)} روز. بعد از زدن دکمهٔ ارسالِ خود سایت، «فرستادم» را بزنید.",
+                        if (site.id == com.careear.analyzer.data.JobSites.DIVAR.id)
+                            "متن پیشنهاد کپی شد. در آگهی دکمهٔ «چت» را بزنید (اگر وارد دیوار نیستید، اول با شماره‌تان وارد شوید)، متن را بچسبانید و بفرستید؛ " +
+                                "مبلغ ${price(record.draft.amount)}، ${fa(record.draft.days)} روز. بعد «فرستادم» را بزنید."
+                        else "اگر وارد ${site.name} نیستید، اول همین‌جا وارد شوید. فرم پیشنهاد تا جای ممکن پر می‌شود و متن هم کپی شده؛ " +
+                            "مبلغ ${price(record.draft.amount)}، ${fa(record.draft.days)} روز. بعد از زدن دکمهٔ ارسالِ خود سایت، «فرستادم» را بزنید.",
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     )
