@@ -19,7 +19,7 @@ object AppViewModels {
     val Factory = viewModelFactory {
         initializer {
             val c = (this[APPLICATION_KEY] as CareearApp).container
-            SearchViewModel(c.jobRepository, c.accountStore, c.searchHistory, c.watchStore, c.openQuery, c::setWatched)
+            SearchViewModel(c.jobRepository, c.accountStore, c.tabLayout, c.searchHistory, c.watchStore, c.openQuery, c::setWatched)
         }
         initializer {
             val c = (this[APPLICATION_KEY] as CareearApp).container

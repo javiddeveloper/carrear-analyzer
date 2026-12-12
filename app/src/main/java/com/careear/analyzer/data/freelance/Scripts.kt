@@ -138,6 +138,8 @@ object FreelanceScripts {
             var g = idx(ls, /^درحال انجام\s*\(/); if (g >= 0) o.inProgress = num(ls[g]);
           }
           o.challenge = false;
+          // The score block renders after the heading; wait for it (the loader gives up after its timeout).
+          o.pending = si < 0;
           return JSON.stringify(o);
         })()
     """.trimIndent()

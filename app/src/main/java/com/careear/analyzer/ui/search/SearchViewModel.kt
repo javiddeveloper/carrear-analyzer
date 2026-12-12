@@ -69,6 +69,7 @@ private data class Input(val query: String = "", val submitted: String? = null, 
 class SearchViewModel(
     private val repository: JobRepository,
     accountStore: AccountStore,
+    tabLayout: com.careear.analyzer.data.TabLayout,
     private val history: SearchHistoryStore,
     private val watchStore: WatchStore,
     private val openQuery: MutableStateFlow<String?>,
@@ -79,7 +80,9 @@ class SearchViewModel(
     private val results = MutableStateFlow<Map<String, SiteResults>>(emptyMap())
     private val running = mutableMapOf<String, Job>()
 
-    private val connected = accountStore.connected
+    /** Search tabs: connected sites, in the user's order, without hidden tabs or switched-off sections. */
+    private val connected = combine(accountStore.connected, tabLayout.layout) { c, l -> l.tabs(JobSites.all.filter { it.id in c }) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, tabLayout.layout.value.tabs(JobSites.all.filter { it.id in accountStore.connected.value }))
 
     private val base = combine(
         input, results, connected, repository.sitesNeedingVerification, history.recent, ::buildState,
@@ -97,11 +100,11 @@ class SearchViewModel(
     private fun buildState(
         inp: Input,
         res: Map<String, SiteResults>,
-        connected: Set<String>,
+        connected: List<com.careear.analyzer.data.JobSite>,
         verifying: Set<String>,
         recent: List<String>,
     ): SearchUiState {
-        val tabs = JobSites.all.filter { it.id in connected }.map { site ->
+        val tabs = connected.map { site ->
             val r = res[site.id] ?: SiteResults()
             SiteTab(
                 site = site,

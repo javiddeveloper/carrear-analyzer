@@ -20,6 +20,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -102,6 +104,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             Text("ظاهر", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 8.dp))
             com.careear.analyzer.ui.profile.ThemePicker()
         }
+        SearchTabs()
         Group(
             "داده‌های روی گوشی",
             note = "تاریخچهٔ آگهی‌ها فقط روی همین گوشی است و برای «چند روز باز است»، «چندمین بار آگهی شده» و حقوق بازار به کار می‌رود.",
@@ -345,5 +348,81 @@ private fun lastPostFa(at: Long): String {
     return when {
         days <= 0 -> "پست امروز"
         else -> "آخرین پست ${PersianText.toPersianDigits(days.toString())} روز پیش"
+    }
+}
+
+/**
+ * The search tabs: switch the whole job or freelance half off, hide single tabs, and order them.
+ * Only connected sites are listed; the last tab or section left on can't be switched off.
+ */
+@Composable
+private fun SearchTabs() {
+    val c = (LocalContext.current.applicationContext as CareearApp).container
+    val connected by c.accountStore.connected.collectAsStateWithLifecycle()
+    val layout by c.tabLayout.layout.collectAsStateWithLifecycle()
+    val sites = JobSites.all.filter { it.id in connected }
+    val ordered = layout.sorted(sites)
+    val shownCount = layout.tabs(sites).size
+    val divider = @Composable { HorizontalDivider(Modifier.padding(start = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)) }
+
+    Group("بخش‌ها", note = "بخشی که خاموش باشد در جستجو و اعلان‌ها نمی‌آید؛ هر وقت خواستید دوباره روشنش کنید.") {
+        com.careear.analyzer.data.Section.entries.forEachIndexed { i, section ->
+            if (i > 0) divider()
+            val on = section !in layout.sectionsOff
+            val lastOn = on && layout.sectionsOff.size == com.careear.analyzer.data.Section.entries.size - 1
+            ListItem(
+                headlineContent = { Text(section.label) },
+                supportingContent = { Text(if (lastOn) "دست‌کم یک بخش باید روشن بماند" else section.about) },
+                trailingContent = { Switch(checked = on, enabled = !lastOn, onCheckedChange = { c.tabLayout.setSection(section, it) }) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            )
+        }
+    }
+
+    Group(
+        "ستون‌های جستجو",
+        note = "با فلش‌ها جای هر ستون را عوض کنید؛ ستون بالایی اول می‌آید. سایتی که این‌جا نیست وصل نشده؛ از «منابع جستجو» یا «اتصال به سایت‌ها» روشنش کنید.",
+    ) {
+        if (ordered.isEmpty()) Text(
+            "هنوز به هیچ سایتی وصل نیستید.",
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(16.dp),
+        )
+        ordered.forEachIndexed { i, site ->
+            if (i > 0) divider()
+            val sectionOn = layout.sectionOn(site.kind)
+            val shown = layout.shows(site)
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 4.dp, end = 12.dp).alpha(if (sectionOn) 1f else 0.45f),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = { c.tabLayout.move(sites, site.id, -1) }, enabled = i > 0) {
+                    Icon(Icons.Filled.KeyboardArrowUp, "بردن ${site.name} به بالا")
+                }
+                IconButton(onClick = { c.tabLayout.move(sites, site.id, +1) }, enabled = i < ordered.lastIndex) {
+                    Icon(Icons.Filled.KeyboardArrowDown, "بردن ${site.name} به پایین")
+                }
+                Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                    Text(site.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+                    Text(
+                        if (!sectionOn) "بخش ${com.careear.analyzer.data.Section.of(site.kind).label} خاموش است" else site.kind.label,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+                Switch(
+                    checked = shown,
+                    enabled = sectionOn && !(shown && shownCount == 1),
+                    onCheckedChange = { c.tabLayout.setShown(site.id, it) },
+                )
+            }
+        }
+        if (layout != com.careear.analyzer.data.Layout()) {
+            divider()
+            TextButton(onClick = { c.tabLayout.reset() }, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp).heightIn(min = 48.dp)) {
+                Text("برگرداندن به حالت اول")
+            }
+        }
     }
 }

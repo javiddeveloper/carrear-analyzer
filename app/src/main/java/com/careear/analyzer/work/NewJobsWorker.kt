@@ -45,7 +45,8 @@ class NewJobsWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         }
         val queries = c.watchStore.watched.value
         if (queries.isEmpty()) return Result.success()
-        val sites = JobSites.all.filter { it.id in c.accountStore.connected.value && c.jobRepository.isSupported(it.id) }
+        val layout = c.tabLayout.layout.value
+        val sites = JobSites.all.filter { it.id in c.accountStore.connected.value && c.jobRepository.isSupported(it.id) && layout.shows(it) }
         val names = JobSites.all.associate { it.id to it.name }
 
         for (query in queries) {

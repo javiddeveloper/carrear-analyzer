@@ -25,7 +25,7 @@ class FreelanceRepository(
     /** The employer's profile and freelancers' reviews of them (Ponisha shows these publicly). */
     suspend fun employer(url: String): EmployerProfile? {
         if (!url.contains("ponisha.ir/profile/")) return null
-        val key = "employer:$url"
+        val key = "employer2:$url" // 2: read after the score block renders
         cache.get(key, EmployerProfile.serializer())?.let { if (System.currentTimeMillis() - it.savedAt < DAY) return it.value }
         val raw = loader.extract(JobSites.PONISHA, url, FreelanceScripts.PONISHA_EMPLOYER)
         return json.decodeFromString(EmployerProfile.serializer(), raw).also { cache.put(key, EmployerProfile.serializer(), it) }

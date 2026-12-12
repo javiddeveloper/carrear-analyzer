@@ -36,6 +36,7 @@ import com.careear.analyzer.data.reviews.tajrobewiki.TajrobewikiAdapter
 class AppContainer(private val app: Application) {
     val accountStore = AccountStore(app).also { it.enablePublicSources(com.careear.analyzer.data.JobSites.publicSources.map { s -> s.id }) }
     val sourceSettings = com.careear.analyzer.data.SourceSettings(app)
+    val tabLayout = com.careear.analyzer.data.TabLayout(app)
     val telegram by lazy { com.careear.analyzer.data.adapter.sources.TelegramAdapter(http) { sourceSettings.active } }
     val adHistory = com.careear.analyzer.data.insights.AdHistoryStore(app)
     val searchHistory = SearchHistoryStore(app)
