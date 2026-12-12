@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-11
+updated: 2026-12-12
 tags: [gf]
 ---
 # applications
@@ -24,3 +24,9 @@ tags: [gf]
 - در جابینجا fetch اول ریدایرکت می‌شود؛ فقط پاسخ غیر JSON یعنی خروج.
 - کار پس‌زمینه وقتی روشن است که جستجوی تحت نظر **یا** سایت وصل‌شده با حساب باشد (`AppContainer.syncAlerts`).
 - کاربوم، ای‌استخدام و ایران‌تلنت پشتیبانی نمی‌شوند.
+
+## تغییرات 2026-12-12
+- ورود کروم برای اپ خوانا نیست؛ `TrackingLoginDialog` (در `ui/profile/TrackingLogin.kt`) صفحهٔ ورود خود سایت را داخل اپ باز می‌کند و کوکی/localStorage مشترک WebView را پر می‌کند.
+- `AccountStore.tracking`: سایت‌هایی که آخرین خواندن موفق بوده؛ `ApplicationRepository.refresh` با Ok روشن و با `NeedsLogin` خاموشش می‌کند.
+- `ApplicationsViewModel.startTrackingLogin/finishTrackingLogin` (بعد از ورود، اتصال با حساب + refresh).
+- `ApplicationStore(file)` + سازندهٔ Context؛ درخواست تازه‌ای که از قبل دیده شده اعلان می‌دهد (تست: `ApplicationStoreTest`).

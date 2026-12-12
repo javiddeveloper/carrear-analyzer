@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-11
+updated: 2026-12-12
 tags: [gf]
 ---
 # ai-analysis
@@ -25,3 +25,7 @@ tags: [gf]
 - کلید GapGPT کاربر سقف ندارد؛ `hard_limit_usd` عدد بزرگ برمی‌گرداند (`unlimited`) و فقط مصرف کلید قابل نمایش است. موجودی کیف پول فقط در پنل حساب است.
 - deepseek روی GapGPT خیلی کند بود و فقط `reasoning` استریم می‌کرد؛ برای همین `gpt-4o-mini`.
 - کلید یا توکن هرگز لاگ نشود؛ لاگ موجودی فقط عدد است.
+
+## تغییرات 2026-12-12
+- `data/analysis/AnalysisRunner.kt`: اجرای مشترک تحلیل (`run`, `readReviews`) و صف گروهی (`batch`, `enqueue`, `cancelBatch`).
+- گزارش به‌صورت تب (`ReportTabs`, `ReportTab`)؛ `BatchCard` بالای تب تحلیل‌ها؛ `JobAnalysisRoute(rerun)`.

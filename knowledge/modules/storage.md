@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-11
+updated: 2026-12-12
 tags: [gf]
 ---
 # storage
@@ -16,3 +16,7 @@ tags: [gf]
 
 ## وابستگی‌ها
 استفاده در [[modules/job-sites]]، [[modules/reviews]]، [[modules/alerts]]، [[modules/ui-search]]
+
+## تغییرات 2026-12-12
+- `data/shelf/JobShelf.kt` (prefs "shelf"): نشان‌شده، پنهان، فیلتر، انتخاب‌های ماندگار و تم.
+- `AccountStore.tracking` (کلید `tracking_sites`).

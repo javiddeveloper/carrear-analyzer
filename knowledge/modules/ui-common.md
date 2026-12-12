@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-11
+updated: 2026-12-12
 tags: [gf]
 ---
 # ui-common
@@ -17,3 +17,9 @@ tags: [gf]
 
 ## وابستگی‌ها
 [[modules/storage]] (`AccountStore`)، [[modules/job-sites]]
+
+## تغییرات 2026-12-12
+- `Motion.kt`: `sweepBorder`؛ `Collapsing.kt`: `CollapsingHeaderState`/`collapsingHeader`؛ `Choices.kt`: `rememberShelf`، `rememberChoice`.
+- `Components.kt`: `SortButton`، `MetaPill` (تیره‌تر در تم روشن)، `siteColor`، شمارهٔ دایره‌ای در `PillTabs`.
+- `Theme.kt`: `ThemeMode` (System/Light/Dark)، `LocalDarkTheme`، محو رنگ‌ها هنگام تعویض تم.
+- پروفایل: `ThemePicker`، آیتم آگهی‌های نشان‌شده، برچسب‌های واقعی در `ProfileSheet` («پیگیری رزومه فعال است»، «ورود در کروم؛ پیگیری خاموش»، …).

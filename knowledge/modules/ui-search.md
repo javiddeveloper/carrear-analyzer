@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-11
+updated: 2026-12-12
 tags: [gf]
 ---
 # ui-search
@@ -13,3 +13,9 @@ tags: [gf]
 
 ## وابستگی‌ها
 [[modules/job-sites]]، [[modules/storage]]، [[modules/alerts]]، [[modules/ui-common]]
+
+## تغییرات 2026-12-12
+- چیپ‌های «فیلتر» و مرتب‌سازی (`ListControls`) و چیپ حذف هر فیلتر زیر تب‌ها؛ تب‌ها و چیپ‌ها با `rememberCollapsingHeader` جمع می‌شوند.
+- `JobFilter` از `JobShelf`؛ `FilterSheet` با `skipPartiallyExpanded = true`.
+- نشانک (`SaveToggle`)، کشیدن کارت = پنهان + «برگردان»، انتخاب با نگه داشتن و `SelectionBar` → `AnalysisRunner.enqueue`.
+- `SavedJobsScreen` (مسیر `SavedJobsRoute`، از پروفایل).
