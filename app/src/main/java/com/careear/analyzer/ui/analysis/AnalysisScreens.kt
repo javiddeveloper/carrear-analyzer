@@ -334,7 +334,14 @@ internal fun ReportTabs(saved: SavedAnalysis, fullTexts: Map<String, String>, mo
                     ReportTab.Summary -> SummaryTab(saved)
                     ReportTab.Requirements -> RequirementsTab(a)
                     ReportTab.Fit -> FitTab(a)
-                    ReportTab.Company -> CompanyTab(saved)
+                    ReportTab.Company -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        // Jobvision's view of the employer next to the AI's: how it answers applicants.
+                        val (ins, loading) = com.careear.analyzer.ui.search.rememberCompanyInsights(saved.job.company)
+                        if (!saved.job.company.isNullOrBlank()) com.careear.analyzer.ui.search.EmployerCard(
+                            ins, loading, saved.job.company, onOpenCompany = com.careear.analyzer.ui.search.LocalOpenCompany.current,
+                        )
+                        CompanyTab(saved)
+                    }
                     ReportTab.Reviews -> Panel {
                         saved.reviews.forEachIndexed { i, r ->
                             if (i > 0) Divider()

@@ -34,7 +34,9 @@ import com.careear.analyzer.data.reviews.tajrobewiki.TajrobewikiAdapter
 
 /** Manual dependency container; one instance of each shared object for the whole app. */
 class AppContainer(private val app: Application) {
-    val accountStore = AccountStore(app)
+    val accountStore = AccountStore(app).also { it.enablePublicSources(com.careear.analyzer.data.JobSites.publicSources.map { s -> s.id }) }
+    val sourceSettings = com.careear.analyzer.data.SourceSettings(app)
+    val adHistory = com.careear.analyzer.data.insights.AdHistoryStore(app)
     val searchHistory = SearchHistoryStore(app)
     val watchStore = WatchStore(app)
     val shelf = com.careear.analyzer.data.shelf.JobShelf(app)
@@ -73,9 +75,11 @@ class AppContainer(private val app: Application) {
             .build()
             .cache()
     )
-    private val http = HttpClient()
+    val http = HttpClient()
     val companies = com.careear.analyzer.data.company.CompanyRepository(http)
     /** Followed companies; following the first one starts the background check. */
+    val insights by lazy { com.careear.analyzer.data.insights.InsightsRepository(http, cache, companies) }
+    val jobInsights by lazy { com.careear.analyzer.data.insights.JobInsightsRepository(applicationStore, analysisStore, adHistory, insights) }
     val follows: com.careear.analyzer.data.company.FollowStore = com.careear.analyzer.data.company.FollowStore(app) { syncAlerts() }
     /** A company to open from a notification (on its reviews). */
     val openCompany = MutableStateFlow<com.careear.analyzer.data.company.CompanyHit?>(null)
@@ -87,7 +91,15 @@ class AppContainer(private val app: Application) {
         loader = loader,
         cache = cache,
         // Register new job-site adapters (e-Estekhdam, IranTalent, ...) here.
-        adapters = listOf(JobinjaAdapter(), JobvisionAdapter(), EEstekhdamAdapter(), KarboomAdapter(), IranTalentAdapter()),
+        adapters = listOf(
+            JobinjaAdapter(), JobvisionAdapter(), EEstekhdamAdapter(), KarboomAdapter(), IranTalentAdapter(),
+            com.careear.analyzer.data.adapter.sources.QueraAdapter(),
+            com.careear.analyzer.data.adapter.sources.DivarAdapter(),
+            com.careear.analyzer.data.adapter.sources.TelegramAdapter(http) { sourceSettings.channels.value },
+            com.careear.analyzer.data.adapter.sources.PonishaAdapter(),
+            com.careear.analyzer.data.adapter.sources.KarlancerAdapter(),
+        ),
+        onSeen = { adHistory.record(it) },
     )
 
     val applicationStore = com.careear.analyzer.data.applications.ApplicationStore(app)

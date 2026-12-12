@@ -34,6 +34,37 @@ interface JobSiteAdapter {
 }
 
 /**
+ * A source read over plain HTTP instead of a page in the WebView (e.g. Telegram's public
+ * channel pages, which need several requests per search).
+ */
+interface DirectSiteAdapter {
+    suspend fun searchDirect(query: String, page: Int): JobPage
+    suspend fun detailDirect(job: JobPosting): JobDetail
+}
+
+/**
+ * Detail script for pages without a site-specific one: the main heading, then every sub-heading
+ * with the text under it (or the whole main text when there are none).
+ */
+val GENERIC_DETAIL_SCRIPT = """
+(function () {
+  function txt(el) { return el ? el.innerText.replace(/\n{3,}/g, '\n\n').trim() : ''; }
+  var h1 = document.querySelector('h1');
+  if (!h1) return JSON.stringify({ challenge: false, pending: true });
+  var root = document.querySelector('main, article, [role=main]') || document.body;
+  var sections = [];
+  var heads = root.querySelectorAll('h2, h3');
+  for (var i = 0; i < heads.length && sections.length < 12; i++) {
+    var h = heads[i], body = [], n = h.nextElementSibling;
+    while (n && !/^H[1-3]$/.test(n.tagName) && body.length < 30) { var t = txt(n); if (t) body.push(t); n = n.nextElementSibling; }
+    if (body.length) sections.push({ title: txt(h), body: body.join('\n') });
+  }
+  if (!sections.length) sections.push({ title: 'متن آگهی', body: txt(root).slice(0, 6000) });
+  return JSON.stringify({ challenge: false, title: txt(h1), company: '', logo: '', facts: [], sections: sections });
+})()
+"""
+
+/**
  * Base for adapters: parse the raw JSON into site DTOs, then map each DTO to the domain model.
  *
  * Detail scripts of all sites return the same raw shape

@@ -145,6 +145,7 @@ object Accents {
     val pink = Color(0xFFFF5C8A)
     val amber = Color(0xFFFFB627)
     val green = Color(0xFF34C46A)
+    val teal = Color(0xFF14B8A6)
 }
 
 /** An icon on a round tile of its accent color. */

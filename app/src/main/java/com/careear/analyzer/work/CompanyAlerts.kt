@@ -49,7 +49,31 @@ object CompanyAlerts {
             if (!JobAlerts.canNotify(context)) continue
             if (f.notifyJobs) jobs.orEmpty().filter { it.id in newJobIds }.take(MAX_PER_COMPANY).forEach { notifyJob(context, f.hit, it) }
             if (f.notifyReviews) reviews.orEmpty().filter { reviewKey(it) in newReviewIds }.take(MAX_PER_COMPANY).forEach { notifyReview(context, f.hit, it) }
+            // The company's own careers page: some jobs are posted only there.
+            if (f.notifyJobs) read("${f.hit.name} careers") { careersPage(c, f) }?.let { (url, changed) ->
+                if (changed) notifyCareers(context, f.hit, url)
+            }
         }
+    }
+
+    /** The careers page's address, and whether its text changed since the last check. */
+    private suspend fun careersPage(c: AppContainer, f: FollowedCompany): Pair<String, Boolean>? {
+        val url = c.insights.forHit(f.hit)?.careersUrl ?: return null
+        val text = com.careear.analyzer.data.adapter.sources.TelegramAdapter.html2text(
+            c.http.get(url).replace(Regex("(?s)<(script|style|noscript)[^>]*>.*?</\\1>"), ""),
+        ).replace(Regex("\\s+"), " ")
+        val hash = java.security.MessageDigest.getInstance("SHA-1").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+        return url to c.follows.careersChanged(f.hit, hash)
+    }
+
+    private fun notifyCareers(context: Context, company: CompanyHit, url: String) {
+        val open = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
+        post(
+            context, "careers:${company.key}",
+            title = "صفحهٔ «همکاری با ما»ی ${company.name} تغییر کرد",
+            text = "شاید فرصت شغلی تازه‌ای گذاشته که در سایت‌های کاریابی نیست. برای دیدن بزنید.",
+            intent = open,
+        )
     }
 
     private fun reviewKey(r: CompanyReview) = "${r.sourceId}:${r.id}"

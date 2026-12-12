@@ -17,7 +17,7 @@ class AccountsViewModel(
     private val forgetApplications: suspend (String) -> Unit = {},
 ) : ViewModel() {
 
-    val sites: List<JobSite> = JobSites.all
+    val sites: List<JobSite> = JobSites.boards
     val connected: StateFlow<Set<String>> = store.connected
     val guests: StateFlow<Set<String>> = store.guests
 

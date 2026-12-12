@@ -1,5 +1,8 @@
 package com.careear.analyzer.ui.profile
 
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Apartment
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.animation.togetherWith
@@ -72,6 +75,8 @@ fun ProfileScreen(
     onOpenSaved: () -> Unit,
     onOpenHidden: () -> Unit,
     onOpenFollowed: () -> Unit,
+    onOpenSources: () -> Unit,
+    onOpenSettings: () -> Unit,
     accountsVm: AccountsViewModel = viewModel(factory = AppViewModels.Factory),
 ) {
     var showTokens by rememberSaveable { mutableStateOf(false) }
@@ -91,39 +96,55 @@ fun ProfileScreen(
             Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(
-                Icons.Outlined.Lock, Accents.purple, "توکن‌ها و اتصال حساب‌ها",
-                "${PersianText.toPersianDigits(connected.size.toString())} سایت متصل",
-            ) { showTokens = true }
-            ThemePicker()
-            val saved by com.careear.analyzer.ui.common.rememberShelf().saved.collectAsStateWithLifecycle()
-            Row(
-                Icons.Outlined.BookmarkBorder, Accents.blue, "آگهی‌های نشان‌شده",
-                if (saved.isEmpty()) "آگهی‌هایی که با نشانک نگه می‌دارید" else "${PersianText.toPersianDigits(saved.size.toString())} آگهی",
-                onOpenSaved,
-            )
-            val context = androidx.compose.ui.platform.LocalContext.current
-            val followed by remember { (context.applicationContext as com.careear.analyzer.CareearApp).container.follows }.follows.collectAsStateWithLifecycle()
-            Row(
-                Icons.Outlined.Apartment, Accents.green, "شرکت‌های دنبال‌شده",
-                if (followed.isEmpty()) "آگهی و تجربهٔ تازهٔ شرکت‌های دلخواه را خبر بگیرید"
-                else followed.take(3).joinToString("، ") { it.hit.name } + if (followed.size > 3) " و ${PersianText.toPersianDigits((followed.size - 3).toString())} شرکت دیگر" else "",
-                onOpenFollowed,
-            )
-            val hidden by com.careear.analyzer.ui.common.rememberShelf().hidden.collectAsStateWithLifecycle()
-            Row(
-                Icons.Outlined.VisibilityOff, Accents.purple, "آگهی‌های پنهان",
-                if (hidden.isEmpty()) "آگهی‌هایی که با کشیدن کنار گذاشته‌اید" else "${PersianText.toPersianDigits(hidden.size.toString())} آگهی؛ برگرداندن از این‌جا",
-                onOpenHidden,
-            )
-            Row(Icons.Outlined.Notifications, Accents.amber, "اعلان‌ها", "جستجوهای تحت نظر، شرکت‌های دنبال‌شده و فاصلهٔ بررسی", onOpenAlerts)
-            Row(AppIcons.Resume, Accents.blue, "رزومهٔ من", "رزومه، پروفایل و موقعیت هدف", onOpenResume)
-            Row(
-                Icons.Outlined.Settings, Accents.pink, "هوش مصنوعی",
-                balance?.let { if (it.unlimited) "مصرف این کلید: ${com.careear.analyzer.ui.ai.usdt(it.used)}" else "اعتبار باقی‌مانده: ${com.careear.analyzer.ui.ai.formatBalance(it)}" } ?: "سرویس، مدل و کلید API برای تحلیل",
-                onOpenAi,
-            )
-            Row(Icons.Outlined.Info, Accents.green, "دربارهٔ ما", null, onOpenAbout)
+            val shelf = com.careear.analyzer.ui.common.rememberShelf()
+            val saved by shelf.saved.collectAsStateWithLifecycle()
+            val hidden by shelf.hidden.collectAsStateWithLifecycle()
+            val followed by remember { ai.follows }.follows.collectAsStateWithLifecycle()
+            val channels by remember { ai.sourceSettings }.channels.collectAsStateWithLifecycle()
+            val publicOn = com.careear.analyzer.data.JobSites.publicSources.count { it.id in connected }
+            val boardsOn = com.careear.analyzer.data.JobSites.boards.count { it.id in connected }
+            MenuGroup("کارهای من") {
+                MenuRow(
+                    Icons.Outlined.BookmarkBorder, Accents.blue, "آگهی‌های نشان‌شده",
+                    if (saved.isEmpty()) "آگهی‌هایی که با نشانک نگه می‌دارید" else "${PersianText.toPersianDigits(saved.size.toString())} آگهی",
+                    onOpenSaved,
+                )
+                MenuRow(
+                    Icons.Outlined.Apartment, Accents.green, "شرکت‌های دنبال‌شده",
+                    if (followed.isEmpty()) "آگهی و تجربهٔ تازهٔ شرکت‌های دلخواه را خبر بگیرید"
+                    else followed.take(3).joinToString("، ") { it.hit.name } + if (followed.size > 3) " و ${PersianText.toPersianDigits((followed.size - 3).toString())} شرکت دیگر" else "",
+                    onOpenFollowed,
+                )
+                MenuRow(
+                    Icons.Outlined.VisibilityOff, Accents.purple, "آگهی‌های پنهان",
+                    if (hidden.isEmpty()) "آگهی‌هایی که با کشیدن کنار گذاشته‌اید" else "${PersianText.toPersianDigits(hidden.size.toString())} آگهی؛ برگرداندن از این‌جا",
+                    onOpenHidden,
+                )
+            }
+            MenuGroup("رزومه و تحلیل") {
+                MenuRow(AppIcons.Resume, Accents.blue, "رزومهٔ من", "رزومه، پروفایل و موقعیت هدف", onOpenResume)
+                MenuRow(
+                    Icons.Outlined.Settings, Accents.pink, "هوش مصنوعی",
+                    balance?.let { if (it.unlimited) "مصرف این کلید: ${com.careear.analyzer.ui.ai.usdt(it.used)}" else "اعتبار باقی‌مانده: ${com.careear.analyzer.ui.ai.formatBalance(it)}" } ?: "سرویس، مدل و کلید API برای تحلیل",
+                    onOpenAi,
+                )
+            }
+            MenuGroup("منابع و اعلان‌ها") {
+                MenuRow(
+                    Icons.Outlined.Lock, Accents.purple, "حساب سایت‌های کاریابی",
+                    "${PersianText.toPersianDigits(boardsOn.toString())} سایت متصل؛ ورود و پیگیری رزومه",
+                ) { showTokens = true }
+                MenuRow(
+                    Icons.Outlined.Search, Accents.teal, "منابع جستجو",
+                    "${PersianText.toPersianDigits(publicOn.toString())} منبع عمومی روشن · ${PersianText.toPersianDigits(channels.size.toString())} کانال تلگرام",
+                    onOpenSources,
+                )
+                MenuRow(Icons.Outlined.Notifications, Accents.amber, "اعلان‌ها", "جستجوهای تحت نظر، شرکت‌های دنبال‌شده و فاصلهٔ بررسی", onOpenAlerts)
+            }
+            MenuGroup("برنامه") {
+                MenuRow(Icons.Outlined.Tune, Accents.green, "تنظیمات", "ظاهر برنامه و دادهٔ ذخیره‌شده", onOpenSettings)
+                MenuRow(Icons.Outlined.Info, Accents.blue, "دربارهٔ ما", null, onOpenAbout)
+            }
             Spacer(Modifier.weight(1f))
             Text(
                 "نسخهٔ ${PersianText.toPersianDigits(version)}",
@@ -137,16 +158,30 @@ fun ProfileScreen(
     if (showTokens) ProfileSheet(accountsVm, onDismiss = { showTokens = false })
 }
 
+/** A titled group of menu rows in one card, the rows split by thin lines. */
 @Composable
-private fun Row(icon: ImageVector, tint: androidx.compose.ui.graphics.Color, title: String, subtitle: String?, onClick: () -> Unit) {
-    AppCard(Modifier.fillMaxWidth(), onClick = onClick) {
-        ListItem(
-            headlineContent = { Text(title, style = MaterialTheme.typography.titleMedium) },
-            supportingContent = subtitle?.let { { Text(it) } },
-            leadingContent = { IconTile(icon, tint) },
-            colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+private fun MenuGroup(title: String, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 8.dp, top = 6.dp),
         )
+        AppCard(Modifier.fillMaxWidth()) {
+            Column { content() }
+        }
     }
+}
+
+@Composable
+private fun MenuRow(icon: ImageVector, tint: androidx.compose.ui.graphics.Color, title: String, subtitle: String?, onClick: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(title, style = MaterialTheme.typography.titleMedium) },
+        supportingContent = subtitle?.let { { Text(it, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
+        leadingContent = { IconTile(icon, tint) },
+        trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+        colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+        modifier = Modifier.clickable(onClick = onClick),
+    )
 }
 
 /**
@@ -154,7 +189,7 @@ private fun Row(icon: ImageVector, tint: androidx.compose.ui.graphics.Color, tit
  * middle for "follow the phone"), under a sun that turns into a moon. Colors fade across on change.
  */
 @Composable
-private fun ThemePicker() {
+internal fun ThemePicker() {
     val shelf = com.careear.analyzer.ui.common.rememberShelf()
     val name by shelf.theme.collectAsStateWithLifecycle()
     val mode = com.careear.analyzer.ui.theme.ThemeMode.entries.firstOrNull { it.name == name } ?: com.careear.analyzer.ui.theme.ThemeMode.System

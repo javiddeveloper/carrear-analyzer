@@ -182,13 +182,22 @@ fun CompanyScreen(hit: CompanyHit, onBack: () -> Unit, onOpenJob: (JobPosting) -
                 when (p) {
                     CompanyPage.Jobs -> com.careear.analyzer.ui.common.PillTab(p.label, count = jobs?.size?.takeIf { it > 0 }, loading = jobs == null)
                     CompanyPage.Reviews -> com.careear.analyzer.ui.common.PillTab(p.label, count = reviews.totalCount.takeIf { it > 0 }, loading = reviews.loading && reviews.found.isEmpty())
+                    CompanyPage.About -> com.careear.analyzer.ui.common.PillTab(p.label)
                 }
             },
             selected = page.ordinal,
             onSelect = { page = CompanyPage.entries[it] },
             modifier = Modifier.padding(vertical = 8.dp),
         )
-        if (page == CompanyPage.Reviews) com.careear.analyzer.ui.detail.ReviewsTab(
+        if (page == CompanyPage.About) LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
+        ) {
+            item(key = "employer") {
+                val (ins, loading) = rememberCompanyInsights(hit)
+                EmployerCard(ins, loading, hit.name)
+            }
+        } else if (page == CompanyPage.Reviews) com.careear.analyzer.ui.detail.ReviewsTab(
             reviews, onRetry = reviewsLoader::load, onRefresh = reviewsLoader::refresh, listState = reviewsList,
         ) else LazyColumn(
             Modifier.fillMaxSize(),
@@ -220,7 +229,7 @@ fun CompanyScreen(hit: CompanyHit, onBack: () -> Unit, onOpenJob: (JobPosting) -
 }
 
 /** The company page's tabs. */
-enum class CompanyPage(val label: String) { Jobs("آگهی‌های باز"), Reviews("تجربهٔ کارکنان") }
+enum class CompanyPage(val label: String) { Jobs("آگهی‌ها"), Reviews("تجربه‌ها"), About("اعتبار") }
 
 /** The company in the shared header style, with «دنبال کردن» as its one main action. */
 @Composable

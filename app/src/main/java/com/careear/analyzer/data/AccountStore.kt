@@ -39,6 +39,13 @@ class AccountStore(context: Context) {
     }
 
     /** Connects [siteId] with the user's account, or as a guest when [asGuest]. */
+    /** Public sources need no account: switched on once, for everyone, the first time they exist. */
+    fun enablePublicSources(ids: List<String>) {
+        if (prefs.getBoolean(KEY_PUBLIC, false)) return
+        prefs.edit().putBoolean(KEY_PUBLIC, true).apply()
+        save(_connected.value + ids, _guests.value + ids)
+    }
+
     fun connect(siteId: String, asGuest: Boolean) = save(
         connected = _connected.value + siteId,
         guests = if (asGuest) _guests.value + siteId else _guests.value - siteId,
@@ -59,5 +66,6 @@ class AccountStore(context: Context) {
         const val KEY = "connected_sites"
         const val KEY_GUESTS = "guest_sites"
         const val KEY_TRACKING = "tracking_sites"
+        const val KEY_PUBLIC = "public_sources_v1"
     }
 }

@@ -539,7 +539,7 @@ internal fun JobCard(
         containerColor = if (chosen) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
         onLongClick = selection?.let { s -> { s.toggle(job) } },
     ) {
-        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = if (selection?.active == true) 12.dp else 2.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             CompanyLogo(job.logoUrl, job.company, size = 44.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -582,6 +582,12 @@ internal fun JobCard(
                     )
                 }
             }
+        }
+        // Tapping the card opens the ad; this line alone opens what's known around it.
+        if (selection?.active != true) {
+            var expanded by androidx.compose.runtime.saveable.rememberSaveable(job.key) { mutableStateOf(false) }
+            JobInsightStrip(job, expanded) { expanded = !expanded }
+            JobInsightPanel(job, expanded)
         }
     }
 }

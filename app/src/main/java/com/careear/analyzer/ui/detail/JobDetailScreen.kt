@@ -242,7 +242,7 @@ fun JobDetailScreen(
                     Button(
                         onClick = { openInCustomTab(context, vm.job.url) },
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    ) { Text("ارسال رزومه در ${vm.site.name}") }
+                    ) { Text(if (vm.site.kind == com.careear.analyzer.data.SiteKind.Freelance) "پیشنهاد در ${vm.site.name}" else if (vm.site.needsAccount) "ارسال رزومه در ${vm.site.name}" else "دیدن در ${vm.site.name}") }
                 }
             }
         },
@@ -699,6 +699,11 @@ private fun CompanyTab(state: DetailState, job: JobPosting, siteName: String, on
             }
             val a = d.companyAbout()
             val none = "در $siteName ثبت نشده"
+            item(key = "employer") {
+                val name = d.company ?: job.company
+                val (ins, loading) = com.careear.analyzer.ui.search.rememberCompanyInsights(name)
+                com.careear.analyzer.ui.search.EmployerCard(ins, loading, name.orEmpty(), onOpenCompany = com.careear.analyzer.ui.search.LocalOpenCompany.current)
+            }
             item(key = "head") {
                 AppCard(Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

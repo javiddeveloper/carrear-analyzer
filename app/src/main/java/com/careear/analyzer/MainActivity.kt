@@ -167,6 +167,9 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }) { padding ->
+                        androidx.compose.runtime.CompositionLocalProvider(
+                            com.careear.analyzer.ui.search.LocalOpenCompany provides { hit -> nav.navigate(com.careear.analyzer.ui.CompanyRoute(hit)) },
+                        ) {
                         NavHost(
                             nav,
                             startDestination = SearchRoute,
@@ -195,6 +198,8 @@ class MainActivity : ComponentActivity() {
                                     onOpenSaved = { nav.navigate(com.careear.analyzer.ui.SavedJobsRoute) },
                                     onOpenHidden = { nav.navigate(com.careear.analyzer.ui.HiddenJobsRoute) },
                                     onOpenFollowed = { nav.navigate(com.careear.analyzer.ui.FollowedCompaniesRoute) },
+                                    onOpenSources = { nav.navigate(com.careear.analyzer.ui.SourcesRoute) },
+                                    onOpenSettings = { nav.navigate(com.careear.analyzer.ui.SettingsRoute) },
                                 )
                             }
                             composable<com.careear.analyzer.ui.FollowedCompaniesRoute> {
@@ -241,6 +246,9 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                             composable<AboutRoute> { AboutScreen(onBack = { nav.popBackStack() }) }
+                            composable<com.careear.analyzer.ui.SettingsRoute> { com.careear.analyzer.ui.settings.SettingsScreen(onBack = { nav.popBackStack() }) }
+                            composable<com.careear.analyzer.ui.SourcesRoute> { com.careear.analyzer.ui.settings.SourcesScreen(onBack = { nav.popBackStack() }) }
+                        }
                         }
                     }
                 }

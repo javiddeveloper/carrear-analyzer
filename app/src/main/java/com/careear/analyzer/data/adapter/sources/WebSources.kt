@@ -1,0 +1,184 @@
+package com.careear.analyzer.data.adapter.sources
+
+import android.net.Uri
+import com.careear.analyzer.data.JobSites
+import com.careear.analyzer.data.adapter.DtoJobSiteAdapter
+import com.careear.analyzer.data.adapter.GENERIC_DETAIL_SCRIPT
+import com.careear.analyzer.data.model.JobPosting
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Raw card every public source's script returns. */
+data class CardDto(
+    val id: String,
+    val title: String,
+    val company: String?,
+    val details: List<String>,
+    val posted: String?,
+    val url: String,
+    val logo: String?,
+)
+
+/** Shared parsing for the scripts below: `{challenge, pending?, hasNext, items:[CardDto]}`. */
+abstract class CardSourceAdapter : DtoJobSiteAdapter<CardDto>() {
+    override fun parse(rawJson: String): RawPage<CardDto> {
+        val o = JSONObject(rawJson)
+        val arr = o.optJSONArray("items") ?: JSONArray()
+        val items = (0 until arr.length()).map { arr.getJSONObject(it) }.mapNotNull { j ->
+            val id = j.optString("id").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val title = j.optString("title").trim().takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val details = j.optJSONArray("details")?.let { d -> (0 until d.length()).map { d.optString(it).trim() }.filter { it.isNotBlank() } } ?: emptyList()
+            CardDto(
+                id = id, title = title,
+                company = j.optString("company").trim().takeIf { it.isNotBlank() },
+                details = details.distinct(),
+                posted = j.optString("posted").trim().takeIf { it.isNotBlank() },
+                url = j.optString("url"),
+                logo = j.optString("logo").takeIf { it.startsWith("http") },
+            )
+        }
+        return RawPage(items, o.optBoolean("hasNext"))
+    }
+
+    override fun toDomain(dto: CardDto) = JobPosting(
+        siteId = site.id, id = dto.id, title = dto.title, company = dto.company,
+        details = dto.details, postedAgo = dto.posted, url = dto.url, logoUrl = dto.logo,
+    )
+
+    override val detailScript = GENERIC_DETAIL_SCRIPT
+}
+
+private const val TXT = "function txt(el) { return el ? el.textContent.replace(/\\s+/g, ' ').trim() : ''; }"
+
+/** Divar's job category, nationwide; the city is in each card's last line. One page (it scrolls endlessly). */
+class DivarAdapter : CardSourceAdapter() {
+    override val site = JobSites.DIVAR
+    override fun searchUrl(query: String, page: Int) = "https://divar.ir/s/iran/jobs?q=${Uri.encode(query.trim())}"
+    override val extractionScript = """
+        (function () {
+          $TXT
+          var cards = document.querySelectorAll('a.kt-post-card__action'), items = [];
+          for (var i = 0; i < cards.length; i++) {
+            var a = cards[i], href = a.getAttribute('href') || '';
+            var id = href.split('/').pop();
+            var bottom = txt(a.querySelector('.kt-post-card__bottom-description'));
+            var parts = bottom.split(' در ');
+            var details = [];
+            a.querySelectorAll('.kt-post-card__description').forEach(function (d) { details.push(txt(d)); });
+            if (parts[1]) details.unshift(parts.slice(1).join(' در '));
+            items.push({ id: id, title: txt(a.querySelector('.kt-post-card__title')), company: '',
+              details: details, posted: parts[0], url: 'https://divar.ir' + href,
+              logo: (a.querySelector('img') || {}).src || '' });
+          }
+          var empty = /نتیجه‌ای|یافت نشد/.test(document.body.innerText.slice(0, 4000));
+          return JSON.stringify({ challenge: false, pending: !items.length && !empty, hasNext: false, items: items });
+        })()
+    """.trimIndent()
+
+    /** Divar ad pages: a facts table, label/value rows and the description. */
+    override val detailScript = """
+        (function () {
+          $TXT
+          var h1 = document.querySelector('h1');
+          if (!h1) return JSON.stringify({ challenge: false, pending: true });
+          var facts = [];
+          var heads = document.querySelectorAll('.kt-group-row-item__header'), vals = document.querySelectorAll('.kt-group-row-item__value');
+          for (var i = 0; i < heads.length && i < vals.length; i++) facts.push({ label: txt(heads[i]), value: txt(vals[i]) });
+          document.querySelectorAll('.kt-unexpandable-row').forEach(function (r) {
+            var t = txt(r.querySelector('.kt-unexpandable-row__title')), v = txt(r.querySelector('.kt-unexpandable-row__value'));
+            if (t && v) facts.push({ label: t, value: v });
+          });
+          var place = txt(document.querySelector('.kt-page-title__subtitle'));
+          if (place) facts.unshift({ label: 'زمان و مکان', value: place });
+          var desc = '';
+          document.querySelectorAll('.kt-description-row__text--primary').forEach(function (d) { var t = d.innerText.trim(); if (t.length > desc.length) desc = t; });
+          return JSON.stringify({ challenge: false, title: txt(h1), company: '', logo: '', facts: facts,
+            sections: desc ? [{ title: 'توضیحات', body: desc }] : [] });
+        })()
+    """.trimIndent()
+}
+
+/** Quera's job board (technical jobs). Card text runs: title, age, company, city, then level/contract/skills. */
+class QueraAdapter : CardSourceAdapter() {
+    override val site = JobSites.QUERA
+    override fun searchUrl(query: String, page: Int) = "https://quera.org/magnet/jobs?search=${Uri.encode(query.trim())}&page=$page"
+    override val extractionScript = """
+        (function () {
+          var links = document.querySelectorAll('a[href^="/magnet/jobs/"]'), seen = {}, items = [];
+          for (var i = 0; i < links.length; i++) {
+            var href = links[i].getAttribute('href');
+            var m = href.match(/^\/magnet\/jobs\/([a-z0-9]+)$/);
+            if (!m || seen[m[1]]) continue;
+            var c = links[i];
+            for (var k = 0; k < 8 && c.parentElement && c.innerText.length < 60; k++) c = c.parentElement;
+            var leafs = [];
+            c.querySelectorAll('span, p').forEach(function (e) { if (!e.children.length) { var t = e.textContent.trim(); if (t) leafs.push({ t: t, p: e.tagName === 'P' }); } });
+            if (leafs.length < 2) continue;
+            seen[m[1]] = true;
+            var ci = leafs.findIndex(function (l) { return l.p; });
+            var company = ci >= 0 ? leafs[ci].t : '';
+            var rest = leafs.slice(ci + 1).map(function (l) { return l.t; }).filter(function (t) { return t !== 'ارسال رزومه'; });
+            items.push({ id: m[1], title: leafs[0].t, company: company, posted: leafs[1].t,
+              details: [rest.slice(0, 3).join('، '), rest.slice(3, 7).join('، ')],
+              url: 'https://quera.org' + href, logo: (c.querySelector('img') || {}).src || '' });
+          }
+          var empty = /موردی یافت نشد|نتیجه‌ای/.test(document.body.innerText);
+          return JSON.stringify({ challenge: false, pending: !items.length && !empty, hasNext: items.length >= 10, items: items });
+        })()
+    """.trimIndent()
+}
+
+/** Ponisha's open projects, newest first; each card is an `article`. */
+class PonishaAdapter : CardSourceAdapter() {
+    override val site = JobSites.PONISHA
+    override fun searchUrl(query: String, page: Int) =
+        "https://ponisha.ir/search/projects?page=$page&query=${Uri.encode(query.trim())}&order=approved_at%7Cdesc&filterByProjectStatus=open"
+    override val extractionScript = """
+        (function () {
+          $TXT
+          var cards = document.querySelectorAll('article'), items = [];
+          for (var i = 0; i < cards.length; i++) {
+            var c = cards[i], a = c.querySelector('a[href*="/project/"]');
+            var m = a && a.getAttribute('href').match(/\/project\/(\d+)/);
+            if (!m) continue;
+            var text = c.innerText;
+            var budget = (text.match(/بودجه\s*[^\n]*تومان/) || [''])[0].replace(/^بودجه\s*(کارفرما)?\s*/, 'بودجه ');
+            var bids = (text.match(/(\d+)\s*پیشنهاد/) || [''])[0];
+            var skills = [];
+            c.querySelectorAll('a[href*="/search/projects/"], [class*="skill"] span').forEach(function (s) { var t = txt(s); if (t && skills.length < 3 && skills.indexOf(t) < 0) skills.push(t); });
+            items.push({ id: m[1], title: txt(a), company: '', posted: '',
+              details: [budget, bids, skills.join('، ')], url: 'https://ponisha.ir' + a.getAttribute('href').split('?')[0], logo: '' });
+          }
+          var empty = /پروژه‌ای یافت نشد|0 پروژه/.test(document.body.innerText);
+          return JSON.stringify({ challenge: false, pending: !items.length && !empty, hasNext: items.length >= 20, items: items });
+        })()
+    """.trimIndent()
+}
+
+/** Karlancer's open projects. A card's lines: title, age, «بودجه», amount, «زمان پیشنهادی», days, …, province. */
+class KarlancerAdapter : CardSourceAdapter() {
+    override val site = JobSites.KARLANCER
+    override fun searchUrl(query: String, page: Int) = "https://www.karlancer.com/search?q=${Uri.encode(query.trim())}&page=$page"
+    override val extractionScript = """
+        (function () {
+          var links = document.querySelectorAll('a[href*="/projects/"]'), seen = {}, items = [];
+          for (var i = 0; i < links.length; i++) {
+            var a = links[i], href = a.getAttribute('href');
+            if (a.innerText.trim().length < 5) continue;
+            var id = href.split('?')[0].split('-').pop();
+            if (!id || seen[id]) continue;
+            var c = a;
+            for (var k = 0; k < 10 && c.parentElement && c.innerText.indexOf('بودجه') < 0; k++) c = c.parentElement;
+            var lines = c.innerText.split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+            function after(label) { var j = lines.indexOf(label); return j >= 0 ? lines[j + 1] : ''; }
+            seen[id] = true;
+            var place = lines.filter(function (l) { return /استان|تهران|اصفهان|خراسان|فارس|آذربایجان|سیستان|گیلان|مازندران|کرمان|البرز|قم|یزد|همدان|خوزستان/.test(l) && l.length < 30; })[0] || '';
+            items.push({ id: id, title: a.innerText.trim(), company: '', posted: lines[1] || '',
+              details: [after('بودجه') ? 'بودجه ' + after('بودجه') : '', after('زمان پیشنهادی') ? 'زمان ' + after('زمان پیشنهادی') : '', place],
+              url: href.indexOf('http') === 0 ? href : 'https://www.karlancer.com' + href, logo: '' });
+          }
+          var empty = /پروژه‌ای یافت نشد|نتیجه‌ای یافت نشد/.test(document.body.innerText);
+          return JSON.stringify({ challenge: false, pending: !items.length && !empty, hasNext: items.length >= 10, items: items });
+        })()
+    """.trimIndent()
+}

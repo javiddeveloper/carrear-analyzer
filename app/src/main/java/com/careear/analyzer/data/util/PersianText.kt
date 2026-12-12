@@ -12,17 +12,6 @@ object PersianText {
     )
 
     /** Persian/Arabic-Indic digits and decimal separator to ASCII. */
-    fun toLatinDigits(s: String): String = buildString(s.length) {
-        for (c in s) append(
-            when (c) {
-                in '۰'..'۹' -> '0' + (c - '۰')
-                in '٠'..'٩' -> '0' + (c - '٠')
-                '٫' -> '.'
-                '٬' -> ','
-                else -> c
-            }
-        )
-    }
 
     /** "۸ آذر ۱۴۰۵" → epoch millis (UTC midnight), or null if it isn't such a date. */
     fun parseJalaliText(text: String): Long? {
@@ -69,6 +58,45 @@ object PersianText {
         val (jy, jm, jd) = gregorianToJalali(c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH))
         return toPersianDigits("$jd ${MONTHS[jm - 1]} $jy")
     }
+
+    /** This year in the solar calendar (Tehran time). */
+    fun currentSolarYear(nowMillis: Long = System.currentTimeMillis()): Int {
+        val c = Calendar.getInstance(TimeZone.getTimeZone("Asia/Tehran")).apply { timeInMillis = nowMillis }
+        return gregorianToJalali(c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH)).first
+    }
+
+    fun toLatinDigits(s: String): String = buildString(s.length) {
+        for (c in s) append(
+            when (c) { in '۰'..'۹' -> '0' + (c - '۰'); in '٠'..'٩' -> '0' + (c - '٠'); else -> c },
+        )
+    }
+
+    /**
+     * A monthly salary in millions of tomans from how ads write it: «۲۰ تا ۳۰ میلیون تومان»,
+     * «حداکثر ۲۵ میلیون», «از ۳۰,۰۰۰,۰۰۰ تومان», «۲۰ - ۳۰ م». Null for «توافقی» or no number.
+     * Returns (min, max); a single figure is both.
+     */
+    fun salaryMillions(text: String): Pair<Float, Float>? {
+        val t = toLatinDigits(text).replace("٬", ",").replace("،", " ")
+        if (!SALARY_HINT.containsMatchIn(t)) return null
+        val nums = NUMBER.findAll(t).mapNotNull { m ->
+            val raw = m.value.replace(",", "").toDoubleOrNull() ?: return@mapNotNull null
+            val unit = t.substring(m.range.last + 1).trimStart().take(8)
+            when {
+                unit.startsWith("میلیارد") -> raw * 1000
+                unit.startsWith("میلیون") || unit.startsWith("م ") || unit == "م" -> raw
+                raw >= 1_000_000 && unit.startsWith("ریال") -> raw / 10_000_000
+                raw >= 1_000_000 -> raw / 1_000_000
+                raw in 1.0..500.0 -> raw // «۲۰ - ۳۰» next to «میلیون تومان»
+                else -> null
+            }?.toFloat()
+        }.filter { it in 1f..2000f }.toList()
+        if (nums.isEmpty()) return null
+        return nums.min() to nums.max()
+    }
+
+    private val SALARY_HINT = Regex("""تومان|میلیون|ریال|حقوق|دستمزد""")
+    private val NUMBER = Regex("""\d[\d,]*(\.\d+)?""")
 
     fun toPersianDigits(s: String): String = buildString(s.length) {
         for (c in s) append(if (c in '0'..'9') '۰' + (c - '0') else c)

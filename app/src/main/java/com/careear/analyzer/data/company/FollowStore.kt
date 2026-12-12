@@ -23,6 +23,8 @@ data class FollowedCompany(
     val knownReviews: Set<String> = emptySet(),
     val primed: Boolean = false,
     val followedAt: Long = System.currentTimeMillis(),
+    /** Fingerprint of the company's «همکاری با ما» page when last looked at; null until then. */
+    val careersHash: String? = null,
 ) {
     val wantsAnything get() = notifyJobs || notifyReviews
 }
@@ -52,6 +54,13 @@ class FollowStore(private val file: File, private val onChange: () -> Unit = {})
             primed = jobIds != null && reviewIds != null,
         )
         save(listOf(f) + _follows.value)
+    }
+
+    /** Stores the careers page's fingerprint; true when it differs from a previous one (not the first look). */
+    fun careersChanged(hit: CompanyHit, hash: String): Boolean {
+        val before = _follows.value.firstOrNull { it.hit.key == hit.key }?.careersHash
+        if (before != hash) update(hit.key) { it.copy(careersHash = hash) }
+        return before != null && before != hash
     }
 
     fun unfollow(hit: CompanyHit) = save(_follows.value.filterNot { it.hit.key == hit.key })
