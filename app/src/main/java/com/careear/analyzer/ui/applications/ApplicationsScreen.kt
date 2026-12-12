@@ -195,7 +195,7 @@ private fun Banner(text: String, action: String, onAction: () -> Unit) = Card(
 ) {
     Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-        TextButton(colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = androidx.compose.material3.LocalContentColor.current), onClick = onAction) { Text(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, text = action) }
+        TextButton(colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = androidx.compose.material3.LocalContentColor.current), onClick = onAction) { Text(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, text = action, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
     }
 }
 

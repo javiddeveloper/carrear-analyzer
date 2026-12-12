@@ -144,13 +144,13 @@ internal fun JobInsightPanel(job: JobPosting, visible: Boolean) {
             if (company != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AssistChip(
                     onClick = { openCompany(company.hit) },
-                    label = { Text("صفحهٔ شرکت") },
+                    label = { Text("صفحهٔ شرکت", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                     leadingIcon = { Icon(Icons.Outlined.Apartment, null, Modifier.size(AssistChipDefaults.IconSize)) },
                 )
                 company.careersUrl?.let { url ->
                     AssistChip(
                         onClick = { openInCustomTab(context, url) },
-                        label = { Text("همکاری با ما در سایت شرکت") },
+                        label = { Text("همکاری با ما در سایت شرکت", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                         leadingIcon = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(AssistChipDefaults.IconSize)) },
                     )
                 }
@@ -366,20 +366,20 @@ internal fun EmployerCard(
             var records by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<com.careear.analyzer.data.records.RecordKind?>(null) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (c != null && onOpenCompany != null) AssistChip(
-                    onClick = { onOpenCompany(c.hit) }, label = { Text("صفحهٔ شرکت") },
+                    onClick = { onOpenCompany(c.hit) }, label = { Text("صفحهٔ شرکت", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                     leadingIcon = { Icon(Icons.Outlined.Apartment, null, Modifier.size(AssistChipDefaults.IconSize)) },
                 )
                 c?.careersUrl?.let { url ->
-                    AssistChip(onClick = { openInCustomTab(context, url) }, label = { Text("همکاری با ما") },
+                    AssistChip(onClick = { openInCustomTab(context, url) }, label = { Text("همکاری با ما", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                         leadingIcon = { Icon(Icons.Outlined.Work, null, Modifier.size(AssistChipDefaults.IconSize)) })
                 }
                 c?.website?.takeIf { c.careersUrl == null }?.let { url ->
-                    AssistChip(onClick = { openInCustomTab(context, url) }, label = { Text("سایت شرکت") },
+                    AssistChip(onClick = { openInCustomTab(context, url) }, label = { Text("سایت شرکت", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                         leadingIcon = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(AssistChipDefaults.IconSize)) })
                 }
-                AssistChip(onClick = { records = com.careear.analyzer.data.records.RecordKind.Gazette }, label = { Text("روزنامهٔ رسمی") },
+                AssistChip(onClick = { records = com.careear.analyzer.data.records.RecordKind.Gazette }, label = { Text("روزنامهٔ رسمی", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                     leadingIcon = { Icon(Icons.Outlined.Gavel, null, Modifier.size(AssistChipDefaults.IconSize)) })
-                AssistChip(onClick = { records = com.careear.analyzer.data.records.RecordKind.Codal }, label = { Text("کدال") },
+                AssistChip(onClick = { records = com.careear.analyzer.data.records.RecordKind.Codal }, label = { Text("کدال", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                     leadingIcon = { Icon(Icons.Outlined.AccountBalance, null, Modifier.size(AssistChipDefaults.IconSize)) })
             }
             records?.let { k -> com.careear.analyzer.ui.records.RecordsSheet(k, companyName, onDismiss = { records = null }) }

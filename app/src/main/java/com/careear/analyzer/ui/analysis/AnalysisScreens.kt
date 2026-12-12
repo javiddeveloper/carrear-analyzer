@@ -286,8 +286,8 @@ fun JobAnalysisScreen(
         onDismissRequest = { askRerun = false },
         title = { Text("تحلیل دوباره؟") },
         text = { Text("این تحلیل روی گوشی ذخیره است. تحلیل دوباره یک درخواست تازه به هوش مصنوعی می‌فرستد و دوباره توکن مصرف می‌کند؛ برای وقتی خوب است که رزومه یا پروفایل را عوض کرده‌اید.") },
-        confirmButton = { TextButton(onClick = { askRerun = false; start() }) { Text("تحلیل دوباره") } },
-        dismissButton = { TextButton(onClick = { askRerun = false }) { Text("انصراف") } },
+        confirmButton = { TextButton(onClick = { askRerun = false; start() }) { Text("تحلیل دوباره", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
+        dismissButton = { TextButton(onClick = { askRerun = false }) { Text("انصراف", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
     )
 
     if (askConsent) AiConsentDialog(ai.host, onAgree = { askConsent = false; vm.agreeToAi(); vm.run() }, onDismiss = { askConsent = false })
@@ -297,7 +297,7 @@ fun JobAnalysisScreen(
 private fun Need(text: String, action: String, onAction: () -> Unit) = AppCard(Modifier.fillMaxWidth()) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(text)
-        Button(onClick = onAction) { Text(action) }
+        Button(onClick = onAction) { Text(action, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
     }
 }
 
@@ -690,7 +690,7 @@ private fun BatchCard(b: AnalysisRunner.Batch, onStop: () -> Unit, onDismiss: ()
                 modifier = Modifier.fillMaxWidth(),
             )
             Text("می‌توانید در این مدت جستجو کنید؛ تحلیل‌ها پشت سر هم انجام و این‌جا اضافه می‌شوند.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            TextButton(onClick = onStop) { Text("توقف") }
+            TextButton(onClick = onStop) { Text("توقف", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
         } else {
             Text(
                 "تحلیل گروهی تمام شد: ${fa(b.done.size)} آگهی" + if (b.failed.isNotEmpty()) "، ${fa(b.failed.size)} ناموفق" else "",
@@ -700,8 +700,8 @@ private fun BatchCard(b: AnalysisRunner.Batch, onStop: () -> Unit, onDismiss: ()
                 Text("${job.title}: $why", style = MaterialTheme.typography.bodySmall.copy(textDirection = contentDir), color = MaterialTheme.colorScheme.error)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (b.done.size > 1) Button(onClick = { onSortByScore(); onDismiss() }) { Text("مرتب بر اساس تطابق") }
-                TextButton(onClick = onDismiss) { Text("بستن") }
+                if (b.done.size > 1) Button(onClick = { onSortByScore(); onDismiss() }) { Text("مرتب بر اساس تطابق", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+                TextButton(onClick = onDismiss) { Text("بستن", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
             }
         }
     }

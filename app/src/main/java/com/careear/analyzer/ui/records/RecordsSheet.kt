@@ -118,7 +118,7 @@ fun RecordsSheet(kind: RecordKind, company: String, onDismiss: () -> Unit) {
                             Text("${kind.title} جواب نداد", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             Text("ممکن است سایت شلوغ باشد یا اینترنت قطع شده باشد. چند لحظه بعد دوباره امتحان کنید.", style = MaterialTheme.typography.bodySmall)
                             Text(error.orEmpty(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            OutlinedButton(onClick = { reload++ }, modifier = Modifier.heightIn(min = 48.dp)) { Text("دوباره امتحان کن") }
+                            OutlinedButton(onClick = { reload++ }, modifier = Modifier.heightIn(min = 48.dp)) { Text("دوباره امتحان کن", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
                         }
                     }
                 }
@@ -185,7 +185,7 @@ fun RecordsSheet(kind: RecordKind, company: String, onDismiss: () -> Unit) {
                                     enabled = ai.hasKey && ai.consented,
                                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                 ) {
-                                    Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("به زبان ساده بگو یعنی چه")
+                                    Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("به زبان ساده بگو یعنی چه", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                 }
                                 Text(
                                     if (ai.hasKey && ai.consented) "هوش مصنوعی این موارد را می‌خواند و ساده می‌گوید برای کسی که می‌خواهد آن‌جا کار کند یعنی چه. کمی توکن مصرف می‌کند."

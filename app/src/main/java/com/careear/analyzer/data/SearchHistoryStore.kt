@@ -16,6 +16,9 @@ class SearchHistoryStore(context: Context) {
 
     fun clear() = save(emptyList())
 
+    /** Puts back a list taken away by [clear] (undo). */
+    fun restore(list: List<String>) = save(list)
+
     fun remove(query: String) = save(_recent.value.filterNot { it.equals(query, ignoreCase = true) })
 
     private fun save(list: List<String>) {

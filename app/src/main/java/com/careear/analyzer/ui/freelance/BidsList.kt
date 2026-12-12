@@ -76,10 +76,10 @@ fun BidsList(onOpenJob: (JobPosting) -> Unit, byFit: Boolean, modifier: Modifier
     ) {
         if (!byFit) item(key = "filter") {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = filter == null, onClick = { filter = null }, label = { Text("همه ${PersianText.toPersianDigits(all.size.toString())}") })
+                FilterChip(selected = filter == null, onClick = { filter = null }, label = { Text("همه ${PersianText.toPersianDigits(all.size.toString())}", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) })
                 BidStatus.entries.forEach { s ->
                     val n = all.count { it.status == s }
-                    if (n > 0) FilterChip(selected = filter == s, onClick = { filter = if (filter == s) null else s }, label = { Text("${s.label} ${PersianText.toPersianDigits(n.toString())}") })
+                    if (n > 0) FilterChip(selected = filter == s, onClick = { filter = if (filter == s) null else s }, label = { Text("${s.label} ${PersianText.toPersianDigits(n.toString())}", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) })
                 }
             }
         }

@@ -214,7 +214,7 @@ fun JobDetailScreen(
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "بازگشت") }
                 },
                 actions = {
-                    com.careear.analyzer.ui.common.HelpButton(com.careear.analyzer.ui.common.HelpTopics.jobDetail(page.name, freelance, divar))
+                    com.careear.analyzer.ui.common.HelpButton(com.careear.analyzer.ui.common.HelpTopics.jobDetail(page.name, freelance, divar), overBar = true)
                     // Same as pull-to-refresh, for people who don't swipe.
                     val isSaved = savedJobs.any { it.key == vm.job.key }
                     IconToggleButton(checked = isSaved, onCheckedChange = { shelf.toggleSaved(vm.job) }) {
@@ -246,14 +246,14 @@ fun JobDetailScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (bidding) {
-                        OutlinedButton(onClick = { openInCustomTab(context, vm.job.url) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("دیدن در ${vm.site.name}") }
+                        OutlinedButton(onClick = { openInCustomTab(context, vm.job.url) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("دیدن در ${vm.site.name}", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
                         Button(
                             onClick = { if (bid == null) { chosen = DetailPage.Bid; writeBid = true } else sending = true },
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                         ) {
                             Icon(if (bid == null) Icons.Outlined.AutoAwesome else Icons.AutoMirrored.Outlined.Send, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text(if (bid == null) "ساخت پیشنهاد" else if (bid.status == com.careear.analyzer.data.freelance.BidStatus.Draft) "ارسال پیشنهاد" else "ارسال دوباره")
+                            Text(if (bid == null) "ساخت پیشنهاد" else if (bid.status == com.careear.analyzer.data.freelance.BidStatus.Draft) "ارسال پیشنهاد" else "ارسال دوباره", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
                         return@Row
                     }
@@ -272,12 +272,12 @@ fun JobDetailScreen(
                     ) {
                         Icon(AppIcons.Analytics, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(if (analysed) "تحلیل مجدد" else "تحلیل")
+                        Text(if (analysed) "تحلیل مجدد" else "تحلیل", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                     Button(
                         onClick = { openInCustomTab(context, vm.job.url) },
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    ) { Text(if (vm.site.needsAccount) "ارسال رزومه در ${vm.site.name}" else "دیدن در ${vm.site.name}") }
+                    ) { Text(if (vm.site.needsAccount) "ارسال رزومه در ${vm.site.name}" else "دیدن در ${vm.site.name}", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
                 }
             }
         },
@@ -370,8 +370,8 @@ fun JobDetailScreen(
         onDismissRequest = { askRerun = false },
         title = { Text("تحلیل مجدد؟") },
         text = { Text("تحلیل قبلی این آگهی در تب «تحلیل» هست. تحلیل مجدد یک درخواست تازه به هوش مصنوعی می‌فرستد و دوباره توکن مصرف می‌کند؛ برای وقتی خوب است که رزومه یا پروفایل را عوض کرده‌اید.") },
-        confirmButton = { TextButton(onClick = { askRerun = false; onAnalyze(vm.job, true) }) { Text("تحلیل مجدد") } },
-        dismissButton = { TextButton(onClick = { askRerun = false }) { Text("انصراف") } },
+        confirmButton = { TextButton(onClick = { askRerun = false; onAnalyze(vm.job, true) }) { Text("تحلیل مجدد", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
+        dismissButton = { TextButton(onClick = { askRerun = false }) { Text("انصراف", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
     )
 
     if (sending && bid != null) com.careear.analyzer.ui.freelance.SendBidDialog(
@@ -611,12 +611,12 @@ private fun SourceRow(s: SourceReviews, onRetry: () -> Unit, onOpen: () -> Unit)
 private fun SourceFilters(state: ReviewsState, selected: String?, onSelect: (String?) -> Unit, sort: ReviewSort, onSort: (ReviewSort) -> Unit) {
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
         if (state.found.size > 1) {
-            FilterChip(selected = selected == null, onClick = { onSelect(null) }, label = { Text("همه " + PersianText.toPersianDigits(state.merged.size.toString())) })
+            FilterChip(selected = selected == null, onClick = { onSelect(null) }, label = { Text("همه " + PersianText.toPersianDigits(state.merged.size.toString()), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) })
             state.found.forEach { s ->
                 FilterChip(
                     selected = selected == s.source.id,
                     onClick = { onSelect(s.source.id) },
-                    label = { Text("${s.source.name} " + PersianText.toPersianDigits((s.data?.reviews?.size ?: 0).toString())) },
+                    label = { Text("${s.source.name} " + PersianText.toPersianDigits((s.data?.reviews?.size ?: 0).toString()), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                 )
             }
         }
@@ -625,7 +625,7 @@ private fun SourceFilters(state: ReviewsState, selected: String?, onSelect: (Str
             FilterChip(
                 selected = false,
                 onClick = { open = true },
-                label = { Text(sort.label) },
+                label = { Text(sort.label, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                 leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Sort, null, Modifier.size(18.dp)) },
                 trailingIcon = { Icon(Icons.Outlined.ArrowDropDown, "تغییر ترتیب", Modifier.size(18.dp)) },
             )

@@ -170,7 +170,12 @@ class SearchViewModel(
         state.value.selectedTab?.let { load(it.site.id, q, page = 1) }
     }
 
-    fun clearRecent() = history.clear()
+    /** Clears the history; returns what was there, for undo. */
+    fun clearRecent(): List<String> = history.recent.value.also { history.clear() }
+
+    fun removeRecent(query: String) = history.remove(query)
+
+    fun restoreRecent(list: List<String>) = history.restore(list)
 
     /** Pull-to-refresh: reload the first page from the site; current results stay until it arrives. */
     fun refresh(siteId: String) {

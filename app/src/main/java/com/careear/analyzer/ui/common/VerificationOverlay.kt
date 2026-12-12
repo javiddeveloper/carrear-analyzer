@@ -36,7 +36,7 @@ fun VerificationOverlay(site: JobSite, onCancel: () -> Unit) {
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = androidx.compose.material3.LocalContentColor.current), onClick = onCancel) { Text(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, text = "انصراف") }
+                    TextButton(colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = androidx.compose.material3.LocalContentColor.current), onClick = onCancel) { Text(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, text = "انصراف", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {

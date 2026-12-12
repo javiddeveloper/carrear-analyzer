@@ -119,16 +119,16 @@ private fun SiteRow(
                 },
             )
             if (tracks && isConnected && !isTracking) TextButton(onClick = onTrack, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
-                Text("اتصال برای پیگیری", style = MaterialTheme.typography.labelLarge)
+                Text("اتصال برای پیگیری", style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
         if (isConnected) {
             // A guest can still sign in later.
-            if (isGuest) TextButton(onClick = onLogin) { Text("ورود با حساب") }
-            OutlinedButton(onClick = onDisconnect) { Text("قطع اتصال") }
+            if (isGuest) TextButton(onClick = onLogin) { Text("ورود با حساب", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+            OutlinedButton(onClick = onDisconnect) { Text("قطع اتصال", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
         } else {
-            OutlinedButton(onClick = onGuest) { Text("مهمان") }
-            Button(onClick = onLogin) { Text("ورود با حساب") }
+            OutlinedButton(onClick = onGuest) { Text("مهمان", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+            Button(onClick = onLogin) { Text("ورود با حساب", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
         }
     }
 }

@@ -45,12 +45,67 @@ data class HelpTopic(
     val tip: String? = null,
 )
 
-/** The toolbar's «؟»: opens the help for the screen as it is right now. */
+/** Whether the help button shows at all; switched in settings. */
+class HelpSettings(context: android.content.Context) {
+    private val prefs = context.getSharedPreferences("help", android.content.Context.MODE_PRIVATE)
+    private val _show = kotlinx.coroutines.flow.MutableStateFlow(prefs.getBoolean(KEY, true))
+    val show: kotlinx.coroutines.flow.StateFlow<Boolean> = _show
+
+    fun setShow(on: Boolean) { prefs.edit().putBoolean(KEY, on).apply(); _show.value = on }
+
+    private companion object { const val KEY = "show_fab" }
+}
+
+/**
+ * The help of the screens on show. Each screen registers its topic (and whether it has a bottom
+ * action bar) with [HelpButton]; the newest one wins, so during a navigation the screen coming in
+ * takes over as soon as it's composed and the one leaving drops out when it's disposed.
+ */
+object HelpHost {
+    class Entry(val topic: HelpTopic, val overBar: Boolean)
+    private val entries = androidx.compose.runtime.mutableStateMapOf<Any, Entry>()
+    private val order = androidx.compose.runtime.mutableStateListOf<Any>()
+    val current: Entry? get() = order.lastOrNull()?.let { entries[it] }
+
+    internal fun put(owner: Any, e: Entry) { entries[owner] = e; if (owner !in order) order.add(owner) }
+    internal fun drop(owner: Any) { entries.remove(owner); order.remove(owner) }
+}
+
+/**
+ * Says which help this screen shows. Draws nothing where it's called: the one help FAB of the app
+ * ([HelpFab]) opens it. [overBar] lifts the FAB over a screen's bottom action bar.
+ */
 @Composable
-fun HelpButton(topic: HelpTopic) {
+fun HelpButton(topic: HelpTopic, overBar: Boolean = false) {
+    val owner = remember { Any() }
+    androidx.compose.runtime.DisposableEffect(owner) { onDispose { HelpHost.drop(owner) } }
+    androidx.compose.runtime.SideEffect { HelpHost.put(owner, HelpHost.Entry(topic, overBar)) }
+}
+
+/**
+ * The app's one help button, over every screen: small, at the end corner, out of the way while
+ * scrolling down (back on the first move up). Hidden when switched off in settings.
+ */
+@Composable
+fun HelpFab(show: Boolean, scrolledAway: Boolean, modifier: Modifier = Modifier) {
+    val e = HelpHost.current
     var open by remember { mutableStateOf(false) }
-    IconButton(onClick = { open = true }) { Icon(Icons.AutoMirrored.Outlined.HelpOutline, "راهنمای این صفحه") }
-    if (open) HelpSheet(topic) { open = false }
+    val visible = show && e != null && !scrolledAway
+    val bottom by androidx.compose.animation.core.animateDpAsState(if (e?.overBar == true) 88.dp else 16.dp, label = "helpFabLift")
+    androidx.compose.animation.AnimatedVisibility(
+        visible,
+        modifier = modifier.navigationBarsPadding().padding(end = 16.dp, bottom = bottom),
+        enter = androidx.compose.animation.scaleIn() + androidx.compose.animation.fadeIn(),
+        exit = androidx.compose.animation.scaleOut() + androidx.compose.animation.fadeOut(),
+    ) {
+        androidx.compose.material3.SmallFloatingActionButton(
+            onClick = { open = true },
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        ) { Icon(Icons.AutoMirrored.Outlined.HelpOutline, "راهنمای این صفحه") }
+    }
+    val topic = e?.topic
+    if (open && topic != null) HelpSheet(topic) { open = false }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -114,7 +169,7 @@ fun HelpSheet(topic: HelpTopic, onDismiss: () -> Unit) {
                     }
                 }
             }
-            item { Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("فهمیدم") } }
+            item { Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("فهمیدم", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } }
         }
     }
 }

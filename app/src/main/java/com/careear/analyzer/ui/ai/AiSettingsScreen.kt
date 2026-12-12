@@ -94,12 +94,12 @@ fun AiSettingsScreen(onBack: () -> Unit, vm: AiSettingsViewModel = viewModel(fac
                 placeholder = { if (config.hasKey) Text("ذخیره شده، برای تغییر، کلید تازه را وارد کنید") },
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(enabled = changed, onClick = { vm.save(baseUrl, model, key); key = "" }) { Text("ذخیره") }
+                Button(enabled = changed, onClick = { vm.save(baseUrl, model, key); key = "" }) { Text("ذخیره", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
                 OutlinedButton(enabled = config.hasKey && !changed && test != TestState.Running, onClick = vm::testConnection) {
                     if (test == TestState.Running) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                    else Text("آزمایش اتصال")
+                    else Text("آزمایش اتصال", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
-                if (config.hasKey) TextButton(onClick = vm::clearKey) { Text("حذف کلید") }
+                if (config.hasKey) TextButton(onClick = vm::clearKey) { Text("حذف کلید", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
             }
             when (val t = test) {
                 TestState.Ok -> Text("اتصال برقرار است ✓", color = MaterialTheme.colorScheme.primary)
@@ -108,7 +108,7 @@ fun AiSettingsScreen(onBack: () -> Unit, vm: AiSettingsViewModel = viewModel(fac
             }
             if (baseUrl != AiSettings.DEFAULT_BASE_URL || model != AiSettings.DEFAULT_MODEL) {
                 TextButton(onClick = { baseUrl = AiSettings.DEFAULT_BASE_URL; model = AiSettings.DEFAULT_MODEL }) {
-                    Text("برگرداندن به پیش‌فرض GapGPT")
+                    Text("برگرداندن به پیش‌فرض GapGPT", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
         }

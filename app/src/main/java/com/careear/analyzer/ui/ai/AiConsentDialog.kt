@@ -17,6 +17,6 @@ fun AiConsentDialog(host: String, onAgree: () -> Unit, onDismiss: () -> Unit) = 
                 "ولی متن کامل رزومه برای ساختن پروفایل فرستاده می‌شود.",
         )
     },
-    confirmButton = { TextButton(onClick = onAgree) { Text("موافقم") } },
-    dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } },
+    confirmButton = { TextButton(onClick = onAgree) { Text("موافقم", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
+    dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
 )

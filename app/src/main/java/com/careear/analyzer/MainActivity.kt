@@ -23,6 +23,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -166,6 +171,18 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }) { padding ->
+                        // One help FAB over every screen; it steps aside while a list scrolls down.
+                        val showHelp by container.helpSettings.show.collectAsStateWithLifecycle()
+                        var helpAway by remember { mutableStateOf(false) }
+                        val helpScroll = remember {
+                            object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+                                override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+                                    if (available.y < -4f) helpAway = true else if (available.y > 4f) helpAway = false
+                                    return androidx.compose.ui.geometry.Offset.Zero
+                                }
+                            }
+                        }
+                        androidx.compose.foundation.layout.Box(Modifier.padding(padding).consumeWindowInsets(padding).nestedScroll(helpScroll)) {
                         androidx.compose.runtime.CompositionLocalProvider(
                             com.careear.analyzer.ui.search.LocalOpenCompany provides { hit -> nav.navigate(com.careear.analyzer.ui.CompanyRoute(hit)) },
                         ) {
@@ -173,7 +190,7 @@ class MainActivity : ComponentActivity() {
                             nav,
                             startDestination = SearchRoute,
                             // Inner screens have their own top bars; give them only the bar's space.
-                            modifier = Modifier.padding(padding).consumeWindowInsets(padding),
+                            modifier = Modifier.fillMaxSize(),
                         ) {
                             composable<SearchRoute> {
                                 SearchScreen(
@@ -245,6 +262,8 @@ class MainActivity : ComponentActivity() {
                             composable<com.careear.analyzer.ui.SettingsRoute> { com.careear.analyzer.ui.settings.SettingsScreen(onBack = { nav.popBackStack() }) }
                             composable<com.careear.analyzer.ui.SourcesRoute> { com.careear.analyzer.ui.settings.SourcesScreen(onBack = { nav.popBackStack() }) }
                         }
+                        }
+                        com.careear.analyzer.ui.common.HelpFab(showHelp, helpAway, Modifier.align(androidx.compose.ui.Alignment.BottomEnd))
                         }
                     }
                 }

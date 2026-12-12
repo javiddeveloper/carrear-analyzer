@@ -262,7 +262,7 @@ fun BidTab(job: JobPosting, detail: JobDetail?, listState: LazyListState, genera
                     )
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                     Button(onClick = write, enabled = canWrite && detail != null, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                        Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("نوشتن پیشنهاد")
+                        Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("نوشتن پیشنهاد", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -286,8 +286,8 @@ fun BidTab(job: JobPosting, detail: JobDetail?, listState: LazyListState, genera
         onDismissRequest = { askAgain = false },
         title = { Text("پیشنهاد دوباره نوشته شود؟") },
         text = { Text("یک درخواست تازه به هوش مصنوعی می‌رود و توکن مصرف می‌کند؛ ویرایش‌های شما جای خود را به متن تازه می‌دهند.") },
-        confirmButton = { TextButton(onClick = { askAgain = false; write() }) { Text("دوباره بنویس") } },
-        dismissButton = { TextButton(onClick = { askAgain = false }) { Text("انصراف") } },
+        confirmButton = { TextButton(onClick = { askAgain = false; write() }) { Text("دوباره بنویس", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
+        dismissButton = { TextButton(onClick = { askAgain = false }) { Text("انصراف", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
     )
 }
 
@@ -343,10 +343,14 @@ private fun BidEditor(r: BidRecord, onCopy: () -> Unit, onAgain: () -> Unit, onS
             }
             if (r.draft.priceNote.isNotBlank()) Text(r.draft.priceNote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedTextField(text, { text = it; save() }, label = { Text("متن پیشنهاد") }, minLines = 6, modifier = Modifier.fillMaxWidth())
+            // Sending is the bottom bar's one primary action; here only the two helpers, each half the width.
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onCopy, modifier = Modifier.heightIn(min = 48.dp)) { Icon(Icons.Outlined.ContentCopy, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("کپی") }
-                OutlinedButton(onClick = onAgain, modifier = Modifier.heightIn(min = 48.dp)) { Icon(Icons.Outlined.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("از نو") }
-                Button(onClick = { save(); onSend() }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(if (r.status == BidStatus.Draft) "ارسال پیشنهاد" else "ارسال دوباره") }
+                OutlinedButton(onClick = onCopy, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    Icon(Icons.Outlined.ContentCopy, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("کپی متن", maxLines = 1, softWrap = false)
+                }
+                OutlinedButton(onClick = onAgain, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    Icon(Icons.Outlined.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("نوشتن از نو", maxLines = 1, softWrap = false)
+                }
             }
         }
     }
@@ -365,7 +369,7 @@ private fun StatusRow(r: BidRecord) {
                     androidx.compose.material3.FilterChip(
                         selected = r.status == s,
                         onClick = { scope.launch { c.freelance.bids.update(r.key) { it.copy(status = s, sentAt = if (s != BidStatus.Draft) it.sentAt ?: System.currentTimeMillis() else it.sentAt) } } },
-                        label = { Text(s.label) },
+                        label = { Text(s.label, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                     )
                 }
             }
@@ -429,7 +433,7 @@ fun SendBidDialog(site: JobSite, record: BidRecord, onSent: () -> Unit, onClose:
                 TopAppBar(
                     title = { Text("ارسال پیشنهاد در ${site.name}", fontWeight = FontWeight.Bold) },
                     navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "بستن") } },
-                    actions = { Button(onClick = onSent, modifier = Modifier.padding(end = 8.dp)) { Text("فرستادم") } },
+                    actions = { Button(onClick = onSent, modifier = Modifier.padding(end = 8.dp)) { Text("فرستادم", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
                 )
             },
         ) { padding ->

@@ -122,10 +122,10 @@ fun ResumeScreen(
                     !ai.hasKey -> AppCard(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("برای ساختن پروفایل، اول کلید سرویس هوش مصنوعی را وارد کنید.")
-                            Button(onClick = onOpenAiSettings) { Text("تنظیمات هوش مصنوعی") }
+                            Button(onClick = onOpenAiSettings) { Text("تنظیمات هوش مصنوعی", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
                         }
                     }
-                    r.profile == null -> Button(onClick = build, modifier = Modifier.fillMaxWidth()) { Text("ساخت پروفایل با هوش مصنوعی") }
+                    r.profile == null -> Button(onClick = build, modifier = Modifier.fillMaxWidth()) { Text("ساخت پروفایل با هوش مصنوعی", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
                     else -> ProfileEditor(r.profile, onSave = vm::saveProfile, onRebuild = build)
                 }
                 RawText(r.text)
@@ -138,8 +138,8 @@ fun ResumeScreen(
         onDismissRequest = { confirmDelete = false },
         title = { Text("حذف رزومه") },
         text = { Text("فایل رزومه و پروفایل از گوشی پاک می‌شوند. تحلیل‌های قبلی می‌مانند.") },
-        confirmButton = { TextButton(onClick = { confirmDelete = false; vm.delete() }) { Text("حذف") } },
-        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("انصراف") } },
+        confirmButton = { TextButton(onClick = { confirmDelete = false; vm.delete() }) { Text("حذف", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
+        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("انصراف", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
     )
 }
 
@@ -180,7 +180,7 @@ private fun FileCard(r: StoredResume, onReplace: () -> Unit) = Row(Modifier.fill
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-    OutlinedButton(onClick = onReplace) { Text("فایل دیگر") }
+    OutlinedButton(onClick = onReplace) { Text("فایل دیگر", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
 }
 
 /** The editable parts of the profile; the target role matters most, the analysis reads ads for it. */
@@ -234,8 +234,8 @@ private fun ProfileEditor(profile: ResumeProfile, onSave: (ResumeProfile) -> Uni
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(enabled = edited != profile, onClick = { onSave(edited) }) { Text("ذخیرهٔ تغییرات") }
-            TextButton(onClick = onRebuild) { Text("ساخت دوباره از رزومه") }
+            Button(enabled = edited != profile, onClick = { onSave(edited) }) { Text("ذخیرهٔ تغییرات", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+            TextButton(onClick = onRebuild) { Text("ساخت دوباره از رزومه", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
         }
     }
 }
@@ -245,7 +245,7 @@ private fun RawText(text: String) {
     var open by rememberSaveable { mutableStateOf(false) }
     Column {
         HorizontalDivider()
-        TextButton(onClick = { open = !open }) { Text(if (open) "پنهان کردن متن رزومه" else "نمایش متن خوانده‌شده از PDF") }
+        TextButton(onClick = { open = !open }) { Text(if (open) "پنهان کردن متن رزومه" else "نمایش متن خوانده‌شده از PDF", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
         if (open) AppCard(Modifier.fillMaxWidth()) {
             SelectionContainer {
                 Text(

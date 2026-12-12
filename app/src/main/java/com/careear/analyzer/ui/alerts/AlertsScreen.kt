@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -109,7 +110,7 @@ fun AlertsScreen(onBack: () -> Unit, onOpenCompany: (com.careear.analyzer.data.c
                         FilterChip(
                             selected = m == state.intervalMinutes,
                             onClick = { vm.setIntervalMinutes(m) },
-                            label = { Text(intervalLabel(m)) },
+                            label = { Text(intervalLabel(m), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                         )
                     }
                 }
@@ -173,6 +174,15 @@ fun AlertsScreen(onBack: () -> Unit, onOpenCompany: (com.careear.analyzer.data.c
                 ListItem(
                     headlineContent = { Text(q) },
                     supportingContent = if (on) ({ Text("اعلان روشن") }) else null,
+                    leadingContent = {
+                        IconButton(onClick = {
+                            vm.remove(q)
+                            scope.launch {
+                                val r = snackbar.showSnackbar("«$q» پاک شد", actionLabel = "برگردان", withDismissAction = true, duration = androidx.compose.material3.SnackbarDuration.Short)
+                                if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) { vm.restore(q); if (on) vm.toggle(q, true) }
+                            }
+                        }) { Icon(Icons.Outlined.DeleteOutline, "پاک کردن جستجوی «$q»") }
+                    },
                     trailingContent = {
                         Switch(
                             checked = on,
@@ -233,12 +243,12 @@ internal fun FollowedRow(
         androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
             FilterChip(
                 selected = f.notifyJobs, onClick = { onJobs(!f.notifyJobs) },
-                label = { Text("آگهی تازه") },
+                label = { Text("آگهی تازه", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                 leadingIcon = { androidx.compose.material3.Icon(if (f.notifyJobs) Icons.Outlined.Check else Icons.Outlined.WorkOutline, null, Modifier.size(18.dp)) },
             )
             FilterChip(
                 selected = f.notifyReviews, onClick = { onReviews(!f.notifyReviews) },
-                label = { Text("تجربهٔ تازه") },
+                label = { Text("تجربهٔ تازه", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                 leadingIcon = { androidx.compose.material3.Icon(if (f.notifyReviews) Icons.Outlined.Check else Icons.Outlined.RateReview, null, Modifier.size(18.dp)) },
             )
         }

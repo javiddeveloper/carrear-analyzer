@@ -106,7 +106,7 @@ fun ResumeTailorTab(job: JobPosting, detail: JobDetail?, listState: LazyListStat
                     )
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                     Button(onClick = run, enabled = ready, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                        Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("پیشنهاد برای رزومه")
+                        Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("پیشنهاد برای رزومه", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -127,7 +127,7 @@ fun ResumeTailorTab(job: JobPosting, detail: JobDetail?, listState: LazyListStat
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("کلیدواژه‌های آگهی که در رزومه نیست", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             Text("اگر واقعاً بلدید، با همین کلمه‌ها در رزومه بیاورید؛ سامانه‌های غربالگری دنبال همین‌ها هستند.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { saved.keywords.forEach { SuggestionChip(onClick = { copyText(context, it) }, label = { Text(it) }) } }
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { saved.keywords.forEach { SuggestionChip(onClick = { copyText(context, it) }, label = { Text(it, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }) } }
                         }
                     }
                 }
@@ -137,7 +137,7 @@ fun ResumeTailorTab(job: JobPosting, detail: JobDetail?, listState: LazyListStat
                     items(list, key = { "i" + section + it.text.hashCode() }) { TailorCard(it) }
                 }
                 item(key = "again") {
-                    TextButton(onClick = { askAgain = true }, modifier = Modifier.fillMaxWidth()) { Text("دوباره بساز (بعد از تغییر رزومه)") }
+                    TextButton(onClick = { askAgain = true }, modifier = Modifier.fillMaxWidth()) { Text("ساخت دوباره", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
                 }
                 error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
             }
@@ -147,8 +147,8 @@ fun ResumeTailorTab(job: JobPosting, detail: JobDetail?, listState: LazyListStat
         onDismissRequest = { askAgain = false },
         title = { Text("دوباره ساخته شود؟") },
         text = { Text("یک درخواست تازه به هوش مصنوعی می‌رود و توکن مصرف می‌کند؛ برای وقتی خوب است که رزومه را عوض کرده‌اید.") },
-        confirmButton = { TextButton(onClick = { askAgain = false; run() }) { Text("بساز") } },
-        dismissButton = { TextButton(onClick = { askAgain = false }) { Text("انصراف") } },
+        confirmButton = { TextButton(onClick = { askAgain = false; run() }) { Text("بساز", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
+        dismissButton = { TextButton(onClick = { askAgain = false }) { Text("انصراف", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
     )
 }
 

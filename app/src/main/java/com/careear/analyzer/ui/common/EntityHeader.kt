@@ -137,15 +137,15 @@ fun FollowButton(following: Boolean, modifier: Modifier = Modifier, primary: Boo
         if (on) OutlinedButton(onClick = onClick, modifier = m) {
             Icon(androidx.compose.material.icons.Icons.Outlined.NotificationsActive, null, Modifier.size(18.dp))
             Spacer(Modifier.size(8.dp))
-            Text("دنبال می‌کنید")
+            Text("دنبال می‌کنید", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         } else if (!primary) FilledTonalButton(onClick = onClick, modifier = m) {
             Icon(androidx.compose.material.icons.Icons.Outlined.Add, null, Modifier.size(18.dp))
             Spacer(Modifier.size(8.dp))
-            Text("دنبال کردن شرکت")
+            Text("دنبال کردن شرکت", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         } else Button(onClick = onClick, modifier = m) {
             Icon(androidx.compose.material.icons.Icons.Outlined.Add, null, Modifier.size(18.dp))
             Spacer(Modifier.size(8.dp))
-            Text("دنبال کردن")
+            Text("دنبال کردن", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
     }
 }

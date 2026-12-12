@@ -41,4 +41,7 @@ class AlertsViewModel(
         setWatched(query, false)
         history.remove(query)
     }
+
+    /** Undo of [remove]: the search goes back into the history. */
+    fun restore(query: String) = history.add(query)
 }

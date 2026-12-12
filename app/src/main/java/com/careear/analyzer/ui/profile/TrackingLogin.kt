@@ -66,7 +66,7 @@ fun TrackingLoginDialog(site: JobSite, onDone: () -> Unit, onCancel: () -> Unit)
                     navigationIcon = { IconButton(onClick = onCancel) { Icon(Icons.Filled.Close, "بستن") } },
                     actions = {
                         Button(onClick = { CookieManager.getInstance().flush(); onDone() }, modifier = Modifier.padding(end = 8.dp)) {
-                            Text("وارد شدم")
+                            Text("وارد شدم", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
                     },
                 )

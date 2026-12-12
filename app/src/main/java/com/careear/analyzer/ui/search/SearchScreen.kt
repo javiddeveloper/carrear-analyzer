@@ -91,6 +91,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -333,7 +335,21 @@ fun SearchScreen(
                     recent = state.recent,
                     current = state.submittedQuery,
                     onPick = { keyboard?.hide(); vm.searchFor(it) },
-                    onClear = vm::clearRecent,
+                    onRemove = { q ->
+                        val before = state.recent
+                        vm.removeRecent(q)
+                        scope.launch {
+                            val r = snackbar.showSnackbar("«$q» از جستجوهای اخیر پاک شد", actionLabel = "برگردان", withDismissAction = true, duration = androidx.compose.material3.SnackbarDuration.Short)
+                            if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) vm.restoreRecent(before)
+                        }
+                    },
+                    onClear = {
+                        val before = vm.clearRecent()
+                        scope.launch {
+                            val r = snackbar.showSnackbar("جستجوهای اخیر پاک شد", actionLabel = "برگردان", withDismissAction = true, duration = androidx.compose.material3.SnackbarDuration.Short)
+                            if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) vm.restoreRecent(before)
+                        }
+                    },
                 )
             }
 
@@ -495,7 +511,7 @@ private fun SiteTabContent(
                 tab.loadingMore -> items(2, key = { "more$it" }) { JobCardPlaceholder() }
                 tab.hasMore && tab.status == TabStatus.Done -> item(key = "more") {
                     OutlinedButton(onClick = onLoadMore, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                        Text("آگهی‌های بیشتر")
+                        Text("آگهی‌های بیشتر", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -505,18 +521,31 @@ private fun SiteTabContent(
 
 /** Previous searches as one compact row; tapping one runs it again (its saved results show first). */
 @Composable
-private fun RecentSearches(recent: List<String>, current: String?, onPick: (String) -> Unit, onClear: () -> Unit) {
+private fun RecentSearches(recent: List<String>, current: String?, onPick: (String) -> Unit, onRemove: (String) -> Unit, onClear: () -> Unit) {
     LazyRow(
         contentPadding = PaddingValues(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        items(recent, key = { it }) { q ->
-            FilterChip(selected = q == current, onClick = { onPick(q) }, label = { Text(q) })
-        }
+        // Clearing all comes first, where it's seen without scrolling; each chip has its own ×.
         item(key = "clear") {
-            TextButton(onClick = onClear) { Text("پاک کردن", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            TextButton(onClick = onClear, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("پاک کردن همه", color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+            }
+        }
+        items(recent, key = { it }) { q ->
+            androidx.compose.material3.InputChip(
+                selected = q == current,
+                onClick = { onPick(q) },
+                label = { Text(q, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 180.dp)) },
+                trailingIcon = {
+                    Box(
+                        Modifier.size(32.dp).clip(CircleShape).clickable(onClickLabel = "پاک کردن $q") { onRemove(q) },
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Icons.Outlined.Clear, "پاک کردن «$q» از جستجوهای اخیر", Modifier.size(18.dp)) }
+                },
+            )
         }
     }
 }
@@ -694,7 +723,7 @@ fun RecentJobsScreen(onBack: () -> Unit, onOpenJob: (JobPosting) -> Unit) {
             TopAppBar(
                 title = { Text("اخیراً دیده‌شده", fontWeight = FontWeight.Bold) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") } },
-                actions = { com.careear.analyzer.ui.common.HelpButton(com.careear.analyzer.ui.common.HelpTopics.recent); if (jobs.isNotEmpty()) androidx.compose.material3.TextButton(onClick = { askClear = true }) { Text("پاک کردن") } },
+                actions = { com.careear.analyzer.ui.common.HelpButton(com.careear.analyzer.ui.common.HelpTopics.recent); if (jobs.isNotEmpty()) androidx.compose.material3.TextButton(onClick = { askClear = true }) { Text("پاک کردن", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
             )
         },
     ) { padding ->
@@ -718,8 +747,8 @@ fun RecentJobsScreen(onBack: () -> Unit, onOpenJob: (JobPosting) -> Unit) {
         onDismissRequest = { askClear = false },
         title = { Text("فهرست پاک شود؟") },
         text = { Text("فقط این فهرست پاک می‌شود؛ نشان‌شده‌ها و تحلیل‌ها می‌مانند.") },
-        confirmButton = { androidx.compose.material3.TextButton(onClick = { askClear = false; shelf.clearRecent() }) { Text("پاک شود") } },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = { askClear = false }) { Text("انصراف") } },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { askClear = false; shelf.clearRecent() }) { Text("پاک شود", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { askClear = false }) { Text("انصراف", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
     )
 }
 
@@ -740,7 +769,7 @@ fun HiddenJobsScreen(onBack: () -> Unit, onOpenJob: (JobPosting) -> Unit) {
             TopAppBar(
                 title = { Text("آگهی‌های پنهان", fontWeight = FontWeight.Bold) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") } },
-                actions = { com.careear.analyzer.ui.common.HelpButton(com.careear.analyzer.ui.common.HelpTopics.hidden); if (keys.isNotEmpty()) androidx.compose.material3.TextButton(onClick = { askAll = true }) { Text("برگرداندن همه") } },
+                actions = { com.careear.analyzer.ui.common.HelpButton(com.careear.analyzer.ui.common.HelpTopics.hidden); if (keys.isNotEmpty()) androidx.compose.material3.TextButton(onClick = { askAll = true }) { Text("برگرداندن همه", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -773,7 +802,7 @@ fun HiddenJobsScreen(onBack: () -> Unit, onOpenJob: (JobPosting) -> Unit) {
                     ) {
                         Icon(Icons.Outlined.Visibility, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("برگرداندن به نتایج")
+                        Text("برگرداندن به نتایج", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -783,8 +812,8 @@ fun HiddenJobsScreen(onBack: () -> Unit, onOpenJob: (JobPosting) -> Unit) {
         onDismissRequest = { askAll = false },
         title = { Text("همهٔ آگهی‌های پنهان برگردند؟") },
         text = { Text("${PersianText.toPersianDigits(keys.size.toString())} آگهی دوباره در نتایج جستجو دیده می‌شوند.") },
-        confirmButton = { androidx.compose.material3.TextButton(onClick = { askAll = false; shelf.unhideAll() }) { Text("برگرداندن همه") } },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = { askAll = false }) { Text("انصراف") } },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { askAll = false; shelf.unhideAll() }) { Text("برگرداندن همه", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { askAll = false }) { Text("انصراف", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
     )
 }
 
@@ -804,7 +833,7 @@ private fun ListControls(filter: JobFilter, sort: JobSort, onOpenFilter: () -> U
             FilterChip(
                 selected = !filter.isEmpty,
                 onClick = onOpenFilter,
-                label = { Text(if (filter.isEmpty) "فیلتر" else "فیلتر ${PersianText.toPersianDigits(filter.count.toString())}") },
+                label = { Text(if (filter.isEmpty) "فیلتر" else "فیلتر ${PersianText.toPersianDigits(filter.count.toString())}", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                 leadingIcon = { Icon(Icons.Outlined.FilterList, null, Modifier.size(18.dp)) },
             )
         }
@@ -814,7 +843,7 @@ private fun ListControls(filter: JobFilter, sort: JobSort, onOpenFilter: () -> U
                 FilterChip(
                     selected = sort != JobSort.Newest,
                     onClick = { open = true },
-                    label = { Text(sort.label) },
+                    label = { Text(sort.label, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                     leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Sort, null, Modifier.size(18.dp)) },
                     trailingIcon = { Icon(Icons.Outlined.ArrowDropDown, "تغییر ترتیب", Modifier.size(18.dp)) },
                 )
@@ -840,7 +869,7 @@ private fun RemovableChip(label: String, onRemove: () -> Unit) {
     androidx.compose.material3.InputChip(
         selected = true,
         onClick = onRemove,
-        label = { Text(label) },
+        label = { Text(label, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
         trailingIcon = { Icon(Icons.Outlined.Close, "حذف فیلتر $label", Modifier.size(16.dp)) },
     )
 }
@@ -853,19 +882,19 @@ private fun FilterSheet(filter: JobFilter, cities: List<String>, onChange: (JobF
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("فیلتر نتایج", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                if (!filter.isEmpty) TextButton(onClick = { onChange(JobFilter()) }) { Text("پاک کردن همه") }
+                if (!filter.isEmpty) TextButton(onClick = { onChange(JobFilter()) }) { Text("پاک کردن همه", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
             }
             val shownCities = (filter.cities + cities).distinct().ifEmpty { JobFacts.CITIES.take(8) }
             Text("شهر", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 shownCities.forEach { c ->
-                    FilterChip(selected = c in filter.cities, onClick = { onChange(filter.copy(cities = filter.cities.toggle(c))) }, label = { Text(c) })
+                    FilterChip(selected = c in filter.cities, onClick = { onChange(filter.copy(cities = filter.cities.toggle(c))) }, label = { Text(c, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) })
                 }
             }
             Text("نوع همکاری", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 JobFacts.KINDS.keys.forEach { k ->
-                    FilterChip(selected = k in filter.kinds, onClick = { onChange(filter.copy(kinds = filter.kinds.toggle(k))) }, label = { Text(k) })
+                    FilterChip(selected = k in filter.kinds, onClick = { onChange(filter.copy(kinds = filter.kinds.toggle(k))) }, label = { Text(k, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) })
                 }
             }
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -875,7 +904,7 @@ private fun FilterSheet(filter: JobFilter, cities: List<String>, onChange: (JobF
                 }
                 Switch(checked = filter.salaryOnly, onCheckedChange = { onChange(filter.copy(salaryOnly = it)) })
             }
-            Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("دیدن نتایج") }
+            Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("دیدن نتایج", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
         }
     }
 }
@@ -907,7 +936,7 @@ internal fun SelectionBar(count: Int, onAnalyze: () -> Unit, onCancel: () -> Uni
             Button(onClick = onAnalyze, modifier = Modifier.heightIn(min = 48.dp)) {
                 Icon(AppIcons.Analytics, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("تحلیل همه")
+                Text("تحلیل همه", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
     }

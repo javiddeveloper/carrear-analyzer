@@ -104,6 +104,15 @@ fun SettingsScreen(onBack: () -> Unit) {
             Text("ظاهر", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 8.dp))
             com.careear.analyzer.ui.profile.ThemePicker()
         }
+        val showHelp by c.helpSettings.show.collectAsStateWithLifecycle()
+        Group("راهنما", note = "دکمهٔ گرد «؟» گوشهٔ هر صفحه، اجزای همان صفحه را ساده توضیح می‌دهد. اگر دیگر لازمش ندارید خاموشش کنید.") {
+            ListItem(
+                headlineContent = { Text("دکمهٔ راهنما در صفحه‌ها", maxLines = 1) },
+                supportingContent = { Text(if (showHelp) "روشن" else "خاموش", maxLines = 1) },
+                trailingContent = { Switch(checked = showHelp, onCheckedChange = c.helpSettings::setShow) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            )
+        }
         SearchTabs()
         Group(
             "داده‌های روی گوشی",
@@ -115,7 +124,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                 trailingContent = {
                     TextButton(onClick = { confirm = true }, enabled = historySize > 0) {
                         Icon(Icons.Outlined.DeleteOutline, null)
-                        Text("پاک کردن", Modifier.padding(start = 6.dp))
+                        Text("پاک کردن", Modifier.padding(start = 6.dp), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                 },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
@@ -130,9 +139,9 @@ fun SettingsScreen(onBack: () -> Unit) {
             TextButton(onClick = {
                 confirm = false
                 scope.launch { c.adHistory.clear(); historySize = 0; snackbar.showSnackbar("تاریخچهٔ آگهی‌ها پاک شد") }
-            }) { Text("پاک شود", color = MaterialTheme.colorScheme.error) }
+            }) { Text("پاک شود", color = MaterialTheme.colorScheme.error, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
         },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text("انصراف") } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text("انصراف", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
     )
 }
 
@@ -218,7 +227,7 @@ private fun TelegramChannels(snackbar: SnackbarHostState) {
                         modifier = Modifier.weight(1f),
                     )
                     androidx.compose.material3.FilledTonalButton(onClick = lookUp, enabled = input.isNotBlank() && !looking, modifier = Modifier.heightIn(min = 48.dp)) {
-                        if (looking) androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("بررسی")
+                        if (looking) androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("بررسی", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                 }
                 androidx.compose.animation.AnimatedVisibility(preview != null) {
@@ -233,7 +242,7 @@ private fun TelegramChannels(snackbar: SnackbarHostState) {
                                         scope.launch { snackbar.showSnackbar("@${p.name} اضافه شد و در جستجو می‌آید") }
                                     },
                                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                ) { Icon(Icons.Outlined.Add, null); Text("افزودن به منابع", Modifier.padding(start = 8.dp)) }
+                                ) { Icon(Icons.Outlined.Add, null); Text("افزودن به منابع", Modifier.padding(start = 8.dp), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
                             }
                         }
                     }
@@ -245,7 +254,7 @@ private fun TelegramChannels(snackbar: SnackbarHostState) {
                         suggestions.forEach { s ->
                             androidx.compose.material3.AssistChip(
                                 onClick = { c.sourceSettings.add(s) },
-                                label = { Text("@$s") },
+                                label = { Text("@$s", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                                 leadingIcon = { Icon(Icons.Outlined.Add, "افزودن @$s", Modifier.size(18.dp)) },
                             )
                         }
@@ -421,7 +430,7 @@ private fun SearchTabs() {
         if (layout != com.careear.analyzer.data.Layout()) {
             divider()
             TextButton(onClick = { c.tabLayout.reset() }, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp).heightIn(min = 48.dp)) {
-                Text("برگرداندن به حالت اول")
+                Text("برگرداندن به حالت اول", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
     }
