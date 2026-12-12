@@ -35,6 +35,9 @@ class CollapsingHeaderState {
 
     fun expand() { offset = 0f }
 
+    /** Fully slid away: e.g. the moment to show the page's name in the top bar instead. */
+    val collapsed: Boolean get() = height > 0 && offset <= -height + 1f
+
     val connection = object : NestedScrollConnection {
         override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
             val next = (offset + available.y).coerceIn(-height.toFloat(), 0f)

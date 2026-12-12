@@ -1,5 +1,6 @@
 package com.careear.analyzer.ui.profile
 
+import androidx.compose.material.icons.outlined.Apartment
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.animation.togetherWith
 import androidx.compose.ui.semantics.selected
@@ -70,6 +71,7 @@ fun ProfileScreen(
     onOpenAi: () -> Unit,
     onOpenSaved: () -> Unit,
     onOpenHidden: () -> Unit,
+    onOpenFollowed: () -> Unit,
     accountsVm: AccountsViewModel = viewModel(factory = AppViewModels.Factory),
 ) {
     var showTokens by rememberSaveable { mutableStateOf(false) }
@@ -99,6 +101,14 @@ fun ProfileScreen(
                 Icons.Outlined.BookmarkBorder, Accents.blue, "آگهی‌های نشان‌شده",
                 if (saved.isEmpty()) "آگهی‌هایی که با نشانک نگه می‌دارید" else "${PersianText.toPersianDigits(saved.size.toString())} آگهی",
                 onOpenSaved,
+            )
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val followed by remember { (context.applicationContext as com.careear.analyzer.CareearApp).container.follows }.follows.collectAsStateWithLifecycle()
+            Row(
+                Icons.Outlined.Apartment, Accents.green, "شرکت‌های دنبال‌شده",
+                if (followed.isEmpty()) "آگهی و تجربهٔ تازهٔ شرکت‌های دلخواه را خبر بگیرید"
+                else followed.take(3).joinToString("، ") { it.hit.name } + if (followed.size > 3) " و ${PersianText.toPersianDigits((followed.size - 3).toString())} شرکت دیگر" else "",
+                onOpenFollowed,
             )
             val hidden by com.careear.analyzer.ui.common.rememberShelf().hidden.collectAsStateWithLifecycle()
             Row(

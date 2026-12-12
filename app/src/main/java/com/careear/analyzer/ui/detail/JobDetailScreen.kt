@@ -1,5 +1,11 @@
 package com.careear.analyzer.ui.detail
 
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.outlined.ArrowDropDown
+import androidx.compose.material.icons.automirrored.outlined.Sort
 import com.careear.analyzer.ui.common.collapsingHeader
 import com.careear.analyzer.ui.common.rememberCollapsingHeader
 import com.careear.analyzer.data.model.overallScore
@@ -388,11 +394,7 @@ internal fun ReviewsTab(state: ReviewsState, onRetry: (String) -> Unit, onRefres
             // 2) The reviews themselves, under their own heading, with a source filter.
             if (state.merged.isNotEmpty()) {
                 item(key = "filters") {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (state.found.size > 1) Box(Modifier.weight(1f)) { SourceFilters(state, sourceFilter, onSelect = { sourceFilter = it }) }
-                        else Text("تجربه‌ها", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                        SortButton(ReviewSort.entries.map { it to it.label }, sort, { sort = it })
-                    }
+                    SourceFilters(state, sourceFilter, onSelect = { sourceFilter = it }, sort = sort, onSort = { sort = it })
                 }
                 items(shown, key = { "${it.sourceId}:${it.id}" }) { r ->
                     ReviewCard(r, sourceName = names[r.sourceId].orEmpty(), onOpen = { r.url?.let { openInCustomTab(context, it) } })
@@ -442,56 +444,93 @@ private fun RatingSummary(state: ReviewsState, onRetry: (String) -> Unit, onOpen
                     )
                 }
             }
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                state.sources.forEach { s -> SourcePill(s, onRetry = { onRetry(s.source.id) }, onOpen = { s.data?.let { onOpen(it.companyUrl) } }) }
+            // One full-width row per site, so nothing is cut off at the screen edge.
+            Column {
+                state.sources.forEachIndexed { i, s ->
+                    if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    SourceRow(s, onRetry = { onRetry(s.source.id) }, onOpen = { s.data?.let { onOpen(it.companyUrl) } })
+                }
             }
         }
     }
 }
 
+/** A review site's line: its name, a bar for its score, the score and count, and a link to the company there. */
 @Composable
-private fun SourcePill(s: SourceReviews, onRetry: () -> Unit, onOpen: () -> Unit) {
+private fun SourceRow(s: SourceReviews, onRetry: () -> Unit, onOpen: () -> Unit) {
     val d = s.data
     val failed = s.status == ReviewStatus.Error
-    val text = when (s.status) {
-        ReviewStatus.Loading -> s.source.name
-        ReviewStatus.NotFound -> "${s.source.name}: نیست"
-        ReviewStatus.NoCompany -> "${s.source.name}: نام شرکت نیامده"
-        ReviewStatus.Error -> "${s.source.name}: خطا، تلاش دوباره"
-        ReviewStatus.Found -> listOfNotNull(
-            s.source.name,
-            d?.rating?.let { "★ " + PersianText.toPersianDigits("%.1f".format(java.util.Locale.US, it)) },
-            PersianText.toPersianDigits((d?.reviewCount ?: 0).toString()) + " تجربه",
-        ).joinToString("، ")
-    }
-    Surface(
-        onClick = if (failed) onRetry else onOpen,
-        enabled = failed || d != null,
-        shape = androidx.compose.foundation.shape.CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.heightIn(min = 36.dp),
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(MaterialTheme.shapes.small)
+            .clickable(enabled = failed || d != null, onClick = if (failed) onRetry else onOpen)
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(text, style = MaterialTheme.typography.labelMedium)
-            if (s.status == ReviewStatus.Loading || s.refreshing) CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 1.5.dp)
-            else if (d != null) Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(14.dp))
+        Text(s.source.name, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium, modifier = Modifier.width(96.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        when {
+            s.status == ReviewStatus.Loading -> {
+                Text("در حال جستجو…", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 1.5.dp)
+            }
+            failed -> {
+                Text("خوانده نشد", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
+                Text("تلاش دوباره", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            }
+            d == null -> Text(
+                if (s.status == ReviewStatus.NoCompany) "نام شرکت در آگهی نیامده" else "این شرکت را ندارد",
+                Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            else -> {
+                val r = d.rating
+                Box(Modifier.weight(1f).height(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+                    if (r != null) Box(Modifier.fillMaxWidth((r / 5f).coerceIn(0f, 1f)).fillMaxHeight().clip(CircleShape).background(AppTheme.rating.forRating(r)))
+                }
+                Text(
+                    (r?.let { "★ " + PersianText.toPersianDigits("%.1f".format(java.util.Locale.US, it)) + " · " } ?: "") +
+                        PersianText.toPersianDigits(d.reviewCount.toString()) + " تجربه",
+                    style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false,
+                )
+                if (s.refreshing) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 1.5.dp)
+                else Icon(Icons.AutoMirrored.Outlined.OpenInNew, "دیدن در ${s.source.name}", Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }
 
+/** «همه» and one chip per site, wrapping onto a second line rather than running off screen, then the sort order. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SourceFilters(state: ReviewsState, selected: String?, onSelect: (String?) -> Unit) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        item(key = "all") {
+private fun SourceFilters(state: ReviewsState, selected: String?, onSelect: (String?) -> Unit, sort: ReviewSort, onSort: (ReviewSort) -> Unit) {
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+        if (state.found.size > 1) {
             FilterChip(selected = selected == null, onClick = { onSelect(null) }, label = { Text("همه " + PersianText.toPersianDigits(state.merged.size.toString())) })
+            state.found.forEach { s ->
+                FilterChip(
+                    selected = selected == s.source.id,
+                    onClick = { onSelect(s.source.id) },
+                    label = { Text("${s.source.name} " + PersianText.toPersianDigits((s.data?.reviews?.size ?: 0).toString())) },
+                )
+            }
         }
-        items(state.found, key = { it.source.id }) { s ->
+        var open by remember { mutableStateOf(false) }
+        Box {
             FilterChip(
-                selected = selected == s.source.id,
-                onClick = { onSelect(s.source.id) },
-                label = { Text("${s.source.name} " + PersianText.toPersianDigits((s.data?.reviews?.size ?: 0).toString())) },
+                selected = false,
+                onClick = { open = true },
+                label = { Text(sort.label) },
+                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Sort, null, Modifier.size(18.dp)) },
+                trailingIcon = { Icon(Icons.Outlined.ArrowDropDown, "تغییر ترتیب", Modifier.size(18.dp)) },
             )
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                ReviewSort.entries.forEach { o ->
+                    DropdownMenuItem(
+                        text = { Text(o.label, fontWeight = if (o == sort) FontWeight.Bold else null) },
+                        onClick = { open = false; onSort(o) },
+                        leadingIcon = { if (o == sort) Icon(Icons.Outlined.Check, null, tint = MaterialTheme.colorScheme.primary) else Spacer(Modifier.size(24.dp)) },
+                    )
+                }
+            }
         }
     }
 }

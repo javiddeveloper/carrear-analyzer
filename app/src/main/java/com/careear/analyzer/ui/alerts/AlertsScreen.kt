@@ -201,7 +201,7 @@ private fun intervalLabel(minutes: Long) =
 
 /** One followed company: what to hear about it (new ads, new reviews), and unfollow. */
 @Composable
-private fun FollowedRow(
+internal fun FollowedRow(
     f: com.careear.analyzer.data.company.FollowedCompany,
     onOpen: () -> Unit,
     onJobs: (Boolean) -> Unit,
@@ -240,6 +240,53 @@ private fun FollowedRow(
                 label = { Text("تجربهٔ تازه") },
                 leadingIcon = { androidx.compose.material3.Icon(if (f.notifyReviews) Icons.Outlined.Check else Icons.Outlined.RateReview, null, Modifier.size(18.dp)) },
             )
+        }
+    }
+}
+
+/** Followed companies on their own page (from the profile): open one, choose its alerts, or unfollow. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FollowedCompaniesScreen(onBack: () -> Unit, onOpenCompany: (com.careear.analyzer.data.company.CompanyHit) -> Unit) {
+    val context = LocalContext.current
+    val follows = remember { (context.applicationContext as com.careear.analyzer.CareearApp).container.follows }
+    val followed by follows.follows.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {
+            TopAppBar(
+                title = { Text("شرکت‌های دنبال‌شده", fontWeight = FontWeight.Bold) },
+                navigationIcon = { androidx.compose.material3.IconButton(onClick = onBack) { androidx.compose.material3.Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") } },
+            )
+        },
+    ) { padding ->
+        if (followed.isEmpty()) EmptyState(
+            icon = Icons.Outlined.Search,
+            title = "هنوز شرکتی را دنبال نمی‌کنید",
+            body = "نام شرکت را در جستجو بنویسید، از ردیف «شرکت‌ها» بازش کنید و «دنبال کردن» را بزنید تا آگهی و تجربهٔ کاری تازه‌اش خبر داده شود.",
+            modifier = Modifier.padding(padding).fillMaxSize(),
+        ) else LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp)) {
+            items(followed, key = { it.hit.siteId + it.hit.id }) { f ->
+                FollowedRow(
+                    f,
+                    onOpen = { onOpenCompany(f.hit) },
+                    onJobs = { follows.setNotify(f.hit, jobs = it) },
+                    onReviews = { follows.setNotify(f.hit, reviews = it) },
+                    onUnfollow = {
+                        follows.unfollow(f.hit)
+                        scope.launch {
+                            val r = snackbar.showSnackbar("دیگر ${f.hit.name} را دنبال نمی‌کنید", actionLabel = "برگردان", withDismissAction = true)
+                            if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) {
+                                follows.follow(f.hit, f.knownJobs, f.knownReviews)
+                                follows.setNotify(f.hit, jobs = f.notifyJobs, reviews = f.notifyReviews)
+                            }
+                        }
+                    },
+                    modifier = Modifier.animateItem(),
+                )
+            }
         }
     }
 }

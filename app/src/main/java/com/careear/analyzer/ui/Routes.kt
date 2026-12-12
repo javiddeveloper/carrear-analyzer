@@ -46,6 +46,10 @@ data class JobAnalysisRoute(val jobJson: String, val rerun: Boolean = false) {
 @Serializable
 object AiSettingsRoute
 
+/** Companies the user follows, opened from the profile. */
+@Serializable
+object FollowedCompaniesRoute
+
 /** A company found by name, with its open ads. */
 @Serializable
 data class CompanyRoute(val hitJson: String) {

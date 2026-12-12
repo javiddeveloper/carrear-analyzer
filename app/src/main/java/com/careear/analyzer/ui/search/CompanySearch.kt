@@ -1,5 +1,9 @@
 package com.careear.analyzer.ui.search
 
+import androidx.compose.foundation.layout.heightIn
+import com.careear.analyzer.ui.theme.forRating
+import com.careear.analyzer.ui.common.collapsingHeader
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.NotificationsActive
@@ -130,35 +134,54 @@ fun CompanyScreen(hit: CompanyHit, onBack: () -> Unit, onOpenJob: (JobPosting) -
         if (granted) follow() else scope.launch { snackbar.showSnackbar("بدون اجازهٔ اعلان، خبر آگهی و تجربهٔ تازه نمی‌رسد.", withDismissAction = true) }
     }
     val reviewsList = androidx.compose.foundation.lazy.rememberLazyListState()
+    // The header slides away while reading; the name then moves into the top bar, so it's never shown twice.
+    val header = com.careear.analyzer.ui.common.rememberCollapsingHeader()
+    val toggleFollow = {
+        when {
+            following -> { follows.unfollow(hit); scope.launch { snackbar.showSnackbar("دیگر ${hit.name} را دنبال نمی‌کنید") }; Unit }
+            com.careear.analyzer.work.JobAlerts.canNotify(context) -> follow()
+            android.os.Build.VERSION.SDK_INT >= 33 -> permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            else -> follow()
+        }
+    }
     Scaffold(snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar) }, topBar = {
         TopAppBar(
-            title = { Text(hit.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            title = {
+                androidx.compose.animation.AnimatedVisibility(
+                    header.collapsed,
+                    enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.slideInVertically { it / 2 },
+                    exit = androidx.compose.animation.fadeOut(),
+                ) { Text(hit.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            },
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") } },
-            actions = { IconButton(onClick = { openInCustomTab(context, hit.pageUrl) }) { Icon(Icons.Outlined.OpenInNew, "دیدن در $siteName") } },
-        )
-    }) { padding ->
-      Column(Modifier.padding(padding).fillMaxSize()) {
-        Box(Modifier.padding(horizontal = 12.dp)) {
-                Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    CompanyLogo(hit.logoUrl, hit.name, size = 56.dp)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(hit.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        hit.nameEn?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            MetaPill(siteName, siteColor(hit.siteId))
-                            hit.score?.let { MetaPill("★ ${PersianText.toPersianDigits("%.1f".format(it))}", androidx.compose.ui.graphics.Color(0xFFF5B425)) }
-                        }
-                    }
-                    FollowButton(following) {
-                        when {
-                            following -> { follows.unfollow(hit); scope.launch { snackbar.showSnackbar("دیگر ${hit.name} را دنبال نمی‌کنید") } }
-                            com.careear.analyzer.work.JobAlerts.canNotify(context) -> follow()
-                            android.os.Build.VERSION.SDK_INT >= 33 -> permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                            else -> follow()
-                        }
+            actions = {
+                // Collapsed: following stays one tap away.
+                androidx.compose.animation.AnimatedVisibility(header.collapsed, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
+                    IconButton(onClick = toggleFollow) {
+                        Icon(
+                            if (following) Icons.Outlined.NotificationsActive else Icons.Outlined.Add,
+                            if (following) "لغو دنبال کردن" else "دنبال کردن",
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
                     }
                 }
-            }
+            },
+        )
+    }) { padding ->
+      Column(Modifier.padding(padding).fillMaxSize().nestedScroll(header.connection)) {
+        CompanyHeader(
+            hit = hit,
+            siteName = siteName,
+            openJobs = jobs?.size,
+            reviewCount = reviews.totalCount.takeIf { it > 0 } ?: if (reviews.loading) null else 0,
+            reviewRating = reviews.overallRating,
+            following = following,
+            onFollow = toggleFollow,
+            onOpenSite = { openInCustomTab(context, hit.pageUrl) },
+            onShowJobs = { page = CompanyPage.Jobs },
+            onShowReviews = { page = CompanyPage.Reviews },
+            modifier = Modifier.collapsingHeader(header),
+        )
         com.careear.analyzer.ui.common.PillTabs(
             tabs = CompanyPage.entries.map { p ->
                 when (p) {
@@ -204,17 +227,98 @@ fun CompanyScreen(hit: CompanyHit, onBack: () -> Unit, onOpenJob: (JobPosting) -
 /** The company page's tabs. */
 enum class CompanyPage(val label: String) { Jobs("آگهی‌های باز"), Reviews("تجربهٔ کارکنان") }
 
-/** «دنبال کردن» as a filled button; once following, a quiet outlined one with a bell. */
+/**
+ * Who the company is and the three numbers that matter, then one clear action:
+ * logo and both names; score, open ads and reviews as equal tiles (the last two switch tabs);
+ * a full-width «دنبال کردن» with the site link beside it.
+ */
 @Composable
-private fun FollowButton(following: Boolean, onClick: () -> Unit) {
-    androidx.compose.animation.AnimatedContent(following, label = "follow") { on ->
-        if (on) androidx.compose.material3.OutlinedButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 12.dp)) {
+private fun CompanyHeader(
+    hit: CompanyHit,
+    siteName: String,
+    openJobs: Int?,
+    reviewCount: Int?,
+    reviewRating: Float?,
+    following: Boolean,
+    onFollow: () -> Unit,
+    onOpenSite: () -> Unit,
+    onShowJobs: () -> Unit,
+    onShowReviews: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            CompanyLogo(hit.logoUrl, hit.name, size = 64.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(hit.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                hit.nameEn?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 2.dp)) {
+                    Box(Modifier.size(8.dp).background(siteColor(hit.siteId), CircleShape))
+                    Text("از $siteName", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            val score = hit.score
+            StatTile(
+                value = score?.let { "★ " + PersianText.toPersianDigits("%.1f".format(java.util.Locale.US, it)) } ?: "–",
+                label = "امتیاز در $siteName",
+                color = score?.let { com.careear.analyzer.ui.theme.AppTheme.rating.forRating(it) },
+                modifier = Modifier.weight(1f),
+            )
+            StatTile(
+                value = openJobs?.let { PersianText.toPersianDigits(it.toString()) } ?: "…",
+                label = "آگهی باز",
+                modifier = Modifier.weight(1f),
+                onClick = onShowJobs,
+            )
+            StatTile(
+                value = reviewCount?.let { PersianText.toPersianDigits(it.toString()) } ?: "…",
+                label = reviewRating?.let { "تجربه · ★ " + PersianText.toPersianDigits("%.1f".format(java.util.Locale.US, it)) } ?: "تجربهٔ کارکنان",
+                modifier = Modifier.weight(1f),
+                onClick = onShowReviews,
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            FollowButton(following, Modifier.weight(1f), onFollow)
+            androidx.compose.material3.OutlinedIconButton(onClick = onOpenSite, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.Outlined.OpenInNew, "صفحهٔ شرکت در $siteName")
+            }
+        }
+    }
+}
+
+/** One number over its label, kept on one line each; tappable tiles take you to their tab. */
+@Composable
+private fun StatTile(value: String, label: String, modifier: Modifier = Modifier, color: androidx.compose.ui.graphics.Color? = null, onClick: (() -> Unit)? = null) {
+    androidx.compose.material3.Surface(
+        onClick = onClick ?: {},
+        enabled = onClick != null,
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = modifier.heightIn(min = 64.dp),
+    ) {
+        Column(Modifier.padding(horizontal = 8.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = color ?: MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** «دنبال کردن» filled, as the page's main action; once following, a quiet outlined «دنبال می‌کنید». */
+@Composable
+private fun FollowButton(following: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    androidx.compose.animation.AnimatedContent(following, modifier = modifier, label = "follow") { on ->
+        val m = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        if (on) androidx.compose.material3.OutlinedButton(onClick = onClick, modifier = m) {
             Icon(Icons.Outlined.NotificationsActive, null, Modifier.size(18.dp))
-            androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
+            androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
             Text("دنبال می‌کنید")
-        } else androidx.compose.material3.Button(onClick = onClick, contentPadding = PaddingValues(horizontal = 14.dp)) {
+        } else androidx.compose.material3.Button(onClick = onClick, modifier = m) {
             Icon(Icons.Outlined.Add, null, Modifier.size(18.dp))
-            androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
+            androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
             Text("دنبال کردن")
         }
     }
