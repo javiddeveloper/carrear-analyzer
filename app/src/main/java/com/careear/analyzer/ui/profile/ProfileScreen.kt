@@ -1,5 +1,6 @@
 package com.careear.analyzer.ui.profile
 
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.animation.togetherWith
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -68,6 +69,7 @@ fun ProfileScreen(
     onOpenAbout: () -> Unit,
     onOpenAi: () -> Unit,
     onOpenSaved: () -> Unit,
+    onOpenHidden: () -> Unit,
     accountsVm: AccountsViewModel = viewModel(factory = AppViewModels.Factory),
 ) {
     var showTokens by rememberSaveable { mutableStateOf(false) }
@@ -97,6 +99,12 @@ fun ProfileScreen(
                 Icons.Outlined.BookmarkBorder, Accents.blue, "آگهی‌های نشان‌شده",
                 if (saved.isEmpty()) "آگهی‌هایی که با نشانک نگه می‌دارید" else "${PersianText.toPersianDigits(saved.size.toString())} آگهی",
                 onOpenSaved,
+            )
+            val hidden by com.careear.analyzer.ui.common.rememberShelf().hidden.collectAsStateWithLifecycle()
+            Row(
+                Icons.Outlined.VisibilityOff, Accents.purple, "آگهی‌های پنهان",
+                if (hidden.isEmpty()) "آگهی‌هایی که با کشیدن کنار گذاشته‌اید" else "${PersianText.toPersianDigits(hidden.size.toString())} آگهی؛ برگرداندن از این‌جا",
+                onOpenHidden,
             )
             Row(Icons.Outlined.Notifications, Accents.amber, "اعلان‌ها", "جستجوهای تحت نظر و فاصلهٔ بررسی", onOpenAlerts)
             Row(AppIcons.Resume, Accents.blue, "رزومهٔ من", "رزومه، پروفایل و موقعیت هدف", onOpenResume)

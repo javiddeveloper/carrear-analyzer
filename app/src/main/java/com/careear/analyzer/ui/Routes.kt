@@ -46,6 +46,10 @@ data class JobAnalysisRoute(val jobJson: String, val rerun: Boolean = false) {
 @Serializable
 object AiSettingsRoute
 
+/** Ads the user hid with a swipe, opened from the profile. */
+@Serializable
+object HiddenJobsRoute
+
 /** Ads the user bookmarked, opened from the profile. */
 @Serializable
 object SavedJobsRoute

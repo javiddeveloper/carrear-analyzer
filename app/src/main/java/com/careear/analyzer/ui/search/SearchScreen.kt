@@ -1,5 +1,6 @@
 package com.careear.analyzer.ui.search
 
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.careear.analyzer.ui.common.collapsingHeader
 import com.careear.analyzer.ui.common.rememberCollapsingHeader
@@ -217,7 +218,8 @@ fun SearchScreen(
     fun hideJob(job: JobPosting) {
         shelf.hide(job)
         scope.launch {
-            val r = snackbar.showSnackbar("آگهی پنهان شد", actionLabel = "برگردان", withDismissAction = true, duration = SnackbarDuration.Short)
+            snackbar.currentSnackbarData?.dismiss()
+            val r = snackbar.showSnackbar("آگهی پنهان شد؛ فهرست پنهان‌ها در پروفایل است", actionLabel = "برگردان", withDismissAction = true, duration = SnackbarDuration.Long)
             if (r == SnackbarResult.ActionPerformed) shelf.unhide(job)
         }
     }
@@ -461,7 +463,14 @@ private fun SiteTabContent(
             items(jobs, key = { it.id }) { job ->
                 // Swiping a card away hides that ad from now on (with an undo in the snackbar).
                 val dismiss = rememberSwipeToDismissBoxState()
-                LaunchedEffect(dismiss.currentValue) { if (dismiss.currentValue != SwipeToDismissBoxValue.Settled) onHide(job) }
+                // Back to rest before the card leaves: the list keeps this state by key, and a card
+                // brought back with «برگردان» would otherwise come back already dismissed and vanish again.
+                LaunchedEffect(dismiss.currentValue) {
+                    if (dismiss.currentValue != SwipeToDismissBoxValue.Settled) {
+                        dismiss.snapTo(SwipeToDismissBoxValue.Settled)
+                        onHide(job)
+                    }
+                }
                 SwipeToDismissBox(
                     state = dismiss,
                     backgroundContent = {
@@ -658,6 +667,71 @@ fun SavedJobsScreen(onBack: () -> Unit, onOpenJob: (JobPosting) -> Unit) {
             }
         }
     }
+}
+
+/** Ads hidden with a swipe, the latest first: each can be brought back, or all at once. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HiddenJobsScreen(onBack: () -> Unit, onOpenJob: (JobPosting) -> Unit) {
+    val shelf = rememberShelf()
+    val jobs by shelf.hiddenJobs.collectAsStateWithLifecycle()
+    val keys by shelf.hidden.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    var askAll by remember { mutableStateOf(false) }
+    // Hidden before this list existed: only their ids were kept, so they can be counted but not shown.
+    val unlisted = (keys - jobs.map { it.key }.toSet()).size
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("آگهی‌های پنهان", fontWeight = FontWeight.Bold) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") } },
+                actions = { if (keys.isNotEmpty()) androidx.compose.material3.TextButton(onClick = { askAll = true }) { Text("برگرداندن همه") } },
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
+        if (keys.isEmpty()) EmptyState(
+            Icons.Outlined.VisibilityOff, "آگهی پنهانی ندارید",
+            "در نتایج جستجو، کارت آگهی را به کنار بکشید تا دیگر نیاید؛ از این‌جا برمی‌گردد.",
+            modifier = Modifier.padding(padding).fillMaxSize(),
+        ) else LazyColumn(
+            Modifier.padding(padding).fillMaxSize(),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (unlisted > 0) item(key = "unlisted") {
+                InfoBanner(Icons.Outlined.VisibilityOff, "${PersianText.toPersianDigits(unlisted.toString())} آگهی قدیمی‌تر هم پنهان است که جزئیاتش نگه داشته نشده", "برگرداندن همه", onAction = { askAll = true })
+            }
+            items(jobs, key = { it.key }) { job ->
+                Column(Modifier.animateItem()) {
+                    JobCard(job, isNew = false, saved = shelf.isSaved(job), onToggleSave = { shelf.toggleSaved(job) }) { onOpenJob(job) }
+                    androidx.compose.material3.FilledTonalButton(
+                        onClick = {
+                            shelf.unhide(job)
+                            scope.launch {
+                                snackbar.currentSnackbarData?.dismiss()
+                                val r = snackbar.showSnackbar("آگهی به نتایج برگشت", actionLabel = "دوباره پنهان", withDismissAction = true)
+                                if (r == SnackbarResult.ActionPerformed) shelf.hide(job)
+                            }
+                        },
+                        modifier = Modifier.align(Alignment.End).padding(top = 4.dp),
+                    ) {
+                        Icon(Icons.Outlined.Visibility, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("برگرداندن به نتایج")
+                    }
+                }
+            }
+        }
+    }
+    if (askAll) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { askAll = false },
+        title = { Text("همهٔ آگهی‌های پنهان برگردند؟") },
+        text = { Text("${PersianText.toPersianDigits(keys.size.toString())} آگهی دوباره در نتایج جستجو دیده می‌شوند.") },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { askAll = false; shelf.unhideAll() }) { Text("برگرداندن همه") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { askAll = false }) { Text("انصراف") } },
+    )
 }
 
 /**

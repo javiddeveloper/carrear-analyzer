@@ -173,7 +173,11 @@ class MainActivity : ComponentActivity() {
                                     onOpenAbout = { nav.navigate(AboutRoute) },
                                     onOpenAi = { nav.navigate(AiSettingsRoute) },
                                     onOpenSaved = { nav.navigate(com.careear.analyzer.ui.SavedJobsRoute) },
+                                    onOpenHidden = { nav.navigate(com.careear.analyzer.ui.HiddenJobsRoute) },
                                 )
+                            }
+                            composable<com.careear.analyzer.ui.HiddenJobsRoute> {
+                                com.careear.analyzer.ui.search.HiddenJobsScreen(onBack = { nav.popBackStack() }, onOpenJob = { nav.navigate(JobDetailRoute(it)) })
                             }
                             composable<com.careear.analyzer.ui.SavedJobsRoute> {
                                 com.careear.analyzer.ui.search.SavedJobsScreen(onBack = { nav.popBackStack() }, onOpenJob = { nav.navigate(JobDetailRoute(it)) })

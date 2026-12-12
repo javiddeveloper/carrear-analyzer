@@ -70,6 +70,10 @@ class JobShelf(context: Context) {
     /** "siteId:jobId" of ads the user doesn't want to see again. */
     val hidden: StateFlow<Set<String>> = _hidden.asStateFlow()
 
+    private val _hiddenJobs = MutableStateFlow(read("hidden_jobs", jobsSerializer) ?: emptyList())
+    /** The hidden ads themselves, the latest hidden first, so they can be listed and brought back. */
+    val hiddenJobs: StateFlow<List<JobPosting>> = _hiddenJobs.asStateFlow()
+
     private val _filter = MutableStateFlow(read("filter", JobFilter.serializer()) ?: JobFilter())
     val filter: StateFlow<JobFilter> = _filter.asStateFlow()
 
@@ -85,9 +89,25 @@ class JobShelf(context: Context) {
         write("saved", jobsSerializer, _saved.value)
     }
 
-    fun hide(job: JobPosting) = setHidden(_hidden.value + job.key)
-    fun unhide(job: JobPosting) = setHidden(_hidden.value - job.key)
-    fun unhideAll() = setHidden(emptySet())
+    fun hide(job: JobPosting) {
+        setHidden(_hidden.value + job.key)
+        setHiddenJobs((listOf(job) + _hiddenJobs.value.filterNot { it.key == job.key }).take(MAX_HIDDEN_JOBS))
+    }
+
+    fun unhide(job: JobPosting) {
+        setHidden(_hidden.value - job.key)
+        setHiddenJobs(_hiddenJobs.value.filterNot { it.key == job.key })
+    }
+
+    fun unhideAll() {
+        setHidden(emptySet())
+        setHiddenJobs(emptyList())
+    }
+
+    private fun setHiddenJobs(jobs: List<JobPosting>) {
+        _hiddenJobs.value = jobs
+        write("hidden_jobs", jobsSerializer, jobs)
+    }
 
     private fun setHidden(keys: Set<String>) {
         _hidden.value = keys
@@ -112,6 +132,7 @@ class JobShelf(context: Context) {
 
     private companion object {
         const val MAX_HIDDEN = 3000
+        const val MAX_HIDDEN_JOBS = 500
     }
 }
 
