@@ -153,7 +153,12 @@ class KnowledgeInterview(private val ai: AiClient) {
         fun scopeOf(raw: String?): KnowledgeScope? {
             val k = raw?.trim()?.lowercase() ?: return null
             return KnowledgeScope.entries.firstOrNull { it.name.lowercase() == k || it.label == k }
-                ?: when (k) { "both", "general", "any" -> KnowledgeScope.All; "job", "jobs" -> KnowledgeScope.Employment; else -> null }
+                ?: when (k) {
+                    "both", "general", "any" -> KnowledgeScope.All
+                    "job", "jobs" -> KnowledgeScope.Employment
+                    "فریلنسی", "فریلنسری" -> KnowledgeScope.Freelance
+                    else -> null
+                }
         }
 
         /** The list under [key], or the answer itself when the model sent a bare array. */

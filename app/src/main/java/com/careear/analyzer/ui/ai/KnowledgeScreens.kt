@@ -85,7 +85,7 @@ private fun fa(n: Int) = PersianText.toPersianDigits(n.toString())
 private fun scopeTitle(scope: KnowledgeScope) = when (scope) {
     KnowledgeScope.All -> "برای همهٔ کارها"
     KnowledgeScope.Employment -> "برای استخدام"
-    KnowledgeScope.Freelance -> "برای فریلنسی"
+    KnowledgeScope.Freelance -> "برای فریلنسر"
 }
 
 /** «هوش مصنوعی»: the connection to the AI service, and the knowledge base it follows. */
@@ -133,7 +133,7 @@ fun AiHubScreen(onBack: () -> Unit, onOpenConnection: () -> Unit, onOpenKnowledg
                     MenuRow(
                         Icons.Outlined.MenuBook, when (scope) { KnowledgeScope.All -> Accents.purple; KnowledgeScope.Employment -> Accents.blue; KnowledgeScope.Freelance -> Accents.green },
                         scopeTitle(scope),
-                        if (list.isEmpty()) "خالی؛ اضافه کنید یا بگذارید هوش مصنوعی بپرسد" else "${fa(on)} مورد روشن" + if (on < list.size) "، ${fa(list.size - on)} خاموش" else "",
+                        if (list.isEmpty()) "خالی؛ بنویسید یا بگذارید بپرسد" else "${fa(on)} مورد روشن" + if (on < list.size) "، ${fa(list.size - on)} خاموش" else "",
                     ) { onOpenKnowledge(scope) }
                 }
             }
@@ -235,7 +235,8 @@ fun KnowledgeScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** Add or edit one entry, in a sheet that stays above the keyboard. */
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun EntryDialog(
     entry: KnowledgeEntry?, error: String?,
@@ -245,29 +246,42 @@ private fun EntryDialog(
     var text by rememberSaveable { mutableStateOf(entry?.text.orEmpty()) }
     var confirmDelete by remember { mutableStateOf(false) }
     val tooLong = text.trim().length > KnowledgeStore.MAX_CHARS
-    AlertDialog(
+    androidx.compose.material3.ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = { Text(if (entry == null) "مورد تازه" else "ویرایش") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    KnowledgeKind.entries.forEach { k ->
-                        FilterChip(selected = k == kind, onClick = { kind = k }, label = { Text(k.label, maxLines = 1) }, modifier = Modifier.heightIn(min = 48.dp))
-                    }
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Column(
+            Modifier.fillMaxWidth().imePadding().navigationBarsPadding().verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp).padding(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(if (entry == null) "مورد تازه" else "ویرایش", style = MaterialTheme.typography.titleLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                KnowledgeKind.entries.forEach { k ->
+                    FilterChip(selected = k == kind, onClick = { kind = k }, label = { Text(k.label, maxLines = 1) }, modifier = Modifier.heightIn(min = 48.dp))
                 }
-                Text(kind.hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedTextField(
-                    text, { text = it }, minLines = 3, modifier = Modifier.fillMaxWidth(),
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
-                    isError = tooLong || error != null,
-                    supportingText = { Text(error ?: "${fa(text.trim().length)} از ${fa(KnowledgeStore.MAX_CHARS)} نویسه") },
-                )
-                if (onDelete != null) TextButton(onClick = { confirmDelete = true }) { Text("حذف این مورد", color = MaterialTheme.colorScheme.error, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
             }
-        },
-        confirmButton = { TextButton(onClick = { onSave(kind, text) }, enabled = KnowledgeStore.key(text).isNotEmpty() && !tooLong) { Text("ذخیره", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
-    )
+            Text(kind.hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OutlinedTextField(
+                text, { text = it }, minLines = 2, modifier = Modifier.fillMaxWidth(),
+                textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
+                isError = tooLong || error != null,
+                supportingText = { Text(error ?: "${fa(text.trim().length)} از ${fa(KnowledgeStore.MAX_CHARS)} نویسه") },
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (onDelete != null) TextButton(onClick = { confirmDelete = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("حذف", color = MaterialTheme.colorScheme.error, maxLines = 1)
+                }
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("انصراف", maxLines = 1) }
+                Spacer(Modifier.width(8.dp))
+                Button(
+                    onClick = { onSave(kind, text) }, enabled = KnowledgeStore.key(text).isNotEmpty() && !tooLong,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text("ذخیره", maxLines = 1) }
+            }
+        }
+    }
     if (confirmDelete && onDelete != null) AlertDialog(
         onDismissRequest = { confirmDelete = false },
         title = { Text("حذف شود؟") },
@@ -322,7 +336,7 @@ fun KnowledgeInterviewScreen(
             when (step) {
                 InterviewUi.Step.Start -> {
                     Text(
-                        "هوش مصنوعی چند سؤال کوتاه دربارهٔ اینکه ${scopeTitle(scope).removePrefix("برای ")} چه می‌خواهید می‌پرسد. به هر کدام خواستید جواب بدهید؛ بعد از روی جواب‌ها چند قانون و معیار پیشنهاد می‌دهد و فقط آن‌هایی که تیک بزنید ذخیره می‌شوند.",
+                        "هوش مصنوعی چند سؤال کوتاه می‌پرسد دربارهٔ اینکه ${when (scope) { KnowledgeScope.All -> "در کار"; KnowledgeScope.Employment -> "در استخدام"; KnowledgeScope.Freelance -> "در کار فریلنسر" }} چه چیزی برایتان مهم است. به هر کدام خواستید جواب بدهید؛ بعد از روی جواب‌ها چند قانون و معیار پیشنهاد می‌دهد و فقط آن‌هایی که تیک بزنید ذخیره می‌شوند.",
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     if (!ai.hasKey) OutlinedButton(onClick = onOpenConnection) { Text("اول هوش مصنوعی را وصل کنید", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }

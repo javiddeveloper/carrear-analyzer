@@ -16,7 +16,7 @@ import java.io.File
 /** Which ads an entry applies to: all of them, or one category's. */
 @Serializable
 enum class KnowledgeScope(val label: String) {
-    All("همه"), Employment("استخدام"), Freelance("فریلنسی");
+    All("همه"), Employment("استخدام"), Freelance("فریلنسر");
 
     fun covers(category: ProfileCategory) = this == All || name == category.name
 

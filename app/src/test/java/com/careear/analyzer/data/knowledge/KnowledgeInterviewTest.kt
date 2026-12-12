@@ -109,8 +109,12 @@ class KnowledgeInterviewTest {
         assertEquals(null, KnowledgeInterview.kindOf("hmm"))
         assertEquals(null, KnowledgeInterview.kindOf(null))
         assertEquals(KnowledgeScope.All, KnowledgeInterview.scopeOf("both"))
-        assertEquals(KnowledgeScope.Freelance, KnowledgeInterview.scopeOf("فریلنسی"))
+        assertEquals(KnowledgeScope.Freelance, KnowledgeInterview.scopeOf("فریلنسر"))
         assertEquals(null, KnowledgeInterview.scopeOf("x"))
+        // The label is now «فریلنسر»; the model may still write the older words.
+        assertEquals(KnowledgeScope.Freelance, KnowledgeInterview.scopeOf("فریلنسر"))
+        assertEquals(KnowledgeScope.Freelance, KnowledgeInterview.scopeOf("فریلنسی"))
+        assertEquals(KnowledgeScope.Freelance, KnowledgeInterview.scopeOf("فریلنسری"))
     }
 
     @Test fun onlyTickedAndNonBlankSuggestionsAreSavedWithEdits() {

@@ -1,7 +1,7 @@
 package com.careear.analyzer.ui.profile
 
 import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Apartment
@@ -134,7 +134,7 @@ fun ProfileScreen(
                 val kb by remember { ai.knowledge }.entries.collectAsStateWithLifecycle()
                 MenuRow(
                     AppIcons.Resume, Accents.blue, "رزومه‌های من",
-                    if (library.items.isEmpty()) "رزومه برای استخدام و برای کارهای فریلنسری"
+                    if (library.items.isEmpty()) "رزومه برای استخدام و برای کارهای فریلنسر"
                     else com.careear.analyzer.data.profiles.ProfileCategory.entries.mapNotNull { c ->
                         library.of(c).size.takeIf { it > 0 }?.let { "${c.label}: ${PersianText.toPersianDigits(it.toString())}" }
                     }.joinToString("، "),
@@ -199,7 +199,7 @@ internal fun MenuRow(icon: ImageVector, tint: androidx.compose.ui.graphics.Color
         headlineContent = { Text(title, style = MaterialTheme.typography.titleMedium) },
         supportingContent = subtitle?.let { { Text(it, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
         leadingContent = { IconTile(icon, tint) },
-        trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+        trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
         colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
         modifier = Modifier.clickable(onClick = onClick),
     )
