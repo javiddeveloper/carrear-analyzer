@@ -1,5 +1,7 @@
 package com.careear.analyzer.ui.common
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,8 +26,10 @@ import com.careear.analyzer.data.JobSite
 @Composable
 fun VerificationOverlay(site: JobSite, onCancel: () -> Unit) {
     val repo = (LocalContext.current.applicationContext as CareearApp).container.jobRepository
+    androidx.activity.compose.BackHandler(onBack = onCancel)
+    HideHelp()
     Surface(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().imePadding().navigationBarsPadding()) {
             Surface(color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
                 Row(
                     Modifier.statusBarsPadding().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),

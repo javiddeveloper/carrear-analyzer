@@ -1,5 +1,6 @@
 package com.careear.analyzer.ui.freelance
 
+import com.careear.analyzer.ui.common.loadWhenLaidOut
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
@@ -437,7 +438,11 @@ fun SendBidDialog(site: JobSite, record: BidRecord, onSent: () -> Unit, onClose:
     val divar = site.id == com.careear.analyzer.data.JobSites.DIVAR.id
     DisposableEffect(Unit) { onDispose { if (divar) keepSignIn(site); CookieManager.getInstance().flush(); webView?.destroy() } }
     val fill = remember(record) { if (divar) divarChatScript(record) else fillScript(record) }
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    // A full-screen page in the app's own window: inside a dialog window some sites' pages (Divar's
+    // chat) were never drawn, and the system bars lost their colours.
+    androidx.activity.compose.BackHandler(onBack = onClose)
+    com.careear.analyzer.ui.common.HideHelp()
+    Surface(Modifier.fillMaxSize()) {
         Scaffold(
             topBar = {
                 TopAppBar(
@@ -465,19 +470,27 @@ fun SendBidDialog(site: JobSite, record: BidRecord, onSent: () -> Unit, onClose:
                 AndroidView(
                     factory = { ctx ->
                         WebView(ctx).apply {
+                            // MATCH_PARENT, not AndroidView's default WRAP_CONTENT: with a wrap-content
+                            // height the WebView sets 100vh to 0 and vh-built pages (Divar's chat) vanish.
+                            layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
                             CookieManager.getInstance().setAcceptCookie(true)
                             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                             webViewClient = object : WebViewClient() {
                                 override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) { loading = true }
+                                override fun onReceivedError(view: WebView, req: android.webkit.WebResourceRequest, err: android.webkit.WebResourceError) {
+                                    if (req.isForMainFrame) android.util.Log.w("SendBid", "error ${err.errorCode} ${err.description} ${req.url}")
+                                }
                                 override fun onPageFinished(view: WebView, url: String?) {
                                     loading = false
                                     if (divar) keepSignIn(site)
                                     view.evaluateJavascript(fill, null)
                                 }
                             }
-                            loadUrl(record.job.url)
+                            // Load only once laid out: a page loaded while the WebView is still 0×0 gets
+                            // 100vh = 0 for good, and Divar's chat (built on vh) is then never drawn.
+                            loadWhenLaidOut(record.job.url)
                             webView = this
                         }
                     },

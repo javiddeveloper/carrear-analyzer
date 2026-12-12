@@ -1,5 +1,8 @@
 package com.careear.analyzer.ui.profile
 
+import com.careear.analyzer.ui.common.loadWhenLaidOut
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.webkit.CookieManager
@@ -59,6 +62,7 @@ fun TrackingLoginDialog(site: JobSite, onDone: () -> Unit, onCancel: () -> Unit)
     }
 
     Dialog(onDismissRequest = onCancel, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        com.careear.analyzer.ui.common.DialogSystemBars()
         Scaffold(
             topBar = {
                 TopAppBar(
@@ -72,7 +76,7 @@ fun TrackingLoginDialog(site: JobSite, onDone: () -> Unit, onCancel: () -> Unit)
                 )
             },
         ) { padding ->
-            Column(Modifier.padding(padding).fillMaxSize()) {
+            Column(Modifier.padding(padding).consumeWindowInsets(padding).imePadding().fillMaxSize()) {
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                 Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
                     Text(
@@ -86,6 +90,7 @@ fun TrackingLoginDialog(site: JobSite, onDone: () -> Unit, onCancel: () -> Unit)
                     AndroidView(
                         factory = { context ->
                             WebView(context).apply {
+                                layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT) // see loadWhenLaidOut
                                 settings.javaScriptEnabled = true
                                 settings.domStorageEnabled = true
                                 CookieManager.getInstance().setAcceptCookie(true)
@@ -100,7 +105,8 @@ fun TrackingLoginDialog(site: JobSite, onDone: () -> Unit, onCancel: () -> Unit)
                                         loading = false
                                     }
                                 }
-                                loadUrl(site.loginUrl)
+                                // Load only once laid out, or pages built on vh units get 0 height.
+                                loadWhenLaidOut(site.loginUrl)
                                 webView = this
                             }
                         },

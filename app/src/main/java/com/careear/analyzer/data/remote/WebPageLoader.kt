@@ -128,16 +128,22 @@ class WebPageLoader(private val appContext: Context) {
     @SuppressLint("SetJavaScriptEnabled")
     private fun webViewFor(site: JobSite): WebView = webViews.getOrPut(site.id) {
         WebView(appContext).apply {
+            // Shown later in an AndroidView: MATCH_PARENT keeps 100vh real (wrap-content makes it 0,
+            // which cut security checks in half).
+            layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             CookieManager.getInstance().setAcceptCookie(true)
-            // Lay out at screen size while off-screen so pages render normally when later shown.
+            // Lay out off-screen at about the size the page is shown at later (the screen minus the bars
+            // and the banner above it): a security check centred on the full height had its lower half
+            // behind the bottom bar when shown, on pages that don't reflow.
             val dm = appContext.resources.displayMetrics
+            val h = (dm.heightPixels * 0.7f).toInt()
             measure(
                 View.MeasureSpec.makeMeasureSpec(dm.widthPixels, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(dm.heightPixels, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY),
             )
-            layout(0, 0, dm.widthPixels, dm.heightPixels)
+            layout(0, 0, dm.widthPixels, h)
         }
     }
 

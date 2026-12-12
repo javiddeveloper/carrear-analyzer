@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.careear.analyzer.data.util.PersianText
@@ -62,7 +63,7 @@ class HelpSettings(context: android.content.Context) {
  * takes over as soon as it's composed and the one leaving drops out when it's disposed.
  */
 object HelpHost {
-    class Entry(val topic: HelpTopic, val overBar: Boolean)
+    class Entry(val topic: HelpTopic?, val overBar: Boolean)
     private val entries = androidx.compose.runtime.mutableStateMapOf<Any, Entry>()
     private val order = androidx.compose.runtime.mutableStateListOf<Any>()
     val current: Entry? get() = order.lastOrNull()?.let { entries[it] }
@@ -82,6 +83,32 @@ fun HelpButton(topic: HelpTopic, overBar: Boolean = false) {
     androidx.compose.runtime.SideEffect { HelpHost.put(owner, HelpHost.Entry(topic, overBar)) }
 }
 
+/** For full-screen web pages (a site's own page): the help FAB stays away so it covers none of its buttons. */
+@Composable
+fun HideHelp() {
+    val owner = remember { Any() }
+    androidx.compose.runtime.DisposableEffect(owner) { onDispose { HelpHost.drop(owner) } }
+    androidx.compose.runtime.SideEffect { HelpHost.put(owner, HelpHost.Entry(null, false)) }
+}
+
+/**
+ * Dialog windows draw edge to edge with their own system bars: make the status and navigation bar
+ * icons dark on a light theme and light on a dark one, so they never vanish into the background.
+ */
+@Composable
+fun DialogSystemBars() {
+    val view = androidx.compose.ui.platform.LocalView.current
+    val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+    androidx.compose.runtime.SideEffect {
+        (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let { w ->
+            androidx.core.view.WindowCompat.getInsetsController(w, view).apply {
+                isAppearanceLightStatusBars = light
+                isAppearanceLightNavigationBars = light
+            }
+        }
+    }
+}
+
 /**
  * The app's one help button, over every screen: small, at the end corner, out of the way while
  * scrolling down (back on the first move up). Hidden when switched off in settings.
@@ -90,7 +117,7 @@ fun HelpButton(topic: HelpTopic, overBar: Boolean = false) {
 fun HelpFab(show: Boolean, scrolledAway: Boolean, modifier: Modifier = Modifier) {
     val e = HelpHost.current
     var open by remember { mutableStateOf(false) }
-    val visible = show && e != null && !scrolledAway
+    val visible = show && e?.topic != null && !scrolledAway
     val bottom by androidx.compose.animation.core.animateDpAsState(if (e?.overBar == true) 88.dp else 16.dp, label = "helpFabLift")
     androidx.compose.animation.AnimatedVisibility(
         visible,
@@ -172,4 +199,18 @@ fun HelpSheet(topic: HelpTopic, onDismiss: () -> Unit) {
             item { Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("فهمیدم", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } }
         }
     }
+}
+
+
+/**
+ * Loads [url] once the WebView has its real size. A page loaded while the view is still 0×0
+ * keeps 100vh = 0 for good, so pages built on vh units (Divar's chat) are never drawn.
+ */
+fun android.webkit.WebView.loadWhenLaidOut(url: String) {
+    if (width > 0 && height > 0) { loadUrl(url); return }
+    addOnLayoutChangeListener(object : android.view.View.OnLayoutChangeListener {
+        override fun onLayoutChange(v: android.view.View, l: Int, t: Int, r: Int, b: Int, ol: Int, ot: Int, or: Int, ob: Int) {
+            if (r - l > 0 && b - t > 0) { v.removeOnLayoutChangeListener(this); loadUrl(url) }
+        }
+    })
 }
