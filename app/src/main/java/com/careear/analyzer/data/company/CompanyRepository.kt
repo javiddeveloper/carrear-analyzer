@@ -60,8 +60,29 @@ class CompanyRepository(private val http: HttpClient) {
         }.sortedByDescending { it.openJobs }
     }
 
-    /** Every open ad of [company], newest first. */
+    /**
+     * The company behind an ad, by its name as the ad writes it («فارسی | English» tried part by
+     * part): an exact name match, else the only match. Without one, a company known only by name,
+     * followed for its reviews.
+     */
+    suspend fun forAd(companyName: String, siteId: String): CompanyHit {
+        for (candidate in PersianText.companyNameCandidates(companyName)) {
+            val hits = runCatching { search(candidate) }.getOrDefault(emptyList())
+            val key = PersianText.normalizeName(candidate)
+            val exact = hits.firstOrNull { PersianText.normalizeName(it.name) == key || it.nameEn?.let(PersianText::normalizeName) == key }
+            (exact ?: hits.singleOrNull())?.let { return it }
+        }
+        val parts = companyName.split('|').map { it.trim() }.filter { it.isNotEmpty() }
+        return CompanyHit(
+            siteId = NAME_ONLY, id = PersianText.normalizeName(companyName),
+            name = parts.firstOrNull() ?: companyName, nameEn = parts.getOrNull(1),
+            logoUrl = null, openJobs = 0, score = null, pageUrl = "",
+        )
+    }
+
+    /** Every open ad of [company], newest first; none for a company known only by name. */
     suspend fun jobs(company: CompanyHit): List<JobPosting> {
+        if (company.siteId == NAME_ONLY) return emptyList()
         val res = JSONObject(http.get("$API/v1/JobPost/GetListOfCompanyJobPosts?companyId=${company.id}"))
         val list = res.optJSONArray("data") ?: return emptyList()
         return (0 until list.length()).map { list.getJSONObject(it) }.map { j ->
@@ -86,8 +107,10 @@ class CompanyRepository(private val http: HttpClient) {
         }
     }
 
-    private companion object {
+    companion object {
         const val SITE = "jobvision"
+        /** A company not found on Jobvision: only its reviews can be followed. */
+        const val NAME_ONLY = "name"
         const val API = "https://candidateapi.jobvision.ir/api"
     }
 }

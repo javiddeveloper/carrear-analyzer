@@ -107,7 +107,8 @@ fun CompanyScreen(hit: CompanyHit, onBack: () -> Unit, onOpenJob: (JobPosting) -
     val jobs by produceState<List<JobPosting>?>(null, hit) {
         value = runCatching { repo.jobs(hit) }.onFailure { failed = true }.getOrDefault(emptyList())
     }
-    val siteName = com.careear.analyzer.data.JobSites.all.firstOrNull { it.id == hit.siteId }?.name ?: hit.siteId
+    val nameOnly = hit.siteId == com.careear.analyzer.data.company.CompanyRepository.NAME_ONLY
+    val siteName = if (nameOnly) "سایت‌های تجربه" else com.careear.analyzer.data.JobSites.all.firstOrNull { it.id == hit.siteId }?.name ?: hit.siteId
     // Reviews are looked up by both names: review sites often know a company by its English one.
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val reviewsLoader = remember(hit) {
@@ -260,7 +261,7 @@ private fun CompanyHeader(
         modifier = modifier,
     ) {
         FollowButton(following, Modifier.weight(1f), onFollow)
-        androidx.compose.material3.OutlinedIconButton(onClick = onOpenSite, modifier = Modifier.size(48.dp)) {
+        if (hit.pageUrl.isNotBlank()) androidx.compose.material3.OutlinedIconButton(onClick = onOpenSite, modifier = Modifier.size(48.dp)) {
             Icon(Icons.Outlined.OpenInNew, "صفحهٔ شرکت در $siteName")
         }
     }

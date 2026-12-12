@@ -169,7 +169,19 @@ fun JobDetailScreen(
 
     // The header slides away while reading; the title then moves into the top bar, never shown twice.
     val header = rememberCollapsingHeader(resetKey = page)
+    val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
+    // The ad's company as a followable company: found on Jobvision by name, else followed for its reviews.
+    val companyName = detail.detail?.company ?: vm.job.company
+    val companies = remember { (context.applicationContext as com.careear.analyzer.CareearApp).container.companies }
+    val companyHit by androidx.compose.runtime.produceState<com.careear.analyzer.data.company.CompanyHit?>(null, companyName) {
+        value = companyName?.takeIf { it.isNotBlank() }?.let { runCatching { companies.forAd(it, vm.job.siteId) }.getOrNull() }
+    }
+    val follow = com.careear.analyzer.ui.common.rememberFollowAction(
+        companyHit, snackbar,
+        seenReviews = { reviews.merged.map { "${it.sourceId}:${it.id}" }.takeIf { !reviews.loading } },
+    )
     Scaffold(
+        snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = { CollapsedTitle(header.collapsed, detail.detail?.title ?: vm.job.title) },
@@ -250,16 +262,15 @@ fun JobDetailScreen(
                     HeaderStat(vm.job.postedAgo ?: "–", "زمان انتشار", freshnessColor(days)),
                     HeaderStat(
                         rating?.let { "★ " + PersianText.toPersianDigits("%.1f".format(java.util.Locale.US, it)) }
-                            ?: if (reviews.loading) "…" else "–",
+                            ?: if (reviews.loading) "…" else if (reviews.totalCount > 0) PersianText.toPersianDigits(reviews.totalCount.toString()) else "ندارد",
                         if (reviews.totalCount > 0) "${PersianText.toPersianDigits(reviews.totalCount.toString())} تجربه" else "تجربهٔ کارکنان",
                         rating?.let { AppTheme.rating.forRating(it) },
                         onClick = { chosen = DetailPage.Reviews },
                     ),
-                    if (score != null) HeaderStat(
-                        "${PersianText.toPersianDigits(score.toString())}٪", "تطابق با رزومه",
-                        when { score >= 70 -> Color(0xFF34C46A); score >= 50 -> MaterialTheme.colorScheme.primary; else -> Color(0xFFF5B425) },
-                        onClick = { chosen = DetailPage.Analysis },
-                    ) else HeaderStat("تحلیل", "تطابق با رزومه", MaterialTheme.colorScheme.primary, onClick = { onAnalyze(vm.job, false) }),
+                    // Analysing has its button below; this tile follows the company instead.
+                    if (companyHit == null) HeaderStat("…", "دنبال کردن شرکت")
+                    else if (follow.following) HeaderStat("دنبال می‌کنید", "لغو با یک ضربه", MaterialTheme.colorScheme.primary, onClick = follow.toggle)
+                    else HeaderStat("+ دنبال کردن", "آگهی و تجربهٔ تازه", MaterialTheme.colorScheme.primary, onClick = follow.toggle),
                 ),
                 modifier = Modifier.collapsingHeader(header),
             )
@@ -317,11 +328,7 @@ private fun DetailTab(state: DetailState, title: String, onRefresh: () -> Unit, 
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
-            // The full title only when the one-line bar above cuts it.
-            val fullTitle = d?.title ?: title
-            if (fullTitle.length > 32) item(key = "title") {
-                Text(fullTitle, style = MaterialTheme.typography.titleMedium)
-            }
+            // The title is in the header above; not repeated here.
             if (state.error != null) item(key = "error") {
                 InfoBanner(
                     icon = Icons.Outlined.Warning,
