@@ -21,6 +21,19 @@ class SourceSettings(context: Context) {
     /** What search uses: listed and switched on. */
     val active get() = _channels.value.filterNot { it in _off.value }
 
+    init {
+        // Once: lists saved before the channel refresh get the new defaults, and the first defaults
+        // (which stopped posting job ads) are switched off, not deleted.
+        if (!prefs.getBoolean(KEY_V2, false)) {
+            if (prefs.contains(KEY)) {
+                save((_channels.value + TelegramAdapter.DEFAULT_CHANNELS).distinctBy { it.lowercase() })
+                _off.value = _off.value + TelegramAdapter.RETIRED_CHANNELS.filter { r -> _channels.value.any { it.equals(r, true) } }
+                prefs.edit().putStringSet(KEY_OFF, _off.value).apply()
+            }
+            prefs.edit().putBoolean(KEY_V2, true).apply()
+        }
+    }
+
     fun setOn(name: String, on: Boolean) {
         _off.value = if (on) _off.value - name else _off.value + name
         prefs.edit().putStringSet(KEY_OFF, _off.value).apply()
@@ -49,5 +62,6 @@ class SourceSettings(context: Context) {
     private companion object {
         const val KEY = "telegram_channels"
         const val KEY_OFF = "telegram_off"
+        const val KEY_V2 = "channels_v2"
     }
 }

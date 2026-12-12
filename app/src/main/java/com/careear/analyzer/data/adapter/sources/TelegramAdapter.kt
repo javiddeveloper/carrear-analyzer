@@ -44,9 +44,14 @@ class TelegramAdapter(private val http: HttpClient, private val channels: () -> 
 
     override suspend fun searchDirect(query: String, page: Int): JobPage = coroutineScope {
         val now = System.currentTimeMillis()
-        val posts = channels().map { ch ->
-            async { runCatching { parse(ch, http.get("https://t.me/s/$ch?q=${Uri.encode(query.trim())}")) }.getOrDefault(emptyList()) }
-        }.awaitAll().flatten()
+        val list = channels()
+        val results = list.map { ch ->
+            async { runCatching { parse(ch, http.get("https://t.me/s/$ch?q=${Uri.encode(query.trim())}")) }.onFailure { android.util.Log.w("Telegram", "$ch: ${it.message}") } }
+        }.awaitAll()
+        // Every channel failing means Telegram itself isn't reachable (it is filtered in Iran): say so
+        // instead of «no ads».
+        if (list.isNotEmpty() && results.all { it.isFailure }) throw java.io.IOException("تلگرام در دسترس نیست؛ اگر فیلترشکن خاموش است روشنش کنید و دوباره امتحان کنید.")
+        val posts = results.flatMap { it.getOrDefault(emptyList()) }
             .filter { now - it.time < MAX_AGE_DAYS * DAY }
             .sortedByDescending { it.time }
         posts.forEach { texts[it.id] = it.text to it.time }
@@ -118,7 +123,16 @@ class TelegramAdapter(private val http: HttpClient, private val channels: () -> 
         const val MAX_AGE_DAYS = 45
         const val DAY = 24 * 60 * 60 * 1000L
         /** Channels with job posts that answered when this was written; the user edits the list. */
-        val DEFAULT_CHANNELS = listOf("jobvision", "quera_ir", "karboom_io", "remotejobs_ir")
+        /** Channels that post job ads every day (checked 2026-12): the national one and the big provinces. */
+        val DEFAULT_CHANNELS = listOf("iranestekhdam_ir", "estekhdam_tehran", "estekhdam_esfahan", "estekhdam_khorasanrazavi", "estekhdam_alborz", "estekhdam_fars")
+        /** The first defaults: they stopped posting job ads, so a search found nothing in the last 45 days. */
+        val RETIRED_CHANNELS = listOf("jobvision", "quera_ir", "karboom_io", "remotejobs_ir")
+        /** Other active province channels, offered in the sources settings. */
+        val SUGGESTED_CHANNELS = listOf(
+            "estekhdam_khuzestan", "estekhdam_mazandaran", "estekhdam_gilan", "estekhdam_kerman", "estekhdam_markazi",
+            "estekhdam_qazvin", "estekhdam_zanjan", "estekhdam_lorestan", "estekhdam_yazd", "estekhdam_semnan",
+            "estekhdam_kordestan", "estekhdam_golestan", "estekhdam_ardabil", "estekhdam_booshehr", "estekhdam_ilam",
+        )
         private val MESSAGE = Regex("""data-post="([^"]+)"(.*?)(?=data-post="|$)""", RegexOption.DOT_MATCHES_ALL)
         private val TEXT = Regex("""tgme_widget_message_text[^>]*>(.*?)</div>""", RegexOption.DOT_MATCHES_ALL)
         private val TIME = Regex("""<time datetime="([^"]+)"""")

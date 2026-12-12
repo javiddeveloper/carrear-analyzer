@@ -93,7 +93,7 @@ class RecordsRepository(
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; explicitNulls = false }
 
     suspend fun load(kind: RecordKind, company: String, fresh: Boolean = false): RecordList {
-        val key = "records:${kind.name}:${PersianText.normalizeName(company)}"
+        val key = "records2:${kind.name}:${PersianText.normalizeName(company)}"
         if (!fresh) cache.get(key, RecordList.serializer())?.let { if (System.currentTimeMillis() - it.savedAt < DAY) return it.value }
         val list = when (kind) {
             RecordKind.Codal -> codal(company)
@@ -125,11 +125,13 @@ class RecordsRepository(
 
     private suspend fun codal(company: String): RecordList {
         val found = matchCompany(company, codalCompanies()) ?: return RecordList(RecordKind.Codal)
+        // The same parameters codal.ir's own search sends (checked 2026-12): it now answers
+        // HTTP 400 to FromDate/ToDate/YearEndToDate = -1, so those are left out.
         val q = linkedMapOf<String, Any>(
-            "PageNumber" to 1, "Symbol" to found.symbol, "PublisherStatus" to -1, "Category" to -1, "CompanyType" to -1,
-            "CompanyState" to -1, "LetterType" to -1, "Subject" to -1, "TracingNo" to -1, "LetterCode" to -1, "Length" to -1,
-            "FromDate" to -1, "ToDate" to -1, "Audited" to true, "NotAudited" to true, "Consolidatable" to true,
-            "NotConsolidatable" to true, "Childs" to true, "Mains" to true, "AuditorRef" to -1, "YearEndToDate" to -1, "Publisher" to false,
+            "Audited" to true, "AuditorRef" to -1, "Category" to -1, "Childs" to true, "CompanyState" to -1, "CompanyType" to -1,
+            "Consolidatable" to true, "IsNotAudited" to false, "Length" to -1, "LetterType" to -1, "Mains" to true,
+            "NotAudited" to true, "NotConsolidatable" to true, "PageNumber" to 1, "Publisher" to false, "ReportingType" to -1,
+            "Symbol" to found.symbol, "TracingNo" to -1,
         ).entries.joinToString("&") { (k, v) -> "$k=" + URLEncoder.encode(v.toString(), "UTF-8") }
         val raw = http.get("https://search.codal.ir/api/search/v2/q?$q&search=true", codalHeaders)
         Log.i(TAG, "codal letters for ${found.symbol}: ${raw.length} chars, starts ${raw.take(160)}")
@@ -143,12 +145,15 @@ class RecordsRepository(
     // ---- Official Gazette ----
 
     private suspend fun gazette(company: String): RecordList {
-        val name = PersianText.companyNameCandidates(company).firstOrNull { it.any { c -> c in '؀'..'ۿ' } }
+        val full = PersianText.companyNameCandidates(company).firstOrNull { it.any { c -> c in '؀'..'ۿ' } }
             ?: company.substringBefore('|').trim()
-        val raw = loader.extract(RRK, "https://rrk.ir/", gazetteScript(name), interactive = true)
-        Log.i(TAG, "gazette for $name: ${raw.take(1500)}")
+        // Notices write «شرکت سهامی عام X», so a leading «شرکت» would miss the newest ones.
+        val name = full.replace(Regex("^(شرکت|گروه|مجموعه|هلدینگ)\\s+"), "").trim().ifBlank { full }
+        val raw = loader.extract(RRK, "https://rrk.ir/ords/r/rrs/rrs-front/home", gazetteScript(name), interactive = true)
+        Log.i(TAG, "gazette for $name: ${raw.take(300)}")
         val o = JSONObject(raw)
-        o.optJSONObject("probe")?.let { Log.i(TAG, "gazette page: $it") }
+        // Still pending when the wait ran out: the site was too slow, which isn't «nothing found».
+        if (o.optBoolean("pending")) throw java.io.IOException("روزنامهٔ رسمی دیر جواب داد")
         val arr = o.optJSONArray("items") ?: JSONArray()
         val ads = (0 until arr.length()).mapNotNull { i ->
             arr.optJSONObject(i)?.let { j ->
@@ -252,24 +257,41 @@ class RecordsRepository(
          * Searches rrk.ir by company name. First run on a new page layout it reports what the
          * page holds (`probe`), so the reader can be fitted to it from the log.
          */
+        /**
+         * rrk.ir is an Oracle APEX site whose links carry a session checksum, so the search can't be
+         * opened from a URL: the script walks it a step per page — home: type the name and search;
+         * the search page: open «آگهی ها»; the results grid: read the rows that name the company.
+         */
         fun gazetteScript(name: String): String {
             val q = JSONObject.quote(name)
             return """
                 (function () {
                   var q = $q;
-                  function txt(e) { return (e && (e.innerText || e.value) || '').trim(); }
-                  function probe() {
-                    return { url: location.href, title: document.title,
-                      inputs: [].slice.call(document.querySelectorAll('input, select, textarea')).slice(0, 40).map(function (i) {
-                        var lab = i.id ? document.querySelector('label[for="' + i.id + '"]') : null;
-                        return { id: i.id, name: i.name, type: i.type, ph: i.placeholder || '', label: txt(lab) };
-                      }),
-                      buttons: [].slice.call(document.querySelectorAll('button, a.t-Button, input[type=submit]')).slice(0, 30).map(function (b) { return (b.id || '') + ':' + txt(b).slice(0, 40); }),
-                      links: [].slice.call(document.querySelectorAll('a[href]')).slice(0, 60).map(function (a) { return txt(a).slice(0, 30) + ' -> ' + a.getAttribute('href').slice(0, 120); }),
-                      text: (document.body.innerText || '').slice(0, 1500) };
+                  function norm(s) { return (s || '').replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/[\u200c\u200f]/g, ' ').replace(/\s+/g, ' ').trim(); }
+                  function txt(e) { return (e && e.innerText || '').trim(); }
+                  var pending = JSON.stringify({ challenge: false, pending: true });
+                  if (!document.body || document.readyState !== 'complete') return pending;
+                  if (document.getElementById('P199_SINGLE_SEARCH')) {
+                    if (/Processing/.test(document.body.innerText)) return pending;
+                    var rows = [].slice.call(document.querySelectorAll('tr.a-GV-row')).filter(function (r) { return r.querySelectorAll('td').length > 8; });
+                    var none = document.querySelector('.a-GV-noDataMsg');
+                    if (!rows.length && !(none && none.offsetParent)) return pending;
+                    var want = norm(q);
+                    var all = rows.map(function (r) {
+                      var td = r.querySelectorAll('td'), a = td[0].querySelector('a');
+                      return { title: norm(txt(td[0])), text: norm(txt(td[1])), nationalId: txt(td[3]), date: txt(td[6]) || txt(td[5]),
+                               city: txt(td[8]), url: a ? a.href : '' };
+                    });
+                    var items = all.filter(function (i) { return (i.title + ' ' + i.text).indexOf(want) >= 0; });
+                    var m = document.body.innerText.match(/\d+\s*-\s*\d+\s*از\s*(\d+)/);
+                    var total = items.length < all.length ? items.length : (m ? +m[1] : items.length);
+                    return JSON.stringify({ challenge: false, items: items, total: total });
                   }
-                  if (!document.body || document.readyState !== 'complete') return JSON.stringify({ challenge: false, pending: true });
-                  return JSON.stringify({ challenge: false, items: [], total: 0, probe: probe() });
+                  var ads = [].slice.call(document.querySelectorAll('a')).filter(function (e) { return /p199_single_search/i.test(e.getAttribute('href') || ''); })[0];
+                  if (ads) { if (!window.__rrk) { window.__rrk = 1; ads.click(); } return pending; }
+                  var box = document.getElementById('P0_SEARCH_ITEM'), go = document.getElementById('BTN_ADVANCEDSEARCH');
+                  if (box && go && window.apex) { if (!window.__rrk) { window.__rrk = 1; apex.item('P0_SEARCH_ITEM').setValue(q); go.click(); } return pending; }
+                  return pending;
                 })()
             """.trimIndent()
         }

@@ -177,7 +177,7 @@ fun SourcesScreen(onBack: () -> Unit) {
 }
 
 /** Channels known to post jobs; offered with one tap when not in the list yet. */
-private val SUGGESTED = listOf("jobvision", "quera_ir", "karboom_io", "remotejobs_ir", "e_estekhdam")
+private val SUGGESTED = com.careear.analyzer.data.adapter.sources.TelegramAdapter.DEFAULT_CHANNELS + com.careear.analyzer.data.adapter.sources.TelegramAdapter.SUGGESTED_CHANNELS
 
 /**
  * Telegram channels: each one as who it is (photo, name, members), how alive it is and how much
