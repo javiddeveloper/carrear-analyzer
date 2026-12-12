@@ -1,5 +1,7 @@
 package com.careear.analyzer.ui.analysis
 
+import com.careear.analyzer.ui.common.collapsingHeader
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
@@ -194,9 +196,15 @@ fun JobAnalysisScreen(
     var askRerun by remember { mutableStateOf(false) }
     val start = { if (ai.consented) vm.run() else askConsent = true }
 
+    // The report's header slides away while reading; the ad's title then shows in the top bar.
+    val header = com.careear.analyzer.ui.common.rememberCollapsingHeader()
+    val inReport = saved != null && step == null
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text("تحلیل آگهی", fontWeight = FontWeight.Bold) },
+            title = {
+                if (inReport) com.careear.analyzer.ui.common.CollapsedTitle(header.collapsed, vm.job.title)
+                else Text("تحلیل آگهی", fontWeight = FontWeight.Bold)
+            },
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") } },
             actions = {
                 if (saved != null && step == null && resume?.profile != null) IconButton(onClick = { askRerun = true }) { Icon(Icons.Outlined.Refresh, "تحلیل دوباره") }
@@ -205,14 +213,24 @@ fun JobAnalysisScreen(
     }) { padding ->
         val report = saved?.takeIf { step == null }
         // A finished report gets tabs, each scrolling on its own; everything else is one short page.
-        if (report != null) Column(Modifier.padding(padding).fillMaxSize()) {
-            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                CompanyLogo(vm.job.logoUrl, vm.job.company, size = 40.dp)
-                Column(Modifier.weight(1f).clickable(onClickLabel = "باز کردن آگهی") { onOpenJob(vm.job) }) {
-                    Text(vm.job.title, style = MaterialTheme.typography.titleSmall.copy(textDirection = contentDir), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    vm.job.company?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
-                }
-            }
+        if (report != null) Column(Modifier.padding(padding).fillMaxSize().nestedScroll(header.connection)) {
+            val score = report.analysis.overallScore
+            val site = com.careear.analyzer.data.JobSites.all.firstOrNull { it.id == vm.job.siteId }
+            com.careear.analyzer.ui.common.EntityHeader(
+                logoUrl = vm.job.logoUrl,
+                title = vm.job.title,
+                subtitle = vm.job.company,
+                source = "از ${site?.name ?: vm.job.siteId}",
+                sourceColor = com.careear.analyzer.ui.common.siteColor(vm.job.siteId),
+                stats = listOfNotNull(
+                    com.careear.analyzer.ui.common.HeaderStat("${fa(score)}٪", "امتیاز کلی", ChartColors.forScore(score)),
+                    report.analysis.companyScore?.let { com.careear.analyzer.ui.common.HeaderStat("${fa(it)}٪", "اعتبار شرکت", ChartColors.forScore(it)) },
+                    com.careear.analyzer.ui.common.HeaderStat(PersianText.formatJalali(report.createdAt), "تاریخ تحلیل"),
+                ),
+                // Title and company open the ad itself.
+                onTitleClick = { onOpenJob(vm.job) },
+                modifier = Modifier.collapsingHeader(header),
+            )
             error?.let { Text(it, Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error) }
             ReportTabs(report, fullTexts, Modifier.weight(1f))
         } else Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {

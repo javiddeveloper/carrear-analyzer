@@ -1,5 +1,9 @@
 package com.careear.analyzer.ui.detail
 
+import com.careear.analyzer.ui.common.freshnessColor
+import com.careear.analyzer.ui.common.CollapsedTitle
+import com.careear.analyzer.ui.common.HeaderStat
+import com.careear.analyzer.ui.common.EntityHeader
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.material3.DropdownMenuItem
@@ -163,25 +167,12 @@ fun JobDetailScreen(
     val companyList = rememberLazyListState()
     val reviewsList = rememberLazyListState()
 
+    // The header slides away while reading; the title then moves into the top bar, never shown twice.
+    val header = rememberCollapsingHeader(resetKey = page)
     Scaffold(
         topBar = {
             TopAppBar(
-                title = {
-                    val d = detail.detail
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        CompanyLogo(d?.logoUrl ?: vm.job.logoUrl, d?.company ?: vm.job.company, size = 36.dp)
-                        Column {
-                            Text(d?.title ?: vm.job.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(
-                                d?.company ?: vm.job.company ?: vm.site.name,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                },
+                title = { CollapsedTitle(header.collapsed, detail.detail?.title ?: vm.job.title) },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "بازگشت") }
                 },
@@ -241,24 +232,37 @@ fun JobDetailScreen(
             }
         },
     ) { padding ->
-        // The site, age and tabs slide away while reading down and come back on the first move up.
-        val header = rememberCollapsingHeader(resetKey = page)
         Column(Modifier.padding(padding).fillMaxSize().nestedScroll(header.connection)) {
-          Column(Modifier.collapsingHeader(header)) {
-            // Where the ad is and how fresh it is decide whether it's worth a look: shown up front, not in small print.
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MetaPill(vm.site.name, siteColor(vm.site.id))
-                vm.job.postedAgo?.let { ago ->
-                    val days = PersianText.postedAgeDays(ago)
-                    val color = when {
-                        days == null -> MaterialTheme.colorScheme.onSurfaceVariant
-                        days <= 1 -> Color(0xFF34C46A)
-                        days <= 7 -> MaterialTheme.colorScheme.primary
-                        else -> Color(0xFFF5B425)
-                    }
-                    MetaPill(ago, color, icon = Icons.Outlined.Schedule)
-                }
-            }
+          Column {
+            // Who, where from, and the three numbers that decide whether it's worth a look: how fresh,
+            // what employees say, and how well it fits the résumé. The tabs stay pinned below.
+            val d = detail.detail
+            val days = vm.job.postedAgo?.let { PersianText.postedAgeDays(it) }
+            val rating = reviews.overallRating
+            val score = savedAnalysis?.analysis?.overallScore
+            EntityHeader(
+                logoUrl = d?.logoUrl ?: vm.job.logoUrl,
+                title = d?.title ?: vm.job.title,
+                subtitle = d?.company ?: vm.job.company,
+                source = "از ${vm.site.name}",
+                sourceColor = siteColor(vm.site.id),
+                stats = listOf(
+                    HeaderStat(vm.job.postedAgo ?: "–", "زمان انتشار", freshnessColor(days)),
+                    HeaderStat(
+                        rating?.let { "★ " + PersianText.toPersianDigits("%.1f".format(java.util.Locale.US, it)) }
+                            ?: if (reviews.loading) "…" else "–",
+                        if (reviews.totalCount > 0) "${PersianText.toPersianDigits(reviews.totalCount.toString())} تجربه" else "تجربهٔ کارکنان",
+                        rating?.let { AppTheme.rating.forRating(it) },
+                        onClick = { chosen = DetailPage.Reviews },
+                    ),
+                    if (score != null) HeaderStat(
+                        "${PersianText.toPersianDigits(score.toString())}٪", "تطابق با رزومه",
+                        when { score >= 70 -> Color(0xFF34C46A); score >= 50 -> MaterialTheme.colorScheme.primary; else -> Color(0xFFF5B425) },
+                        onClick = { chosen = DetailPage.Analysis },
+                    ) else HeaderStat("تحلیل", "تطابق با رزومه", MaterialTheme.colorScheme.primary, onClick = { onAnalyze(vm.job, false) }),
+                ),
+                modifier = Modifier.collapsingHeader(header),
+            )
             val n = reviews.totalCount
             com.careear.analyzer.ui.common.PillTabs(
                 tabs = pages.map { p ->

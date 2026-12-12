@@ -146,13 +146,7 @@ fun CompanyScreen(hit: CompanyHit, onBack: () -> Unit, onOpenJob: (JobPosting) -
     }
     Scaffold(snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar) }, topBar = {
         TopAppBar(
-            title = {
-                androidx.compose.animation.AnimatedVisibility(
-                    header.collapsed,
-                    enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.slideInVertically { it / 2 },
-                    exit = androidx.compose.animation.fadeOut(),
-                ) { Text(hit.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            },
+            title = { com.careear.analyzer.ui.common.CollapsedTitle(header.collapsed, hit.name) },
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") } },
             actions = {
                 // Collapsed: following stays one tap away.
@@ -227,11 +221,7 @@ fun CompanyScreen(hit: CompanyHit, onBack: () -> Unit, onOpenJob: (JobPosting) -
 /** The company page's tabs. */
 enum class CompanyPage(val label: String) { Jobs("آگهی‌های باز"), Reviews("تجربهٔ کارکنان") }
 
-/**
- * Who the company is and the three numbers that matter, then one clear action:
- * logo and both names; score, open ads and reviews as equal tiles (the last two switch tabs);
- * a full-width «دنبال کردن» with the site link beside it.
- */
+/** The company in the shared header style, with «دنبال کردن» as its one main action. */
 @Composable
 private fun CompanyHeader(
     hit: CompanyHit,
@@ -246,63 +236,32 @@ private fun CompanyHeader(
     onShowReviews: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            CompanyLogo(hit.logoUrl, hit.name, size = 64.dp)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(hit.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                hit.nameEn?.let {
-                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 2.dp)) {
-                    Box(Modifier.size(8.dp).background(siteColor(hit.siteId), CircleShape))
-                    Text("از $siteName", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            val score = hit.score
-            StatTile(
-                value = score?.let { "★ " + PersianText.toPersianDigits("%.1f".format(java.util.Locale.US, it)) } ?: "–",
-                label = "امتیاز در $siteName",
-                color = score?.let { com.careear.analyzer.ui.theme.AppTheme.rating.forRating(it) },
-                modifier = Modifier.weight(1f),
-            )
-            StatTile(
-                value = openJobs?.let { PersianText.toPersianDigits(it.toString()) } ?: "…",
-                label = "آگهی باز",
-                modifier = Modifier.weight(1f),
-                onClick = onShowJobs,
-            )
-            StatTile(
-                value = reviewCount?.let { PersianText.toPersianDigits(it.toString()) } ?: "…",
-                label = reviewRating?.let { "تجربه · ★ " + PersianText.toPersianDigits("%.1f".format(java.util.Locale.US, it)) } ?: "تجربهٔ کارکنان",
-                modifier = Modifier.weight(1f),
+    val score = hit.score
+    com.careear.analyzer.ui.common.EntityHeader(
+        logoUrl = hit.logoUrl,
+        title = hit.name,
+        subtitle = hit.nameEn,
+        logoName = hit.name,
+        source = "از $siteName",
+        sourceColor = siteColor(hit.siteId),
+        stats = listOf(
+            com.careear.analyzer.ui.common.HeaderStat(
+                score?.let { "★ " + PersianText.toPersianDigits("%.1f".format(java.util.Locale.US, it)) } ?: "–",
+                "امتیاز در $siteName",
+                score?.let { com.careear.analyzer.ui.theme.AppTheme.rating.forRating(it) },
+            ),
+            com.careear.analyzer.ui.common.HeaderStat(openJobs?.let { PersianText.toPersianDigits(it.toString()) } ?: "…", "آگهی باز", onClick = onShowJobs),
+            com.careear.analyzer.ui.common.HeaderStat(
+                reviewCount?.let { PersianText.toPersianDigits(it.toString()) } ?: "…",
+                reviewRating?.let { "تجربه · ★ " + PersianText.toPersianDigits("%.1f".format(java.util.Locale.US, it)) } ?: "تجربهٔ کارکنان",
                 onClick = onShowReviews,
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            FollowButton(following, Modifier.weight(1f), onFollow)
-            androidx.compose.material3.OutlinedIconButton(onClick = onOpenSite, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Outlined.OpenInNew, "صفحهٔ شرکت در $siteName")
-            }
-        }
-    }
-}
-
-/** One number over its label, kept on one line each; tappable tiles take you to their tab. */
-@Composable
-private fun StatTile(value: String, label: String, modifier: Modifier = Modifier, color: androidx.compose.ui.graphics.Color? = null, onClick: (() -> Unit)? = null) {
-    androidx.compose.material3.Surface(
-        onClick = onClick ?: {},
-        enabled = onClick != null,
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = modifier.heightIn(min = 64.dp),
+            ),
+        ),
+        modifier = modifier,
     ) {
-        Column(Modifier.padding(horizontal = 8.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = color ?: MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
-            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        FollowButton(following, Modifier.weight(1f), onFollow)
+        androidx.compose.material3.OutlinedIconButton(onClick = onOpenSite, modifier = Modifier.size(48.dp)) {
+            Icon(Icons.Outlined.OpenInNew, "صفحهٔ شرکت در $siteName")
         }
     }
 }
