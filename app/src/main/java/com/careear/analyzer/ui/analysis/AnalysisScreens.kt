@@ -268,10 +268,12 @@ fun JobAnalysisScreen(
                 }
             }
             val s = step
+            // Which résumé this ad is analysed with; another can be picked for this ad only.
+            if (s == null && resume != null) com.careear.analyzer.ui.resume.ResumePickerChip(vm.job)
             when {
                 s != null -> Progress(s, progress)
-                resume == null -> Need("برای تحلیل، اول رزومه‌تان را اضافه کنید.", "رزومهٔ من", onOpenResume)
-                resume?.profile == null -> Need("از روی رزومه هنوز پروفایل ساخته نشده.", "ساخت پروفایل", onOpenResume)
+                resume == null -> Need("برای تحلیل، اول رزومه‌تان را اضافه کنید.", "رزومه‌های من", onOpenResume)
+                resume?.profile == null -> Need("از روی رزومهٔ «${resume?.displayTitle.orEmpty()}» هنوز پروفایل ساخته نشده.", "ساخت پروفایل", onOpenResume)
                 !ai.hasKey -> Need("کلید سرویس هوش مصنوعی وارد نشده.", "تنظیمات هوش مصنوعی", onOpenAiSettings)
                 saved == null -> Need(
                     "تطابق رزومه با این آگهی و تجربهٔ کارکنان این شرکت برای «${resume?.profile?.targetRole.orEmpty()}» بررسی می‌شود.",

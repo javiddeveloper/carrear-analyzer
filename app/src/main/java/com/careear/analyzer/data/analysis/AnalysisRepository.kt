@@ -2,6 +2,11 @@ package com.careear.analyzer.data.analysis
 
 import com.careear.analyzer.data.ai.AiClient
 import com.careear.analyzer.data.ai.AiException
+import com.careear.analyzer.data.ai.AiPrompt
+import com.careear.analyzer.data.ai.ask
+import com.careear.analyzer.data.knowledge.KnowledgePrompt
+import com.careear.analyzer.data.profiles.ProfileCategory
+import com.careear.analyzer.data.resume.PickedResume
 import com.careear.analyzer.data.model.CompanyReview
 import com.careear.analyzer.data.model.JobAnalysis
 import com.careear.analyzer.data.model.JobDetail
@@ -15,14 +20,16 @@ import kotlinx.serialization.json.Json
 class AnalysisRepository(
     private val ai: AiClient,
     private val store: AnalysisStore,
+    /** The user's knowledge base for a category's ads, as prompt text. */
+    private val knowledge: (ProfileCategory) -> KnowledgePrompt.Block = { KnowledgePrompt.Block.EMPTY },
 ) {
     /** Characters of the answer received so far, while the model writes. */
     val progress = ai.received
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true; encodeDefaults = true }
 
-    suspend fun buildProfile(resumeText: String): ResumeProfile {
-        val answer = ai.chatJson(PROFILE_SYSTEM, "Résumé text:\n\n" + resumeText.take(MAX_RESUME_CHARS), maxTokens = 2_000)
+    suspend fun buildProfile(resumeText: String, category: ProfileCategory = ProfileCategory.Employment): ResumeProfile {
+        val answer = ai.ask(profilePrompt(resumeText, category))
         return decode(answer.json, ResumeProfile.serializer())
     }
 
@@ -32,9 +39,11 @@ class AnalysisRepository(
         detail: JobDetail,
         reviews: List<CompanyReview>,
         context: com.careear.analyzer.data.insights.JobInsight? = null,
+        picked: PickedResume? = null,
     ): SavedAnalysis {
-        val payload = AnalysisPayload.build(profile, job, detail, reviews, context)
-        val answer = ai.chatJson(ANALYSIS_SYSTEM, payload.json, maxTokens = 2_600)
+        val category = ProfileCategory.forSite(job.siteId)
+        val (prompt, payload) = analysisPrompt(profile, job, detail, reviews, context, knowledge(category), KnowledgePrompt.resumeLine(picked, category))
+        val answer = ai.ask(prompt)
         val analysis = decode(answer.json, JobAnalysis.serializer()).let {
             it.copy(
                 score = it.score.coerceIn(0, 100),
@@ -62,7 +71,10 @@ class AnalysisRepository(
      * Reviews the whole résumé for [targetRole]. What the saved analyses found missing is
      * counted here and sent as a short list, so the model can rank recurring gaps cheaply.
      */
-    suspend fun reviewResume(resumeText: String, targetRole: String, analyses: List<SavedAnalysis>): ResumeReview {
+    suspend fun reviewResume(
+        resumeText: String, targetRole: String, analyses: List<SavedAnalysis>,
+        category: ProfileCategory = ProfileCategory.Employment,
+    ): ResumeReview {
         // One ad is no pattern; and an ad far outside the target role says nothing about the résumé.
         val counted = analyses.filter { it.analysis.score >= MIN_GAP_SCORE }.takeIf { it.size >= 2 }.orEmpty()
         val missing = counted.flatMap { a ->
@@ -74,7 +86,7 @@ class AnalysisRepository(
             append(missing.joinToString(prefix = " (one per line):\n", separator = "\n", postfix = "\n\n"))
             append("Résumé text:\n\n").append(resumeText.take(MAX_RESUME_CHARS))
         }
-        val answer = ai.chatJson(REVIEW_SYSTEM, user, maxTokens = 2_500)
+        val answer = ai.chatJson(KnowledgePrompt.system(REVIEW_SYSTEM, knowledge(category)), user, maxTokens = 2_500)
         val r = decode(answer.json, ResumeReview.serializer())
         return r.copy(
             score = r.score.coerceIn(0, 100),
@@ -92,7 +104,26 @@ class AnalysisRepository(
         runCatching { json.decodeFromString(serializer, text) }
             .getOrElse { throw AiException("پاسخ مدل با قالب خواسته‌شده جور نبود.") }
 
-    private companion object {
+    companion object {
+        /** Résumé text to profile for a category; the knowledge base stays out, the profile is the résumé's alone. */
+        fun profilePrompt(resumeText: String, category: ProfileCategory) = AiPrompt(
+            PROFILE_SYSTEM + "\n" + (if (category == ProfileCategory.Freelance) PROFILE_FREELANCE else PROFILE_EMPLOYMENT),
+            "Résumé text:\n\n" + resumeText.take(MAX_RESUME_CHARS),
+            2_000,
+        )
+
+        /** The analysis request: the payload as the user message, the knowledge base after the system prompt. */
+        fun analysisPrompt(
+            profile: ResumeProfile, job: JobPosting, detail: JobDetail, reviews: List<CompanyReview>,
+            context: com.careear.analyzer.data.insights.JobInsight?, knowledge: KnowledgePrompt.Block, resumeNote: String = "",
+        ): Pair<AiPrompt, AnalysisPayload.Built> {
+            val payload = AnalysisPayload.build(profile, job, detail, reviews, context, resumeNote)
+            return AiPrompt(KnowledgePrompt.system(ANALYSIS_SYSTEM, knowledge), payload.json, 2_600) to payload
+        }
+
+        private const val PROFILE_EMPLOYMENT = "This résumé is for applying to regular jobs at companies: targetRole is the job title they want."
+        private const val PROFILE_FREELANCE = "This résumé is for freelance project work: targetRole is the kind of project they take (e.g. «طراحی سایت وردپرس»); put delivered projects and clients into experiences."
+
         /** Two to three pages of résumé; longer ones are cut. */
         const val MAX_RESUME_CHARS = 12_000
         /** Missing requirements sent from saved analyses; about 1,500 tokens at most. */
@@ -162,6 +193,7 @@ class AnalysisRepository(
               week apart: hard to fill, high turnover, or a standing ad), companyAdsLast90Days, the ad's salary and the
               market median for similar titles (million toman a month) with salaryVsMarketPercent.
             - "myHistory": the candidate's own earlier applications to this ad or company and how far they got.
+            - "resumeNote": what the candidate's résumé was written for (a job or freelance work).
 
             Return ONLY a JSON object, all text in Persian (keep technical names as written):
             {

@@ -1,14 +1,15 @@
 package com.careear.analyzer.ui.resume
 
-import android.app.Application
 import android.net.Uri
-import android.provider.OpenableColumns
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.careear.analyzer.data.ai.AiSettings
 import com.careear.analyzer.data.analysis.AnalysisRepository
 import com.careear.analyzer.data.model.ResumeProfile
-import com.careear.analyzer.data.model.StoredResume
+import com.careear.analyzer.data.profiles.ProfileCategory
+import com.careear.analyzer.data.resume.ResumeImporter
+import com.careear.analyzer.data.resume.ResumeLibrary
 import com.careear.analyzer.data.resume.ResumeStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,47 +17,60 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-enum class ResumeWork { Importing, Profiling }
+enum class ResumeWork { Importing, Saving, Profiling }
 
+/** The résumé library: add (PDF or text), edit, choose the main one, and build profiles. */
 class ResumeViewModel(
-    private val app: Application,
     private val store: ResumeStore,
+    private val importer: ResumeImporter,
     private val analysis: AnalysisRepository,
     private val ai: AiSettings,
 ) : ViewModel() {
-    val resume: StateFlow<StoredResume?> = store.resume
+    val library: StateFlow<ResumeLibrary> = store.library
     val aiConfig: StateFlow<AiSettings.Config> = ai.config
     /** Characters the model has written so far. */
     val progress: StateFlow<Int?> = analysis.progress
 
-    private val _work = MutableStateFlow<ResumeWork?>(null)
-    val work: StateFlow<ResumeWork?> = _work.asStateFlow()
+    private val _work = MutableStateFlow<Pair<ResumeWork, String?>?>(null)
+    /** What is running, and for which résumé id (null for a new one). */
+    val work: StateFlow<Pair<ResumeWork, String?>?> = _work.asStateFlow()
 
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
-    fun import(uri: Uri) = run(ResumeWork.Importing) {
-        store.import(uri, displayName(uri))
+    /** Reads a PDF into a new résumé; [onDone] gets its id. */
+    fun importPdf(uri: Uri, category: ProfileCategory, title: String, onDone: (String) -> Unit = {}) = run(ResumeWork.Importing, null) {
+        onDone(importer.add(uri, category, title).id)
     }
 
-    fun buildProfile() = run(ResumeWork.Profiling) {
-        val r = store.resume.value ?: return@run
-        val built = analysis.buildProfile(r.text)
+    fun replacePdf(id: String, uri: Uri) = run(ResumeWork.Importing, id) { importer.replace(id, uri) }
+
+    /** Saves pasted text as a new résumé, or as the new text of [id]; [onDone] gets the id. */
+    fun saveText(id: String?, text: String, category: ProfileCategory, title: String, onDone: (String) -> Unit) = run(ResumeWork.Saving, id) {
+        val saved = if (id == null) store.addText(text, category, title) else store.replaceText(id, text) ?: error("این رزومه دیگر وجود ندارد.")
+        onDone(saved.id)
+    }
+
+    fun rename(id: String, title: String) = run(null, id) { store.rename(id, title) }
+    fun setCategory(id: String, category: ProfileCategory) = run(null, id) { store.setCategory(id, category) }
+    fun setPrimary(id: String) = run(null, id) { store.setPrimary(id) }
+    fun delete(id: String) = run(null, id) { store.delete(id) }
+    fun saveProfile(id: String, profile: ResumeProfile) = run(null, id) { store.setProfile(id, profile) }
+
+    fun buildProfile(id: String) = run(ResumeWork.Profiling, id) {
+        val r = store.get(id) ?: return@run
+        val built = analysis.buildProfile(r.text, r.category)
         // Keep a target role the user already chose.
         val keep = r.profile?.targetRole?.takeIf { it.isNotBlank() }
-        store.setProfile(if (keep != null) built.copy(targetRole = keep) else built)
+        store.setProfile(id, if (keep != null) built.copy(targetRole = keep) else built)
     }
-
-    fun saveProfile(profile: ResumeProfile) = run(null) { store.setProfile(profile) }
-
-    fun delete() = run(null) { store.delete() }
 
     fun agreeToAi() = ai.setConsented()
 
     fun dismissError() { _error.value = null }
 
-    private fun run(work: ResumeWork?, block: suspend () -> Unit) {
-        _work.value = work
+    private fun run(work: ResumeWork?, id: String?, block: suspend () -> Unit) {
+        _work.value = work?.let { it to id }
         _error.value = null
         viewModelScope.launch {
             try {
@@ -64,17 +78,11 @@ class ResumeViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                android.util.Log.w("ResumeViewModel", "$work failed", e)
+                Log.w("ResumeViewModel", "$work failed", e)
                 _error.value = e.message ?: e.javaClass.simpleName
             } finally {
                 _work.value = null
             }
         }
     }
-
-    private fun displayName(uri: Uri): String = runCatching {
-        app.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-            if (c.moveToFirst()) c.getString(0) else null
-        }
-    }.getOrNull() ?: "resume.pdf"
 }

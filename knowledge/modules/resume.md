@@ -1,21 +1,26 @@
 ---
-updated: 2026-12-11
+updated: 2026-12-13
 tags: [gf]
 ---
 # resume
 
 ## هدف
-رزومهٔ کاربر (PDF خوانده‌شده روی گوشی)، پروفایل ساخته‌شده با AI، موقعیت هدف و پیشنهاد بهبود رزومه.
+چند رزومهٔ کاربر (PDF یا متن چسبانده‌شده)، هر کدام با دستهٔ «استخدام» یا «فریلنسی»، پروفایل ساخته‌شده با AI،
+و انتخاب خودکار رزومهٔ درست برای هر آگهی.
 
 ## فایل‌ها
-- `data/model/Resume.kt` — `StoredResume` (متن، پروفایل، `review`)، `ResumeReview` (امتیاز، بخش‌ها، `Rewrite(original, improved, improvedFa, why)`، `Gap`، نکته‌ها).
-- `data/resume/ResumeStore.kt` — `filesDir/resume.json`؛ `setReview`.
-- `ui/resume/ResumeScreen.kt` — بارگذاری PDF، ساخت پروفایل، کارت «پیشنهاد بهبود».
-- `ui/resume/ResumeReviewScreen.kt`، `ResumeReviewViewModel.kt` — اجرای خودکار اگر بررسی نباشد؛ حلقهٔ امتیاز، نوار بخش‌ها، کمبودهای تکراری، بازنویسی‌ها با کپی (`Quote`)؛ «کپی فارسی» فقط وقتی متن پیشنهادی فارسی نیست.
+- `data/profiles/ProfileCategory.kt` — `Employment`/`Freelance`؛ `forSite(siteId)`: سایت `SiteKind.Freelance` → فریلنسی.
+- `data/model/Resume.kt` — `StoredResume` (+ `id`، `title`، `category`، `source` PDF/Text، `displayTitle`).
+- `data/resume/ResumeStore.kt` — بدون Context؛ `filesDir/resume/library.json` (`items`، `primary` هر دسته، `overrides` آگهی→رزومه) و `<id>.pdf`.
+  `pick(category, adKey)`: انتخاب دستی آگهی → اصلی دسته → تازه‌ترین دسته → دستهٔ دیگر با `exact=false`.
+  مهاجرت: `resume.json` قدیمی → `r1` استخدام و اصلی؛ فایل قدیمی `resume.json.bak` می‌شود. فایل خراب → `library.broken-*.json`.
+- `data/resume/ResumeImporter.kt` — خواندن PDF از Uri.
+- `ui/resume/ResumeScreen.kt` — `ResumesScreen` (فهرست گروهی + «افزودن رزومه»)، `ResumeScreen(id)`، `ResumeTextScreen`.
+- `ui/resume/ResumePicker.kt` — `ResumePickerChip(job)`: انتخاب دستی رزومه برای یک آگهی (تب رزومه، پیشنهاد فریلنس، تحلیل).
 
 ## وابستگی‌ها
-[[modules/ai-analysis]]
+[[modules/ai-analysis]] · [[modules/knowledge-base]]
 
 ## نکته‌ها
-- بازنویسی باید به زبان متن اصلی باشد؛ `improvedFa` ترجمهٔ فارسی است.
-- فقط برای نقش هدف قضاوت می‌کند؛ تحلیل‌های کم‌امتیاز (مثلاً یک آگهی بک‌اند ۱۰٪) حساب نمی‌شوند.
+- `normalized()` بعد از هر ویرایش: هر دستهٔ دارای رزومه یک اصلی دارد، انتخاب‌های آگهی به رزومهٔ موجود اشاره می‌کنند.
+- عوض کردن متن/PDF پروفایل و بررسی را پاک می‌کند.

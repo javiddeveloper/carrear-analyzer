@@ -40,7 +40,10 @@ object AnalysisPayload {
     private val compact = Json { explicitNulls = false; encodeDefaults = false }
     private val SPACES = Regex("\\s+")
 
-    fun build(profile: ResumeProfile, job: JobPosting, detail: JobDetail, reviews: List<CompanyReview>, context: com.careear.analyzer.data.insights.JobInsight? = null): Built {
+    fun build(
+        profile: ResumeProfile, job: JobPosting, detail: JobDetail, reviews: List<CompanyReview>,
+        context: com.careear.analyzer.data.insights.JobInsight? = null, resumeNote: String = "",
+    ): Built {
         val terms = RoleMatcher.termsFor(profile.targetRole)
         val (related, other) = reviews.partition { RoleMatcher.isRelevant(it, terms) }
         val sentRelated = related.take(RELATED_REVIEWS)
@@ -51,6 +54,7 @@ object AnalysisPayload {
         )
         val json = buildJsonObject {
             put("targetRole", profile.targetRole)
+            if (resumeNote.isNotBlank()) put("resumeNote", resumeNote)
             put("candidate", compact.encodeToJsonElement(ResumeProfile.serializer(), trimmedProfile))
             put("ad", buildJsonObject {
                 put("title", detail.title)

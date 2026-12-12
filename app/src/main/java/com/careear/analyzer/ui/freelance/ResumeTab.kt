@@ -68,7 +68,9 @@ fun ResumeTailorTab(job: JobPosting, detail: JobDetail?, listState: LazyListStat
     val c = (context.applicationContext as CareearApp).container
     val all by c.resumeTailor.all.collectAsStateWithLifecycle()
     val saved = all.firstOrNull { it.key == "${job.siteId}:${job.id}" }
-    val resume by c.resumeStore.resume.collectAsStateWithLifecycle()
+    // The résumé for this ad's category (or the one picked for this ad).
+    val picked = com.careear.analyzer.ui.resume.rememberPickedResume(job)
+    val resume = picked?.resume
     val ai by c.aiSettings.config.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -79,12 +81,13 @@ fun ResumeTailorTab(job: JobPosting, detail: JobDetail?, listState: LazyListStat
         if (ready && !busy) {
             busy = true; error = null
             scope.launch {
-                runCatching { c.resumeTailor.tailor(resume!!.text, job, detail!!) }.onFailure { error = it.message ?: "پیشنهادها ساخته نشد" }
+                runCatching { c.resumeTailor.tailor(resume!!.text, job, detail!!, com.careear.analyzer.data.knowledge.KnowledgePrompt.resumeLine(picked, com.careear.analyzer.data.profiles.ProfileCategory.forSite(job.siteId))) }.onFailure { error = it.message ?: "پیشنهادها ساخته نشد" }
                 busy = false
             }
         }
     }
     LazyColumn(state = listState, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxSize()) {
+        if (resume != null && !busy) item { com.careear.analyzer.ui.resume.ResumePickerChip(job) }
         when {
             busy -> item {
                 AppCard(Modifier.fillMaxWidth()) {

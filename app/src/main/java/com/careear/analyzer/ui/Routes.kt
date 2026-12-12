@@ -74,3 +74,23 @@ object HiddenJobsRoute
 @Serializable
 object SavedJobsRoute
 
+
+/** One résumé of the library. */
+@Serializable
+data class ResumeDetailRoute(val id: String)
+
+/** A pasted résumé: a new one ([id] null) for [category], or the text of an existing one. */
+@Serializable
+data class ResumeTextRoute(val id: String? = null, val category: String = "Employment")
+
+/** «هوش مصنوعی»: connections and the knowledge base. */
+@Serializable
+object AiHubRoute
+
+/** The knowledge base entries for one scope («All», «Employment», «Freelance»). */
+@Serializable
+data class KnowledgeRoute(val scope: String)
+
+/** «از من بپرس» for one scope. */
+@Serializable
+data class KnowledgeInterviewRoute(val scope: String)
