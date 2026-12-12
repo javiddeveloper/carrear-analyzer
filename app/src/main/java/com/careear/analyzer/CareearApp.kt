@@ -37,6 +37,7 @@ class AppContainer(private val app: Application) {
     val accountStore = AccountStore(app)
     val searchHistory = SearchHistoryStore(app)
     val watchStore = WatchStore(app)
+    val shelf = com.careear.analyzer.data.shelf.JobShelf(app)
 
     /** A search to open, e.g. from a new-ads notification; the search screen consumes it. */
     val openQuery = MutableStateFlow<String?>(null)
@@ -96,6 +97,12 @@ class AppContainer(private val app: Application) {
     val reviewRepository = ReviewRepository(
         cache = cache,
         adapters = listOf(TajrobewikiAdapter(http), TajrobeGithubAdapter(http)),
+    )
+
+    /** Analyses, one at a time or a background queue that outlives any screen. */
+    val analysisRunner = com.careear.analyzer.data.analysis.AnalysisRunner(
+        jobRepository, reviewRepository, resumeStore, analysisRepository, aiSettings,
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate),
     )
 }
 

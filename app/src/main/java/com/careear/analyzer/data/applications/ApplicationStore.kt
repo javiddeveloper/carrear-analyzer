@@ -13,8 +13,9 @@ import kotlinx.serialization.json.Json
 import java.io.File
 
 /** The user's applications on every signed-in site, and when each last changed. */
-class ApplicationStore(context: Context) {
-    private val file = File(context.filesDir, "applications.json")
+class ApplicationStore(private val file: File) {
+    constructor(context: Context) : this(File(context.filesDir, "applications.json"))
+
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val lock = Mutex()
 
@@ -49,6 +50,14 @@ class ApplicationStore(context: Context) {
             val merged = fetched.map { f ->
                 val prev = old[f.id]
                 when {
+                    // A new application the employer has already opened (or answered) since the last
+                    // check is news too: told like a change from «sent», and marked new in the list.
+                    prev == null && !firstSync && (f.stage != Stage.Sent || f.seenAt != null) -> {
+                        val sent = f.copy(stage = Stage.Sent, status = Stage.Sent.label, seenAt = null, history = emptyList())
+                        val next = f.copy(trackedSince = now, changedAt = now, history = listOf(StatusChange(Stage.Sent, Stage.Sent.label, now), StatusChange(f.stage, f.status, now)))
+                        changes += ApplicationChange(next, sent)
+                        next
+                    }
                     prev == null -> f.copy(trackedSince = now, changedAt = now, history = listOf(StatusChange(f.stage, f.status, now)))
                     prev.stage != f.stage || prev.status != f.status || (prev.seenAt == null && f.seenAt != null) -> {
                         val next = f.copy(trackedSince = prev.trackedSince, changedAt = now, history = (prev.history + StatusChange(f.stage, f.status, now)).takeLast(20))

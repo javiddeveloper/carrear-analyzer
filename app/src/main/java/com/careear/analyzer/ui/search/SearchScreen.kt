@@ -1,5 +1,37 @@
 package com.careear.analyzer.ui.search
 
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import com.careear.analyzer.ui.common.collapsingHeader
+import com.careear.analyzer.ui.common.rememberCollapsingHeader
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.ArrowDropDown
+import androidx.compose.material.icons.automirrored.outlined.Sort
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.width
+import com.careear.analyzer.ui.common.AppIcons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.FilterList
+import androidx.compose.material3.Switch
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SnackbarDuration
+import com.careear.analyzer.data.shelf.key
+import com.careear.analyzer.data.shelf.JobFacts
+import com.careear.analyzer.data.shelf.JobFilter
+import com.careear.analyzer.ui.common.rememberShelf
+import com.careear.analyzer.ui.common.rememberChoice
 import com.careear.analyzer.ui.common.sweepBorder
 import com.careear.analyzer.data.util.PersianText
 import com.careear.analyzer.ui.common.SortButton
@@ -128,7 +160,19 @@ fun SearchScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     val keyboard = LocalSoftwareKeyboardController.current
     var showProfile by rememberSaveable { mutableStateOf(false) }
-    var jobSort by rememberSaveable { mutableStateOf(JobSort.Newest) }
+    var jobSort by rememberChoice("search.sort", JobSort.Newest)
+    val shelf = rememberShelf()
+    val saved by shelf.saved.collectAsStateWithLifecycle()
+    val hidden by shelf.hidden.collectAsStateWithLifecycle()
+    val filter by shelf.filter.collectAsStateWithLifecycle()
+    var showFilter by remember { mutableStateOf(false) }
+    // The tab open when the app was last closed comes back, saved ads included.
+    LaunchedEffect(Unit) {
+        when (val last = shelf.choice("search.tab")) {
+            null, "saved" -> {}
+            else -> if (state.tabs.any { it.site.id == last }) vm.selectTab(last)
+        }
+    }
     val submit = { keyboard?.hide(); vm.search() }
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
@@ -170,11 +214,44 @@ fun SearchScreen(
         }
     }
 
+    fun hideJob(job: JobPosting) {
+        shelf.hide(job)
+        scope.launch {
+            val r = snackbar.showSnackbar("آگهی پنهان شد", actionLabel = "برگردان", withDismissAction = true, duration = SnackbarDuration.Short)
+            if (r == SnackbarResult.ActionPerformed) shelf.unhide(job)
+        }
+    }
+    val visible = { jobs: List<JobPosting> -> jobs.filter { it.key !in hidden && filter.matches(it) } }
+    // Choosing several ads to analyse together: a long press starts it, the bar at the bottom sends them.
+    val runner = remember { (context.applicationContext as com.careear.analyzer.CareearApp).container.analysisRunner }
+    val selection = remember { Selection() }
+    androidx.activity.compose.BackHandler(enabled = selection.active) { selection.clear() }
+
     val loadingAny = state.tabs.any { it.status == TabStatus.Loading || it.status == TabStatus.NeedsVerification || it.loadingMore }
     var fieldFocused by remember { mutableStateOf(false) }
 
     // No app bar: the search field is the header, so results start as high as possible.
-    Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = {
+            if (selection.active) SelectionBar(
+                count = selection.jobs.size,
+                onCancel = selection::clear,
+                onAnalyze = {
+                    if (!runner.ready) scope.launch {
+                        snackbar.showSnackbar("برای تحلیل، رزومه و کلید هوش مصنوعی لازم است؛ یک بار یک آگهی را تنها تحلیل کنید تا همه آماده شود.", withDismissAction = true)
+                    } else {
+                        val n = selection.jobs.size
+                        runner.enqueue(selection.jobs.toList())
+                        selection.clear()
+                        scope.launch {
+                            snackbar.showSnackbar("${PersianText.toPersianDigits(n.toString())} آگهی در صف تحلیل است؛ نتیجه‌ها در تب «تحلیل‌ها» می‌آیند.", withDismissAction = true)
+                        }
+                    }
+                },
+            )
+        },
+    ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             if (state.tabs.isEmpty()) {
                 EmptyState(
@@ -255,23 +332,46 @@ fun SearchScreen(
             }
 
             val selected = state.selectedTab!!
+            // Tabs and chips slide away while scrolling the results down, back on the first move up.
+            val header = rememberCollapsingHeader(resetKey = selected.site.id to state.submittedQuery)
+            Column(Modifier.fillMaxSize().nestedScroll(header.connection)) {
+            Column(Modifier.collapsingHeader(header)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+            // One tab per site; counts are what the filter leaves.
             PillTabs(
                 tabs = state.tabs.map { tab ->
                     PillTab(
                         label = tab.site.name,
-                        count = tab.jobs.size.takeIf { it > 0 && state.submittedQuery != null },
+                        count = visible(tab.jobs).size.takeIf { it > 0 && state.submittedQuery != null },
                         loading = tab.status == TabStatus.Loading || tab.status == TabStatus.NeedsVerification,
                         error = tab.status == TabStatus.Error,
                     )
                 },
                 selected = state.tabs.indexOf(selected),
-                onSelect = { vm.selectTab(state.tabs[it].site.id) },
+                onSelect = { i ->
+                    vm.selectTab(state.tabs[i].site.id)
+                    shelf.setChoice("search.tab", state.tabs[i].site.id)
+                },
                 modifier = Modifier.weight(1f).padding(vertical = 4.dp),
             )
-            SortButton(JobSort.entries.map { it to it.label }, jobSort, { jobSort = it })
+            }
+            // Filter and sort as labelled chips, with each active filter removable in one tap.
+            if (state.submittedQuery != null) ListControls(
+                filter = filter,
+                sort = jobSort,
+                onOpenFilter = { showFilter = true },
+                onSort = { jobSort = it },
+                onFilter = shelf::setFilter,
+            )
             }
             SiteTabContent(
+                filter = filter,
+                hidden = hidden,
+                saved = saved.map { it.key }.toSet(),
+                onToggleSave = shelf::toggleSaved,
+                onHide = ::hideJob,
+                onClearFilter = { shelf.setFilter(JobFilter()) },
+                selection = selection,
                 sort = jobSort,
                 tab = selected,
                 hasQuery = state.submittedQuery != null,
@@ -281,11 +381,19 @@ fun SearchScreen(
                 unopened = state.unopened,
                 onOpenJob = { vm.onJobOpened(it); onOpenJob(it) },
             )
+            }
         }
     }
 
     state.verifyingTab?.let { VerificationOverlay(it.site, onCancel = { vm.cancel(it.site.id) }) }
     if (showProfile) ProfileSheet(accountsVm, onDismiss = { showProfile = false })
+    if (showFilter) FilterSheet(
+        filter = filter,
+        cities = state.tabs.flatMap { it.jobs }.mapNotNull { JobFacts.city(JobFacts.text(it)) }.groupingBy { it }.eachCount()
+            .entries.sortedByDescending { it.value }.map { it.key },
+        onChange = shelf::setFilter,
+        onDismiss = { showFilter = false },
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -293,6 +401,13 @@ fun SearchScreen(
 private fun SiteTabContent(
     tab: SiteTab,
     sort: JobSort,
+    filter: JobFilter,
+    hidden: Set<String>,
+    saved: Set<String>,
+    onToggleSave: (JobPosting) -> Unit,
+    onHide: (JobPosting) -> Unit,
+    onClearFilter: () -> Unit,
+    selection: Selection,
     hasQuery: Boolean,
     onLoadMore: () -> Unit,
     onRetry: () -> Unit,
@@ -306,9 +421,11 @@ private fun SiteTabContent(
     var pulled by remember(tab.site.id) { mutableStateOf(false) }
     LaunchedEffect(loading) { if (!loading) pulled = false }
     // Ads with no readable date keep their place after the dated ones; equal ages keep the site's order.
-    val jobs = remember(tab.jobs, sort) {
+    val sorted = remember(tab.jobs, sort) {
         if (sort == JobSort.Newest) tab.jobs.sortedBy { PersianText.postedAgeDays(it.postedAgo) ?: Int.MAX_VALUE } else tab.jobs
     }
+    val jobs = remember(sorted, filter, hidden) { sorted.filter { it.key !in hidden && filter.matches(it) } }
+    val filteredOut = sorted.count { it.key !in hidden } - jobs.size
     // First load: placeholder cards where results will appear.
     PullToRefreshBox(
         isRefreshing = pulled && loading,
@@ -338,7 +455,30 @@ private fun SiteTabContent(
                 }
                 loading && tab.jobs.isEmpty() -> items(6, key = { "skeleton$it" }) { JobCardPlaceholder() }
             }
-            items(jobs, key = { it.id }) { job -> JobCard(job, isNew = "${job.siteId}:${job.id}" in unopened) { onOpenJob(job) } }
+            if (filteredOut > 0) item(key = "filtered") {
+                InfoBanner(Icons.Outlined.FilterList, "${PersianText.toPersianDigits(filteredOut.toString())} آگهی با فیلتر کنار رفت", "پاک کردن فیلتر", onClearFilter)
+            }
+            items(jobs, key = { it.id }) { job ->
+                // Swiping a card away hides that ad from now on (with an undo in the snackbar).
+                val dismiss = rememberSwipeToDismissBoxState()
+                LaunchedEffect(dismiss.currentValue) { if (dismiss.currentValue != SwipeToDismissBoxValue.Settled) onHide(job) }
+                SwipeToDismissBox(
+                    state = dismiss,
+                    backgroundContent = {
+                        Box(
+                            Modifier.fillMaxSize().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 20.dp),
+                            contentAlignment = if (dismiss.dismissDirection == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart else Alignment.CenterEnd,
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(Icons.Outlined.VisibilityOff, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("پنهان کردن", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    },
+                ) {
+                    JobCard(job, isNew = job.key in unopened, saved = job.key in saved, onToggleSave = { onToggleSave(job) }, selection = selection) { onOpenJob(job) }
+                }
+            }
             when {
                 tab.loadingMore -> items(2, key = { "more$it" }) { JobCardPlaceholder() }
                 tab.hasMore && tab.status == TabStatus.Done -> item(key = "more") {
@@ -374,8 +514,22 @@ private fun RecentSearches(recent: List<String>, current: String?, onPick: (Stri
  * New ads found in the background get a primary ring and a «جدید» tag.
  */
 @Composable
-private fun JobCard(job: JobPosting, isNew: Boolean, onClick: () -> Unit) {
-    AppCard(Modifier.fillMaxWidth(), onClick = onClick, highlight = isNew) {
+internal fun JobCard(
+    job: JobPosting,
+    isNew: Boolean,
+    saved: Boolean,
+    onToggleSave: () -> Unit,
+    selection: Selection? = null,
+    onClick: () -> Unit,
+) {
+    val chosen = selection?.let { job.key in it.keys } == true
+    AppCard(
+        Modifier.fillMaxWidth(),
+        onClick = { if (selection != null && selection.active) selection.toggle(job) else onClick() },
+        highlight = isNew || chosen,
+        containerColor = if (chosen) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+        onLongClick = selection?.let { s -> { s.toggle(job) } },
+    ) {
         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             CompanyLogo(job.logoUrl, job.company, size = 44.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -388,6 +542,12 @@ private fun JobCard(job: JobPosting, isNew: Boolean, onClick: () -> Unit) {
                         modifier = Modifier.weight(1f),
                     )
                     if (isNew) Label("جدید", color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
+                    if (selection?.active == true) Icon(
+                        if (chosen) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
+                        contentDescription = if (chosen) "انتخاب‌شده" else "انتخاب‌نشده",
+                        tint = if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(22.dp),
+                    ) else SaveToggle(saved, onToggleSave)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -438,3 +598,189 @@ private fun JobCardPlaceholder() {
 
 /** Order of a site's results: newest ads first by default, or the site's own order. */
 enum class JobSort(val label: String) { Newest("جدیدترین"), Site("ترتیب خود سایت") }
+
+/** Bookmark on a card: small to look at, a full touch target to tap. */
+@Composable
+private fun SaveToggle(saved: Boolean, onToggle: () -> Unit) {
+    IconToggleButton(checked = saved, onCheckedChange = { onToggle() }, modifier = Modifier.size(32.dp).offset(y = (-4).dp)) {
+        Icon(
+            if (saved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+            contentDescription = if (saved) "برداشتن نشان" else "نشان کردن",
+            tint = if (saved) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+
+/** Saved ads from every site, the latest saved first; they stay until unsaved. Several can be analysed together. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SavedJobsScreen(onBack: () -> Unit, onOpenJob: (JobPosting) -> Unit) {
+    val shelf = rememberShelf()
+    val jobs by shelf.saved.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val runner = remember { (context.applicationContext as com.careear.analyzer.CareearApp).container.analysisRunner }
+    val selection = remember { Selection() }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    androidx.activity.compose.BackHandler(enabled = selection.active) { selection.clear() }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("آگهی‌های نشان‌شده", fontWeight = FontWeight.Bold) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") } },
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = {
+            if (selection.active) SelectionBar(selection.jobs.size, onCancel = selection::clear, onAnalyze = {
+                if (!runner.ready) scope.launch { snackbar.showSnackbar("برای تحلیل، رزومه و کلید هوش مصنوعی لازم است.", withDismissAction = true) }
+                else {
+                    val n = selection.jobs.size
+                    runner.enqueue(selection.jobs.toList()); selection.clear()
+                    scope.launch { snackbar.showSnackbar("${PersianText.toPersianDigits(n.toString())} آگهی در صف تحلیل است؛ نتیجه‌ها در تب «تحلیل‌ها» می‌آیند.", withDismissAction = true) }
+                }
+            })
+        },
+    ) { padding ->
+        if (jobs.isEmpty()) EmptyState(
+            Icons.Outlined.BookmarkBorder, "هنوز آگهی‌ای نشان نکرده‌اید",
+            "روی نشانک هر آگهی بزنید تا این‌جا بماند، حتی بعد از جستجوی دیگر.",
+            modifier = Modifier.padding(padding).fillMaxSize(),
+        ) else LazyColumn(
+            Modifier.padding(padding).fillMaxSize(),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(jobs, key = { it.key }) { job ->
+                JobCard(job, isNew = false, saved = true, onToggleSave = { shelf.toggleSaved(job) }, selection = selection) { onOpenJob(job) }
+            }
+        }
+    }
+}
+
+/**
+ * The row under the site tabs: «فیلتر» (with how many are on) and the sort order as labelled chips
+ * anyone can find, then each active filter as its own chip that removes it.
+ */
+@Composable
+private fun ListControls(filter: JobFilter, sort: JobSort, onOpenFilter: () -> Unit, onSort: (JobSort) -> Unit, onFilter: (JobFilter) -> Unit) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+    ) {
+        item(key = "filter") {
+            FilterChip(
+                selected = !filter.isEmpty,
+                onClick = onOpenFilter,
+                label = { Text(if (filter.isEmpty) "فیلتر" else "فیلتر ${PersianText.toPersianDigits(filter.count.toString())}") },
+                leadingIcon = { Icon(Icons.Outlined.FilterList, null, Modifier.size(18.dp)) },
+            )
+        }
+        item(key = "sort") {
+            var open by remember { mutableStateOf(false) }
+            Box {
+                FilterChip(
+                    selected = sort != JobSort.Newest,
+                    onClick = { open = true },
+                    label = { Text(sort.label) },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Sort, null, Modifier.size(18.dp)) },
+                    trailingIcon = { Icon(Icons.Outlined.ArrowDropDown, "تغییر ترتیب", Modifier.size(18.dp)) },
+                )
+                androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                    JobSort.entries.forEach { s ->
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text(s.label, fontWeight = if (s == sort) FontWeight.Bold else null) },
+                            onClick = { open = false; onSort(s) },
+                            leadingIcon = { if (s == sort) Icon(Icons.Outlined.Check, null, tint = MaterialTheme.colorScheme.primary) else Spacer(Modifier.size(24.dp)) },
+                        )
+                    }
+                }
+            }
+        }
+        filter.cities.forEach { c -> item(key = "city:$c") { RemovableChip(c) { onFilter(filter.copy(cities = filter.cities - c)) } } }
+        filter.kinds.forEach { k -> item(key = "kind:$k") { RemovableChip(k) { onFilter(filter.copy(kinds = filter.kinds - k)) } } }
+        if (filter.salaryOnly) item(key = "salary") { RemovableChip("حقوق مشخص") { onFilter(filter.copy(salaryOnly = false)) } }
+    }
+}
+
+@Composable
+private fun RemovableChip(label: String, onRemove: () -> Unit) {
+    androidx.compose.material3.InputChip(
+        selected = true,
+        onClick = onRemove,
+        label = { Text(label) },
+        trailingIcon = { Icon(Icons.Outlined.Close, "حذف فیلتر $label", Modifier.size(16.dp)) },
+    )
+}
+
+/** City, contract kind and "salary given", read off the result cards; applies to every site. */
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun FilterSheet(filter: JobFilter, cities: List<String>, onChange: (JobFilter) -> Unit, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("فیلتر نتایج", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                if (!filter.isEmpty) TextButton(onClick = { onChange(JobFilter()) }) { Text("پاک کردن همه") }
+            }
+            val shownCities = (filter.cities + cities).distinct().ifEmpty { JobFacts.CITIES.take(8) }
+            Text("شهر", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                shownCities.forEach { c ->
+                    FilterChip(selected = c in filter.cities, onClick = { onChange(filter.copy(cities = filter.cities.toggle(c))) }, label = { Text(c) })
+                }
+            }
+            Text("نوع همکاری", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                JobFacts.KINDS.keys.forEach { k ->
+                    FilterChip(selected = k in filter.kinds, onClick = { onChange(filter.copy(kinds = filter.kinds.toggle(k))) }, label = { Text(k) })
+                }
+            }
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("فقط با حقوق مشخص", style = MaterialTheme.typography.bodyLarge)
+                    Text("آگهی‌های «توافقی» کنار می‌روند", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(checked = filter.salaryOnly, onCheckedChange = { onChange(filter.copy(salaryOnly = it)) })
+            }
+            Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("دیدن نتایج") }
+        }
+    }
+}
+
+private fun <T> Set<T>.toggle(item: T) = if (item in this) this - item else this + item
+
+/** Ads chosen for a batch analysis; empty means not choosing. */
+@androidx.compose.runtime.Stable
+class Selection {
+    private val chosen = androidx.compose.runtime.mutableStateListOf<JobPosting>()
+    val jobs: List<JobPosting> get() = chosen
+    val keys: Set<String> get() = chosen.map { it.key }.toSet()
+    val active get() = chosen.isNotEmpty()
+    fun toggle(job: JobPosting) { if (chosen.any { it.key == job.key }) chosen.removeAll { it.key == job.key } else chosen += job }
+    fun clear() = chosen.clear()
+}
+
+/** Shown while choosing ads: how many, and the one action that sends them to be analysed. */
+@Composable
+internal fun SelectionBar(count: Int, onAnalyze: () -> Unit, onCancel: () -> Unit) {
+    androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, tonalElevation = 3.dp) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            IconButton(onClick = onCancel) { Icon(Icons.Outlined.Close, contentDescription = "لغو انتخاب") }
+            Text("${PersianText.toPersianDigits(count.toString())} آگهی انتخاب شد", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            Button(onClick = onAnalyze, modifier = Modifier.heightIn(min = 48.dp)) {
+                Icon(AppIcons.Analytics, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("تحلیل همه")
+            }
+        }
+    }
+}

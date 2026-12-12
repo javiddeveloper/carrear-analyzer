@@ -37,14 +37,18 @@ object AboutRoute
 
 /** Analysis of one ad, opened from its detail screen. */
 @Serializable
-data class JobAnalysisRoute(val jobJson: String) {
-    constructor(job: JobPosting) : this(Json.encodeToString(JobPosting.serializer(), job))
+data class JobAnalysisRoute(val jobJson: String, val rerun: Boolean = false) {
+    constructor(job: JobPosting, rerun: Boolean = false) : this(Json.encodeToString(JobPosting.serializer(), job), rerun)
 
     val job: JobPosting get() = Json.decodeFromString(JobPosting.serializer(), jobJson)
 }
 
 @Serializable
 object AiSettingsRoute
+
+/** Ads the user bookmarked, opened from the profile. */
+@Serializable
+object SavedJobsRoute
 
 @Serializable
 object ResumeReviewRoute

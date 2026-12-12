@@ -75,6 +75,9 @@ class JobDetailViewModel(
     /** Whether this ad was analysed before; its report then opens without a new request. */
     val analysed: StateFlow<Boolean> = analyses.all.map { all -> all.any { it.key == "${job.siteId}:${job.id}" } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, analyses.get(job.siteId, job.id) != null)
+    /** This ad's saved analysis, shown in its own tab. */
+    val analysis: StateFlow<com.careear.analyzer.data.model.SavedAnalysis?> = analyses.all.map { all -> all.firstOrNull { it.key == "${job.siteId}:${job.id}" } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, analyses.get(job.siteId, job.id))
     val site = JobSites.all.first { it.id == job.siteId }
 
     private val _detail = MutableStateFlow(DetailState())

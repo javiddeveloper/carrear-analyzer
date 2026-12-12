@@ -42,7 +42,7 @@ object AppViewModels {
         initializer {
             val c = (this[APPLICATION_KEY] as CareearApp).container
             JobAnalysisViewModel(
-                createSavedStateHandle(), c.jobRepository, c.reviewRepository,
+                createSavedStateHandle(), c.analysisRunner,
                 c.resumeStore, c.analysisRepository, c.analysisStore, c.aiSettings,
             )
         }

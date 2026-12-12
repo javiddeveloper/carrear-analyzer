@@ -1,5 +1,7 @@
 package com.careear.analyzer.ui.common
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.runtime.LaunchedEffect
@@ -59,11 +61,17 @@ fun AppCard(
     onClick: (() -> Unit)? = null,
     highlight: Boolean = false,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+    /** A long press, e.g. to start choosing several cards. */
+    onLongClick: (() -> Unit)? = null,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
     val colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = containerColor)
     val border = if (highlight) androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null
-    if (onClick != null) androidx.compose.material3.Card(onClick, modifier, shape = MaterialTheme.shapes.large, colors = colors, border = border, content = content)
+    if (onLongClick != null) androidx.compose.material3.Card(
+        modifier.clip(MaterialTheme.shapes.large).combinedClickable(onClick = { onClick?.invoke() }, onLongClick = onLongClick),
+        shape = MaterialTheme.shapes.large, colors = colors, border = border, content = content,
+    )
+    else if (onClick != null) androidx.compose.material3.Card(onClick, modifier, shape = MaterialTheme.shapes.large, colors = colors, border = border, content = content)
     else androidx.compose.material3.Card(modifier, shape = MaterialTheme.shapes.large, colors = colors, border = border, content = content)
 }
 
@@ -306,7 +314,9 @@ fun siteColor(siteId: String): Color = when (siteId) {
 
 /** A short, important fact (the ad's site, how old it is) as a tinted pill that reads at a glance. */
 @Composable
-fun MetaPill(text: String, color: Color, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, modifier: Modifier = Modifier) {
+fun MetaPill(text: String, tone: Color, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, modifier: Modifier = Modifier) {
+    // Bright tones read well on the dark theme; on the light one the text is darkened to keep its contrast.
+    val color = if (com.careear.analyzer.ui.theme.LocalDarkTheme.current) tone else androidx.compose.ui.graphics.lerp(tone, Color.Black, 0.4f)
     Row(
         modifier
             .heightIn(min = 32.dp)

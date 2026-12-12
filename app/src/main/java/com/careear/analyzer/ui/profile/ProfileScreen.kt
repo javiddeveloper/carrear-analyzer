@@ -1,5 +1,21 @@
 package com.careear.analyzer.ui.profile
 
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.foundation.layout.Arrangement
 import com.careear.analyzer.ui.common.AppCard
 import com.careear.analyzer.ui.common.Accents
@@ -51,6 +67,7 @@ fun ProfileScreen(
     onOpenResume: () -> Unit,
     onOpenAbout: () -> Unit,
     onOpenAi: () -> Unit,
+    onOpenSaved: () -> Unit,
     accountsVm: AccountsViewModel = viewModel(factory = AppViewModels.Factory),
 ) {
     var showTokens by rememberSaveable { mutableStateOf(false) }
@@ -74,6 +91,13 @@ fun ProfileScreen(
                 Icons.Outlined.Lock, Accents.purple, "توکن‌ها و اتصال حساب‌ها",
                 "${PersianText.toPersianDigits(connected.size.toString())} سایت متصل",
             ) { showTokens = true }
+            ThemePicker()
+            val saved by com.careear.analyzer.ui.common.rememberShelf().saved.collectAsStateWithLifecycle()
+            Row(
+                Icons.Outlined.BookmarkBorder, Accents.blue, "آگهی‌های نشان‌شده",
+                if (saved.isEmpty()) "آگهی‌هایی که با نشانک نگه می‌دارید" else "${PersianText.toPersianDigits(saved.size.toString())} آگهی",
+                onOpenSaved,
+            )
             Row(Icons.Outlined.Notifications, Accents.amber, "اعلان‌ها", "جستجوهای تحت نظر و فاصلهٔ بررسی", onOpenAlerts)
             Row(AppIcons.Resume, Accents.blue, "رزومهٔ من", "رزومه، پروفایل و موقعیت هدف", onOpenResume)
             Row(
@@ -104,5 +128,111 @@ private fun Row(icon: ImageVector, tint: androidx.compose.ui.graphics.Color, tit
             leadingContent = { IconTile(icon, tint) },
             colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
         )
+    }
+}
+
+/**
+ * The theme choice as three small previews of the app itself (light, dark, and one split down the
+ * middle for "follow the phone"), under a sun that turns into a moon. Colors fade across on change.
+ */
+@Composable
+private fun ThemePicker() {
+    val shelf = com.careear.analyzer.ui.common.rememberShelf()
+    val name by shelf.theme.collectAsStateWithLifecycle()
+    val mode = com.careear.analyzer.ui.theme.ThemeMode.entries.firstOrNull { it.name == name } ?: com.careear.analyzer.ui.theme.ThemeMode.System
+    val dark = com.careear.analyzer.ui.theme.LocalDarkTheme.current
+    com.careear.analyzer.ui.common.AppCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(
+                    Modifier.size(40.dp).background(if (dark) Color(0xFF3B4A8C) else Color(0xFFFFB627), androidx.compose.foundation.shape.CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    // The sun sets and the moon rises: each turns in as it fades in.
+                    androidx.compose.animation.AnimatedContent(
+                        dark,
+                        transitionSpec = {
+                            (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(350)) + androidx.compose.animation.scaleIn(initialScale = 0.4f))
+                                .togetherWith(androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(200)) + androidx.compose.animation.scaleOut(targetScale = 0.4f))
+                        },
+                        label = "icon",
+                    ) { d ->
+                        val turn by androidx.compose.animation.core.animateFloatAsState(0f, label = "turn")
+                        Icon(
+                            if (d) Icons.Outlined.DarkMode else Icons.Outlined.LightMode, null,
+                            tint = Color.White, modifier = Modifier.size(22.dp).graphicsLayer { rotationZ = turn },
+                        )
+                    }
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("ظاهر برنامه", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(
+                        when (mode) {
+                            com.careear.analyzer.ui.theme.ThemeMode.System -> "همراه با گوشی؛ الان ${if (dark) "تیره" else "روشن"}"
+                            else -> "همیشه ${mode.label}"
+                        },
+                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                com.careear.analyzer.ui.theme.ThemeMode.entries.forEach { m ->
+                    ThemeTile(m, selected = m == mode, modifier = Modifier.weight(1f)) { shelf.setTheme(m.name) }
+                }
+            }
+        }
+    }
+}
+
+/** A tiny screen in the theme's own colors: a bar, two lines and the blue button. */
+@Composable
+private fun ThemeTile(mode: com.careear.analyzer.ui.theme.ThemeMode, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val scale by androidx.compose.animation.core.animateFloatAsState(if (selected) 1f else 0.94f, label = "tileScale")
+    val border by androidx.compose.animation.animateColorAsState(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent, label = "tileBorder")
+    Column(
+        modifier
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(onClickLabel = "انتخاب تم ${mode.label}", onClick = onClick)
+            .semantics { this.selected = selected },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            Modifier.fillMaxWidth().height(86.dp)
+                .border(2.dp, border, MaterialTheme.shapes.medium)
+                .padding(4.dp)
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(9.dp)),
+        ) {
+            when (mode) {
+                com.careear.analyzer.ui.theme.ThemeMode.Light -> MiniScreen(false, Modifier.fillMaxSize())
+                com.careear.analyzer.ui.theme.ThemeMode.Dark -> MiniScreen(true, Modifier.fillMaxSize())
+                com.careear.analyzer.ui.theme.ThemeMode.System -> androidx.compose.foundation.layout.Row(Modifier.fillMaxSize()) {
+                    MiniScreen(false, Modifier.weight(1f).fillMaxHeight())
+                    MiniScreen(true, Modifier.weight(1f).fillMaxHeight())
+                }
+            }
+            if (selected) Box(
+                Modifier.align(Alignment.TopStart).padding(4.dp).size(18.dp).background(MaterialTheme.colorScheme.primary, androidx.compose.foundation.shape.CircleShape),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Outlined.Check, null, tint = Color.White, modifier = Modifier.size(12.dp)) }
+        }
+        Text(mode.label, style = MaterialTheme.typography.labelLarge, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun MiniScreen(dark: Boolean, modifier: Modifier) {
+    val bg = if (dark) Color(0xFF16171E) else Color(0xFFF3F4F8)
+    val card = if (dark) Color(0xFF2A2B36) else Color.White
+    val line = if (dark) Color(0xFF4A4C5C) else Color(0xFFD5D8E2)
+    Column(modifier.background(bg).padding(7.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Box(Modifier.fillMaxWidth().height(10.dp).background(card, androidx.compose.foundation.shape.RoundedCornerShape(5.dp)))
+        Column(Modifier.fillMaxWidth().background(card, androidx.compose.foundation.shape.RoundedCornerShape(5.dp)).padding(5.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Box(Modifier.fillMaxWidth(0.8f).height(4.dp).background(line, androidx.compose.foundation.shape.RoundedCornerShape(2.dp)))
+            Box(Modifier.fillMaxWidth(0.5f).height(4.dp).background(line, androidx.compose.foundation.shape.RoundedCornerShape(2.dp)))
+        }
+        Box(Modifier.fillMaxWidth().height(9.dp).background(Color(0xFF2F6BFF), androidx.compose.foundation.shape.CircleShape))
     }
 }

@@ -1,5 +1,6 @@
 package com.careear.analyzer.ui.applications
 
+import com.careear.analyzer.ui.common.rememberChoice
 import com.careear.analyzer.ui.common.siteColor
 import com.careear.analyzer.ui.common.SortButton
 import androidx.compose.material3.Surface
@@ -105,7 +106,7 @@ fun ApplicationsScreen(
     val jobs = (context.applicationContext as CareearApp).container.jobRepository
     val verifying by jobs.sitesNeedingVerification.collectAsStateWithLifecycle()
     var filter by rememberSaveable { mutableStateOf<Stage?>(null) }
-    var sort by rememberSaveable { mutableStateOf(ApplicationSort.Newest) }
+    var sort by rememberChoice("applications.sort", ApplicationSort.Newest)
     val signedIn = sites.filter { it.second }.map { it.first.id }.toSet()
     val shown = all.filter { it.siteId in signedIn }
 

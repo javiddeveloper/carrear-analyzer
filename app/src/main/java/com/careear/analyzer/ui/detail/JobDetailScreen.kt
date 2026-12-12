@@ -1,5 +1,16 @@
 package com.careear.analyzer.ui.detail
 
+import com.careear.analyzer.ui.common.collapsingHeader
+import com.careear.analyzer.ui.common.rememberCollapsingHeader
+import com.careear.analyzer.data.model.overallScore
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.IconToggleButton
+import com.careear.analyzer.data.shelf.key
+import com.careear.analyzer.ui.common.rememberShelf
+import com.careear.analyzer.ui.common.rememberChoice
 import androidx.compose.ui.unit.Velocity
 import kotlin.math.roundToInt
 import androidx.compose.runtime.mutableFloatStateOf
@@ -125,13 +136,22 @@ import com.careear.analyzer.ui.openInCustomTab
 @Composable
 fun JobDetailScreen(
     onBack: () -> Unit,
-    onAnalyze: (JobPosting) -> Unit,
+    /** Opens the analysis; with `rerun` it asks for a fresh one. */
+    onAnalyze: (JobPosting, Boolean) -> Unit,
     vm: JobDetailViewModel = viewModel(factory = AppViewModels.Factory),
 ) {
     val detail by vm.detail.collectAsStateWithLifecycle()
     val reviews by vm.reviews.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    val savedAnalysis by vm.analysis.collectAsStateWithLifecycle()
+    val shelf = rememberShelf()
+    val savedJobs by shelf.saved.collectAsStateWithLifecycle()
+    var askRerun by remember { mutableStateOf(false) }
+    // The open tab is remembered by name, so it survives the analysis tab coming and going.
+    var chosen by rememberChoice("detail.tab", DetailPage.Ad)
+    val pages = listOfNotNull(DetailPage.Ad, DetailPage.Company, DetailPage.Analysis.takeIf { savedAnalysis != null }, DetailPage.Reviews)
+    val page = chosen.takeIf { it in pages } ?: DetailPage.Ad
+    val tab = pages.indexOf(page)
     // Each tab keeps how far it was scrolled while another tab is open.
     val adList = rememberLazyListState()
     val companyList = rememberLazyListState()
@@ -161,7 +181,15 @@ fun JobDetailScreen(
                 },
                 actions = {
                     // Same as pull-to-refresh, for people who don't swipe.
-                    IconButton(onClick = { if (tab == 0) vm.loadDetail() else vm.refreshReviews() }) {
+                    val isSaved = savedJobs.any { it.key == vm.job.key }
+                    IconToggleButton(checked = isSaved, onCheckedChange = { shelf.toggleSaved(vm.job) }) {
+                        Icon(
+                            if (isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                            contentDescription = if (isSaved) "برداشتن نشان" else "نشان کردن",
+                            tint = if (isSaved) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                        )
+                    }
+                    IconButton(onClick = { if (page == DetailPage.Reviews) vm.refreshReviews() else vm.loadDetail() }) {
                         Icon(Icons.Outlined.Refresh, contentDescription = "به‌روزرسانی")
                     }
                     IconButton(onClick = {
@@ -186,7 +214,7 @@ fun JobDetailScreen(
                     // Until this ad is analysed, a soft light circles the button: slow enough not to pull the eye
                     // from the text, steady enough to say there's something to try here.
                     androidx.compose.material3.FilledTonalButton(
-                        onClick = { onAnalyze(vm.job) },
+                        onClick = { if (analysed) askRerun = true else onAnalyze(vm.job, false) },
                         modifier = Modifier.heightIn(min = 48.dp).sweepBorder(
                             active = !analysed,
                             shape = androidx.compose.foundation.shape.CircleShape,
@@ -197,7 +225,7 @@ fun JobDetailScreen(
                     ) {
                         Icon(AppIcons.Analytics, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(if (analysed) "دیدن تحلیل" else "تحلیل")
+                        Text(if (analysed) "تحلیل مجدد" else "تحلیل")
                     }
                     Button(
                         onClick = { openInCustomTab(context, vm.job.url) },
@@ -207,40 +235,10 @@ fun JobDetailScreen(
             }
         },
     ) { padding ->
-        // The site, age and tabs slide away while reading down and come back on the first move up,
-        // so the text gets the whole screen and the tabs are never more than a flick away.
-        var headerHeight by remember { mutableIntStateOf(0) }
-        var headerOffset by remember { mutableFloatStateOf(0f) }
-        val collapse = remember {
-            object : NestedScrollConnection {
-                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                    val next = (headerOffset + available.y).coerceIn(-headerHeight.toFloat(), 0f)
-                    val used = next - headerOffset
-                    headerOffset = next
-                    return Offset(0f, used)
-                }
-
-                // Never left half shown: it settles open or closed, whichever is nearer.
-                override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-                    val h = headerHeight.toFloat()
-                    if (headerOffset < 0f && headerOffset > -h) {
-                        val target = if (headerOffset > -h / 2) 0f else -h
-                        androidx.compose.animation.core.animate(headerOffset, target, animationSpec = androidx.compose.animation.core.tween(180)) { v, _ -> headerOffset = v }
-                    }
-                    return Velocity.Zero
-                }
-            }
-        }
-        LaunchedEffect(tab) { headerOffset = 0f }
-        Column(Modifier.padding(padding).fillMaxSize().nestedScroll(collapse)) {
-          Column(
-            Modifier.clipToBounds().layout { measurable, constraints ->
-                val p = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
-                headerHeight = p.height
-                val shown = (p.height + headerOffset).roundToInt().coerceIn(0, p.height)
-                layout(p.width, shown) { p.place(0, shown - p.height) }
-            },
-          ) {
+        // The site, age and tabs slide away while reading down and come back on the first move up.
+        val header = rememberCollapsingHeader(resetKey = page)
+        Column(Modifier.padding(padding).fillMaxSize().nestedScroll(header.connection)) {
+          Column(Modifier.collapsingHeader(header)) {
             // Where the ad is and how fresh it is decide whether it's worth a look: shown up front, not in small print.
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MetaPill(vm.site.name, siteColor(vm.site.id))
@@ -257,23 +255,34 @@ fun JobDetailScreen(
             }
             val n = reviews.totalCount
             com.careear.analyzer.ui.common.PillTabs(
-                tabs = listOf(
-                    com.careear.analyzer.ui.common.PillTab("جزئیات آگهی"),
-                    com.careear.analyzer.ui.common.PillTab("دربارهٔ شرکت"),
-                    com.careear.analyzer.ui.common.PillTab("تجربهٔ کارکنان", count = n.takeIf { it > 0 }),
-                ),
+                tabs = pages.map { p ->
+                    when (p) {
+                        DetailPage.Analysis -> com.careear.analyzer.ui.common.PillTab(p.label, count = savedAnalysis?.analysis?.overallScore)
+                        DetailPage.Reviews -> com.careear.analyzer.ui.common.PillTab(p.label, count = n.takeIf { it > 0 })
+                        else -> com.careear.analyzer.ui.common.PillTab(p.label)
+                    }
+                },
                 selected = tab,
-                onSelect = { tab = it },
+                onSelect = { chosen = pages[it] },
                 modifier = Modifier.padding(vertical = 8.dp),
             )
           }
-            when (tab) {
-                0 -> DetailTab(detail, title = vm.job.title, onRefresh = vm::loadDetail, listState = adList)
-                1 -> CompanyTab(detail, vm.job, siteName = vm.site.name, onRefresh = vm::loadDetail, listState = companyList)
-                else -> ReviewsTab(reviews, onRetry = vm::loadReviews, onRefresh = vm::refreshReviews, listState = reviewsList)
+            when (page) {
+                DetailPage.Ad -> DetailTab(detail, title = vm.job.title, onRefresh = vm::loadDetail, listState = adList)
+                DetailPage.Company -> CompanyTab(detail, vm.job, siteName = vm.site.name, onRefresh = vm::loadDetail, listState = companyList)
+                DetailPage.Analysis -> savedAnalysis?.let { com.careear.analyzer.ui.analysis.ReportTabs(it, emptyMap(), Modifier.fillMaxSize()) }
+                DetailPage.Reviews -> ReviewsTab(reviews, onRetry = vm::loadReviews, onRefresh = vm::refreshReviews, listState = reviewsList)
             }
         }
     }
+
+    if (askRerun) AlertDialog(
+        onDismissRequest = { askRerun = false },
+        title = { Text("تحلیل مجدد؟") },
+        text = { Text("تحلیل قبلی این آگهی در تب «تحلیل» هست. تحلیل مجدد یک درخواست تازه به هوش مصنوعی می‌فرستد و دوباره توکن مصرف می‌کند؛ برای وقتی خوب است که رزومه یا پروفایل را عوض کرده‌اید.") },
+        confirmButton = { TextButton(onClick = { askRerun = false; onAnalyze(vm.job, true) }) { Text("تحلیل مجدد") } },
+        dismissButton = { TextButton(onClick = { askRerun = false }) { Text("انصراف") } },
+    )
 
     if (detail.needsVerification) VerificationOverlay(vm.site, onCancel = vm::cancelDetail)
 }
@@ -357,7 +366,7 @@ private fun ReviewsTab(state: ReviewsState, onRetry: (String) -> Unit, onRefresh
     // null = every site.
     var sourceFilter by rememberSaveable { mutableStateOf<String?>(null) }
     val names = state.sources.associate { it.source.id to it.source.name }
-    var sort by rememberSaveable { mutableStateOf(ReviewSort.Newest) }
+    var sort by rememberChoice("reviews.sort", ReviewSort.Newest)
     val shown = sort.apply(state.merged.filter { sourceFilter == null || it.sourceId == sourceFilter })
 
     PullToRefreshBox(
@@ -690,3 +699,6 @@ private fun AboutRow(icon: ImageVector, label: String, value: String?, missing: 
         if (onClick != null) Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
+
+/** The ad screen's tabs; «تحلیل» only for an ad that has one. */
+enum class DetailPage(val label: String) { Ad("جزئیات آگهی"), Company("دربارهٔ شرکت"), Analysis("تحلیل"), Reviews("تجربهٔ کارکنان") }

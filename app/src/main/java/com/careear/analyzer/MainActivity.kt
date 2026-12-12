@@ -1,5 +1,6 @@
 package com.careear.analyzer
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -96,7 +97,16 @@ class MainActivity : ComponentActivity() {
         handleIntent(intent)
         val container = (application as CareearApp).container
         setContent {
-            CareearAnalyzerTheme {
+            val themeName by container.shelf.theme.collectAsStateWithLifecycle()
+            val mode = com.careear.analyzer.ui.theme.ThemeMode.entries.firstOrNull { it.name == themeName } ?: com.careear.analyzer.ui.theme.ThemeMode.System
+            CareearAnalyzerTheme(mode) {
+                // Status and navigation bar icons follow the app's theme, not only the phone's.
+                val dark = com.careear.analyzer.ui.theme.LocalDarkTheme.current
+                androidx.compose.runtime.LaunchedEffect(dark) {
+                    val style = if (dark) androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    else androidx.activity.SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                    enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                }
                 // The app is Persian-first, so lay out right-to-left regardless of device locale.
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     val nav = rememberNavController()
@@ -161,12 +171,16 @@ class MainActivity : ComponentActivity() {
                                     onOpenResume = { nav.navigate(ResumeRoute) },
                                     onOpenAbout = { nav.navigate(AboutRoute) },
                                     onOpenAi = { nav.navigate(AiSettingsRoute) },
+                                    onOpenSaved = { nav.navigate(com.careear.analyzer.ui.SavedJobsRoute) },
                                 )
+                            }
+                            composable<com.careear.analyzer.ui.SavedJobsRoute> {
+                                com.careear.analyzer.ui.search.SavedJobsScreen(onBack = { nav.popBackStack() }, onOpenJob = { nav.navigate(JobDetailRoute(it)) })
                             }
                             composable<JobDetailRoute> {
                                 JobDetailScreen(
                                     onBack = { nav.popBackStack() },
-                                    onAnalyze = { nav.navigate(JobAnalysisRoute(it)) },
+                                    onAnalyze = { job, rerun -> nav.navigate(JobAnalysisRoute(job, rerun)) },
                                 )
                             }
                             composable<JobAnalysisRoute> {

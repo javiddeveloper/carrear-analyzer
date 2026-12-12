@@ -1,5 +1,9 @@
 package com.careear.analyzer.ui.analysis
 
+import androidx.compose.material3.LinearProgressIndicator
+import com.careear.analyzer.data.analysis.AnalysisRunner
+import com.careear.analyzer.data.analysis.AnalysisStep
+import com.careear.analyzer.ui.common.rememberChoice
 import com.careear.analyzer.ui.common.PillTab
 import com.careear.analyzer.ui.common.PillTabs
 import androidx.compose.ui.text.style.TextOverflow
@@ -80,14 +84,17 @@ private val contentDir = TextDirection.Content
 @Composable
 fun AnalysesScreen(onOpen: (JobPosting) -> Unit, vm: AnalysesViewModel = viewModel(factory = AppViewModels.Factory)) {
     val all by vm.all.collectAsStateWithLifecycle()
-    var sort by rememberSaveable { mutableStateOf(AnalysisSort.Newest) }
+    var sort by rememberChoice("analyses.sort", AnalysisSort.Newest)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val runner = remember { (context.applicationContext as com.careear.analyzer.CareearApp).container.analysisRunner }
+    val batch by runner.batch.collectAsStateWithLifecycle()
     Scaffold(topBar = {
         TopAppBar(
             title = { Text("تحلیل‌ها", fontWeight = FontWeight.Bold) },
             actions = { if (all.size > 1) SortButton(AnalysisSort.entries.map { it to it.label }, sort, { sort = it }) },
         )
     }) { padding ->
-        if (all.isEmpty()) EmptyState(
+        if (all.isEmpty() && batch == null) EmptyState(
             icon = AppIcons.Analytics,
             title = "هنوز تحلیلی نکرده‌اید",
             body = "در صفحهٔ هر آگهی دکمهٔ «تحلیل» را بزنید تا تطابق رزومه‌تان با آن آگهی و تجربهٔ کارکنان آن شرکت بررسی شود.",
@@ -97,6 +104,16 @@ fun AnalysesScreen(onOpen: (JobPosting) -> Unit, vm: AnalysesViewModel = viewMod
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            batch?.let { b ->
+                item(key = "batch") {
+                    BatchCard(
+                        b,
+                        onStop = runner::cancelBatch,
+                        onDismiss = runner::dismissBatch,
+                        onSortByScore = { sort = AnalysisSort.Score },
+                    )
+                }
+            }
             items(sort.apply(all), key = { it.key }) { a -> AnalysisRow(a) { onOpen(a.job) } }
         }
     }
@@ -256,7 +273,7 @@ private enum class ReportTab(val label: String) {
  * leaving the screen and turning the phone.
  */
 @Composable
-private fun ReportTabs(saved: SavedAnalysis, fullTexts: Map<String, String>, modifier: Modifier = Modifier) {
+internal fun ReportTabs(saved: SavedAnalysis, fullTexts: Map<String, String>, modifier: Modifier = Modifier) {
     val a = saved.analysis
     val c = a.company
     val tabs = remember(saved) {
@@ -522,5 +539,36 @@ enum class AnalysisSort(val label: String) {
         Newest -> list.sortedByDescending { it.createdAt }
         Score -> list.sortedWith(compareByDescending<SavedAnalysis> { it.analysis.score }.thenByDescending { it.createdAt })
         Oldest -> list.sortedBy { it.createdAt }
+    }
+}
+
+/** The background queue: what is being analysed now, how far along, and what failed. */
+@Composable
+private fun BatchCard(b: AnalysisRunner.Batch, onStop: () -> Unit, onDismiss: () -> Unit, onSortByScore: () -> Unit) = AppCard(Modifier.fillMaxWidth(), highlight = !b.finished) {
+    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!b.finished) {
+            Text("تحلیل گروهی: ${fa(b.position)} از ${fa(b.total)}", style = MaterialTheme.typography.titleSmall)
+            b.current?.let {
+                Text("${it.title}${it.company?.let { c -> "، $c" }.orEmpty()}", style = MaterialTheme.typography.bodySmall.copy(textDirection = contentDir), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            LinearProgressIndicator(
+                progress = { if (b.total == 0) 0f else (b.done.size + b.failed.size).toFloat() / b.total },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text("می‌توانید در این مدت جستجو کنید؛ تحلیل‌ها پشت سر هم انجام و این‌جا اضافه می‌شوند.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton(onClick = onStop) { Text("توقف") }
+        } else {
+            Text(
+                "تحلیل گروهی تمام شد: ${fa(b.done.size)} آگهی" + if (b.failed.isNotEmpty()) "، ${fa(b.failed.size)} ناموفق" else "",
+                style = MaterialTheme.typography.titleSmall,
+            )
+            b.failed.forEach { (job, why) ->
+                Text("${job.title}: $why", style = MaterialTheme.typography.bodySmall.copy(textDirection = contentDir), color = MaterialTheme.colorScheme.error)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (b.done.size > 1) Button(onClick = { onSortByScore(); onDismiss() }) { Text("مرتب بر اساس تطابق") }
+                TextButton(onClick = onDismiss) { Text("بستن") }
+            }
+        }
     }
 }

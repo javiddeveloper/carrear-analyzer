@@ -1,5 +1,6 @@
 package com.careear.analyzer.ui.theme
 
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -150,14 +151,55 @@ fun RatingColors.forRating(rating: Float): Color = when {
     else -> high
 }
 
+/** The user's choice in the profile; [System] follows the phone. */
+enum class ThemeMode(val label: String) { System("خودکار"), Light("روشن"), Dark("تیره") }
+
+/** Whether the app is drawn dark right now, whatever decided it (the phone or the user). */
+val LocalDarkTheme = staticCompositionLocalOf { false }
+
 @Composable
 fun CareearAnalyzerTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    mode: ThemeMode = ThemeMode.System,
     content: @Composable () -> Unit,
 ) {
-    // A fixed brand palette instead of wallpaper colors, so ratings and states read the same everywhere.
-    val colorScheme: ColorScheme = if (darkTheme) DarkColors else LightColors
-    androidx.compose.runtime.CompositionLocalProvider(LocalRatingColors provides if (darkTheme) DarkRating else LightRating) {
+    val darkTheme = when (mode) {
+        ThemeMode.System -> isSystemInDarkTheme()
+        ThemeMode.Light -> false
+        ThemeMode.Dark -> true
+    }
+    // Switching themes fades every color across instead of flashing: a fixed brand palette, blended.
+    val t by androidx.compose.animation.core.animateFloatAsState(
+        if (darkTheme) 1f else 0f, androidx.compose.animation.core.tween(450), label = "theme",
+    )
+    val colorScheme: ColorScheme = when (t) {
+        0f -> LightColors
+        1f -> DarkColors
+        else -> blend(LightColors, DarkColors, t)
+    }
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalRatingColors provides if (darkTheme) DarkRating else LightRating,
+        LocalDarkTheme provides darkTheme,
+    ) {
         MaterialTheme(colorScheme = colorScheme, shapes = AppShapes, typography = AppTypography, content = content)
     }
+}
+
+private fun blend(a: ColorScheme, b: ColorScheme, t: Float): ColorScheme {
+    fun m(x: Color, y: Color) = androidx.compose.ui.graphics.lerp(x, y, t)
+    return a.copy(
+        primary = m(a.primary, b.primary), onPrimary = m(a.onPrimary, b.onPrimary),
+        primaryContainer = m(a.primaryContainer, b.primaryContainer), onPrimaryContainer = m(a.onPrimaryContainer, b.onPrimaryContainer),
+        secondary = m(a.secondary, b.secondary), onSecondary = m(a.onSecondary, b.onSecondary),
+        secondaryContainer = m(a.secondaryContainer, b.secondaryContainer), onSecondaryContainer = m(a.onSecondaryContainer, b.onSecondaryContainer),
+        tertiary = m(a.tertiary, b.tertiary), onTertiary = m(a.onTertiary, b.onTertiary),
+        background = m(a.background, b.background), onBackground = m(a.onBackground, b.onBackground),
+        surface = m(a.surface, b.surface), onSurface = m(a.onSurface, b.onSurface),
+        surfaceVariant = m(a.surfaceVariant, b.surfaceVariant), onSurfaceVariant = m(a.onSurfaceVariant, b.onSurfaceVariant),
+        surfaceContainerLowest = m(a.surfaceContainerLowest, b.surfaceContainerLowest), surfaceContainerLow = m(a.surfaceContainerLow, b.surfaceContainerLow),
+        surfaceContainer = m(a.surfaceContainer, b.surfaceContainer), surfaceContainerHigh = m(a.surfaceContainerHigh, b.surfaceContainerHigh),
+        surfaceContainerHighest = m(a.surfaceContainerHighest, b.surfaceContainerHighest),
+        outline = m(a.outline, b.outline), outlineVariant = m(a.outlineVariant, b.outlineVariant),
+        error = m(a.error, b.error), onError = m(a.onError, b.onError),
+        inverseSurface = m(a.inverseSurface, b.inverseSurface), inverseOnSurface = m(a.inverseOnSurface, b.inverseOnSurface),
+    )
 }
