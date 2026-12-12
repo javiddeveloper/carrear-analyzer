@@ -388,7 +388,7 @@ fun ResumeTextScreen(
             TopAppBar(
                 title = { Text(if (id == null) "رزومهٔ متنی" else "ویرایش متن رزومه", fontWeight = FontWeight.Bold) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") } },
-                actions = { HelpButton(HelpTopics.resumeText) },
+                actions = { HelpButton(HelpTopics.resumeText, overBar = true) },
             )
         },
         bottomBar = {

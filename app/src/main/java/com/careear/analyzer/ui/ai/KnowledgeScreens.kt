@@ -311,7 +311,7 @@ fun KnowledgeInterviewScreen(
             TopAppBar(
                 title = { Text("از من بپرس · ${scope.label}", fontWeight = FontWeight.Bold, maxLines = 1) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") } },
-                actions = { HelpButton(HelpTopics.interview) },
+                actions = { HelpButton(HelpTopics.interview, overBar = true) },
             )
         },
         bottomBar = {
