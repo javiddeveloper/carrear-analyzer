@@ -53,7 +53,9 @@ class ApplicationRepository(
             if (result is SiteResult.Ok) {
                 changes += store.merge(source.site.id, result.items)
                 _problems.update { it - source.site.id }
+                accounts.setTracking(source.site.id, true)
             } else {
+                if (result is SiteResult.NeedsLogin) accounts.setTracking(source.site.id, false)
                 _problems.update { it + (source.site.id to result) }
             }
         }

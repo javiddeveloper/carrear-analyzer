@@ -1,5 +1,6 @@
 package com.careear.analyzer.ui.profile
 
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,6 +40,10 @@ fun ProfileSheet(vm: AccountsViewModel, onDismiss: () -> Unit) {
     val connected by vm.connected.collectAsStateWithLifecycle()
     val guests by vm.guests.collectAsStateWithLifecycle()
     val loggingIn by vm.loggingIn.collectAsStateWithLifecycle()
+    val container = (LocalContext.current.applicationContext as com.careear.analyzer.CareearApp).container
+    val tracking by container.accountStore.tracking.collectAsStateWithLifecycle()
+    var trackingLogin by remember { mutableStateOf<JobSite?>(null) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
@@ -46,7 +51,7 @@ fun ProfileSheet(vm: AccountsViewModel, onDismiss: () -> Unit) {
             Spacer(Modifier.height(20.dp))
             Text("توکن‌ها و اتصال حساب‌ها", style = MaterialTheme.typography.titleMedium)
             Text(
-                "ورود با حساب در کروم انجام می‌شود، پس رمزهای ذخیره‌شده و ورود با گوگل کار می‌کنند. نشست در کروم می‌ماند؛ برای همین وضعیت رزومه‌ها را در خود سایت می‌بینید. در حالت مهمان فقط جستجو می‌کنید.",
+                "ورود با حساب در کروم انجام می‌شود، پس رمزهای ذخیره‌شده و ورود با گوگل کار می‌کنند. اپ به نشست کروم دسترسی ندارد؛ برای پیگیری وضعیت رزومه‌ها در جابینجا و جاب‌ویژن، «اتصال برای پیگیری» را بزنید و یک بار داخل اپ وارد شوید. در حالت مهمان فقط جستجو می‌کنید.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
@@ -57,6 +62,9 @@ fun ProfileSheet(vm: AccountsViewModel, onDismiss: () -> Unit) {
                     site = site,
                     isConnected = site.id in connected,
                     isGuest = site.id in guests,
+                    tracks = site.id in container.applications.supported,
+                    isTracking = site.id in tracking,
+                    onTrack = { trackingLogin = site },
                     onLogin = { vm.startLogin(site) },
                     onGuest = { vm.connectAsGuest(site) },
                     onDisconnect = { vm.disconnect(site) },
@@ -66,6 +74,13 @@ fun ProfileSheet(vm: AccountsViewModel, onDismiss: () -> Unit) {
     }
 
     loggingIn?.let { site -> SiteLogin(site, onOpened = vm::finishLogin) }
+    trackingLogin?.let { site ->
+        TrackingLoginDialog(site, onDone = {
+            trackingLogin = null
+            container.accountStore.connect(site.id, asGuest = false)
+            scope.launch { container.applications.refresh(interactive = true) }
+        }, onCancel = { trackingLogin = null })
+    }
 }
 
 @Composable
@@ -73,6 +88,9 @@ private fun SiteRow(
     site: JobSite,
     isConnected: Boolean,
     isGuest: Boolean,
+    tracks: Boolean,
+    isTracking: Boolean,
+    onTrack: () -> Unit,
     onLogin: () -> Unit,
     onGuest: () -> Unit,
     onDisconnect: () -> Unit,
@@ -85,14 +103,24 @@ private fun SiteRow(
         Column(Modifier.weight(1f)) {
             Text(site.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
             Text(
+                // Says what is actually true: the app can only vouch for a login it can read itself.
                 when {
                     !isConnected -> "متصل نیست"
-                    isGuest -> "متصل، مهمان"
-                    else -> "متصل با حساب"
+                    isGuest -> "مهمان، فقط جستجو"
+                    isTracking -> "پیگیری رزومه فعال است"
+                    tracks -> "ورود در کروم؛ پیگیری خاموش"
+                    else -> "ورود در کروم"
                 },
                 style = MaterialTheme.typography.labelMedium,
-                color = if (isConnected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = when {
+                    isTracking -> androidx.compose.ui.graphics.Color(0xFF34C46A)
+                    isConnected -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                },
             )
+            if (tracks && isConnected && !isTracking) TextButton(onClick = onTrack, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+                Text("اتصال برای پیگیری", style = MaterialTheme.typography.labelLarge)
+            }
         }
         if (isConnected) {
             // A guest can still sign in later.

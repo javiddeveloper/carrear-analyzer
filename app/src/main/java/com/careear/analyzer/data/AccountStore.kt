@@ -24,13 +24,30 @@ class AccountStore(context: Context) {
     /** Connected sites that use guest mode (a subset of [connected]). */
     val guests: StateFlow<Set<String>> = _guests.asStateFlow()
 
+    private val _tracking = MutableStateFlow(prefs.getStringSet(KEY_TRACKING, emptySet())!!.toSet())
+    /**
+     * Sites whose applications the app itself could read on the last check, i.e. it is really
+     * signed in (in-app), not just the user in Chrome.
+     */
+    val tracking: StateFlow<Set<String>> = _tracking.asStateFlow()
+
+    fun setTracking(siteId: String, on: Boolean) {
+        val next = if (on) _tracking.value + siteId else _tracking.value - siteId
+        if (next == _tracking.value) return
+        prefs.edit().putStringSet(KEY_TRACKING, next).apply()
+        _tracking.value = next
+    }
+
     /** Connects [siteId] with the user's account, or as a guest when [asGuest]. */
     fun connect(siteId: String, asGuest: Boolean) = save(
         connected = _connected.value + siteId,
         guests = if (asGuest) _guests.value + siteId else _guests.value - siteId,
     )
 
-    fun disconnect(siteId: String) = save(_connected.value - siteId, _guests.value - siteId)
+    fun disconnect(siteId: String) {
+        setTracking(siteId, false)
+        save(_connected.value - siteId, _guests.value - siteId)
+    }
 
     private fun save(connected: Set<String>, guests: Set<String>) {
         prefs.edit().putStringSet(KEY, connected).putStringSet(KEY_GUESTS, guests).apply()
@@ -41,5 +58,6 @@ class AccountStore(context: Context) {
     private companion object {
         const val KEY = "connected_sites"
         const val KEY_GUESTS = "guest_sites"
+        const val KEY_TRACKING = "tracking_sites"
     }
 }

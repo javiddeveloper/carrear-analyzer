@@ -19,8 +19,9 @@ import kotlinx.coroutines.launch
 
 class ApplicationsViewModel(
     private val repo: ApplicationRepository,
-    accounts: AccountStore,
+    private val accountStore: AccountStore,
 ) : ViewModel() {
+    private val accounts = accountStore
     val all: StateFlow<List<TrackedApplication>> = repo.store.all
     val checkedAt: StateFlow<Map<String, Long>> = repo.store.checkedAt
     val problems: StateFlow<Map<String, SiteResult>> = repo.problems
@@ -29,6 +30,23 @@ class ApplicationsViewModel(
     val sites: StateFlow<List<Pair<JobSite, Boolean>>> = combine(accounts.connected, accounts.guests) { connected, guests ->
         JobSites.all.filter { it.id in repo.supported }.map { it to (it.id in connected && it.id !in guests) }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Sites the app itself can read (signed in inside the app). */
+    val tracking: StateFlow<Set<String>> = accounts.tracking
+
+    private val _trackingLogin = MutableStateFlow<JobSite?>(null)
+    /** The site whose in-app login (for tracking only) is open. */
+    val trackingLogin: StateFlow<JobSite?> = _trackingLogin.asStateFlow()
+
+    fun startTrackingLogin(site: JobSite) { _trackingLogin.value = site }
+    fun cancelTrackingLogin() { _trackingLogin.value = null }
+
+    /** After the in-app login: the site counts as signed in with an account, and is read at once. */
+    fun finishTrackingLogin() {
+        _trackingLogin.value?.let { accountStore.connect(it.id, asGuest = false) }
+        _trackingLogin.value = null
+        refresh()
+    }
 
     /** The site's own «my applications» page, to open in Chrome where the user is signed in. */
     fun applicationsPage(siteId: String): String? = repo.pageUrl(siteId)

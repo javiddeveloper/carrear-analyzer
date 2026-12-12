@@ -102,7 +102,7 @@ fun ApplicationsScreen(
     val problems by vm.problems.collectAsStateWithLifecycle()
     val checkedAt by vm.checkedAt.collectAsStateWithLifecycle()
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()
-    val loggingIn by accountsVm.loggingIn.collectAsStateWithLifecycle()
+    val trackingLogin by vm.trackingLogin.collectAsStateWithLifecycle()
     val jobs = (context.applicationContext as CareearApp).container.jobRepository
     val verifying by jobs.sitesNeedingVerification.collectAsStateWithLifecycle()
     var filter by rememberSaveable { mutableStateOf<Stage?>(null) }
@@ -130,10 +130,10 @@ fun ApplicationsScreen(
         if (signedIn.isEmpty()) {
             EmptyState(
                 icon = AppIcons.Resume,
-                title = "وارد سایت‌ها شوید",
-                body = "ورود در کروم انجام می‌شود. وضعیت رزومه‌هایی که از قبل خوانده شده این‌جا می‌ماند و صفحهٔ درخواست‌های هر سایت از همین‌جا باز می‌شود.",
-                actionLabel = "ورود به ${sites.firstOrNull()?.first?.name ?: "سایت"}",
-                onAction = { sites.firstOrNull()?.first?.let(accountsVm::startLogin) },
+                title = "پیگیری رزومه‌ها را روشن کنید",
+                body = "برای این‌که اپ وضعیت رزومه‌ها را بخواند و خبر بدهد، یک بار داخل خود اپ وارد سایت شوید. ورود در کروم برای اپ خوانا نیست؛ بقیهٔ کارها مثل قبل در کروم می‌ماند.",
+                actionLabel = "اتصال ${sites.firstOrNull()?.first?.name ?: "سایت"} برای پیگیری",
+                onAction = { sites.firstOrNull()?.first?.let(vm::startTrackingLogin) },
                 modifier = Modifier.padding(padding).fillMaxSize(),
             )
         } else LazyColumn(
@@ -142,12 +142,12 @@ fun ApplicationsScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(sites.filter { !it.second }, key = { "login:" + it.first.id }) { (site, _) ->
-                Banner("ورود به ${site.name} در کروم انجام می‌شود.", "ورود به ${site.name}") { accountsVm.startLogin(site) }
+                Banner("برای پیگیری رزومه‌های ${site.name}، یک بار داخل اپ وارد شوید.", "اتصال برای پیگیری") { vm.startTrackingLogin(site) }
             }
             items(problems.entries.toList(), key = { "problem:" + it.key }) { (siteId, result) ->
                 val site = JobSites.all.first { it.id == siteId }
-                // Signing in happens in Chrome now, where the app can't read the session: show the site's own page instead.
-                if (result is SiteResult.NeedsLogin) Banner("وضعیت تازهٔ رزومه‌های ${site.name} را در خود سایت ببینید.", "دیدن در ${site.name}") { openInCustomTab(context, vm.applicationsPage(site.id) ?: site.loginUrl) }
+                // A Chrome login can't be read by the app: offer the in-app login made for tracking.
+                if (result is SiteResult.NeedsLogin) Banner("پیگیری ${site.name} خاموش است: اپ به ورود شما در کروم دسترسی ندارد.", "اتصال برای پیگیری") { vm.startTrackingLogin(site) }
                 else Banner("${site.name}: ${(result as? SiteResult.Failed)?.message.orEmpty()}", "تلاش دوباره", vm::refresh)
             }
             // Counts per stage double as the filter: one row instead of a chart card plus chips.
@@ -163,7 +163,9 @@ fun ApplicationsScreen(
         }
     }
 
-    loggingIn?.let { site -> SiteLogin(site, onOpened = accountsVm::finishLogin) }
+    trackingLogin?.let { site ->
+        com.careear.analyzer.ui.profile.TrackingLoginDialog(site, onDone = vm::finishTrackingLogin, onCancel = vm::cancelTrackingLogin)
+    }
     verifying.firstOrNull { it in signedIn }?.let { id ->
         VerificationOverlay(JobSites.all.first { it.id == id }, onCancel = {})
     }
