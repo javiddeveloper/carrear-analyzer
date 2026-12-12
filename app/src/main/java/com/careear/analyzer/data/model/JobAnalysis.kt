@@ -16,7 +16,32 @@ data class JobAnalysis(
     val resumeTips: List<String> = emptyList(),
     val company: CompanyInsight = CompanyInsight(),
     val interviewQuestions: List<String> = emptyList(),
+    /** Chance of a reply or interview: fit weighed with the employer and the ad's history. */
+    val chance: Chance? = null,
+    /** What the employer's numbers, the ad's history and the user's own history mean here. */
+    val signals: List<Signal> = emptyList(),
+    val salaryAdvice: String = "",
+    val decision: Decision? = null,
+    /** Whether employer numbers or ad history were sent; false in older analyses. */
+    val usedSignals: Boolean = false,
 ) {
+    @Serializable
+    data class Chance(val score: Int = 0, val reason: String = "")
+
+    @Serializable
+    data class Signal(val label: String = "", val tone: String = "warn", val text: String = "")
+
+    @Serializable
+    data class Decision(val action: String = "", val reason: String = "") {
+        val label get() = when (action) {
+            "apply_now" -> "همین حالا بفرستید"
+            "apply" -> "بفرستید"
+            "apply_carefully" -> "با احتیاط بفرستید"
+            else -> "بگذرید"
+        }
+        companion object { val ACTIONS = setOf("apply_now", "apply", "apply_carefully", "skip") }
+    }
+
     @Serializable
     data class Requirement(
         val item: String = "",

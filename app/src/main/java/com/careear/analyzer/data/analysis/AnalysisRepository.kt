@@ -31,9 +31,10 @@ class AnalysisRepository(
         job: JobPosting,
         detail: JobDetail,
         reviews: List<CompanyReview>,
+        context: com.careear.analyzer.data.insights.JobInsight? = null,
     ): SavedAnalysis {
-        val payload = AnalysisPayload.build(profile, job, detail, reviews)
-        val answer = ai.chatJson(ANALYSIS_SYSTEM, payload.json, maxTokens = 2_000)
+        val payload = AnalysisPayload.build(profile, job, detail, reviews, context)
+        val answer = ai.chatJson(ANALYSIS_SYSTEM, payload.json, maxTokens = 2_600)
         val analysis = decode(answer.json, JobAnalysis.serializer()).let {
             it.copy(
                 score = it.score.coerceIn(0, 100),
@@ -44,6 +45,10 @@ class AnalysisRepository(
                     )
                 },
                 company = it.company.copy(relevantReviews = payload.relatedReviews, totalReviews = payload.totalReviews),
+                chance = it.chance?.let { c -> c.copy(score = c.score.coerceIn(0, 100)) },
+                signals = it.signals.filter { s -> s.text.isNotBlank() }.take(6),
+                decision = it.decision?.takeIf { d -> d.action in JobAnalysis.Decision.ACTIONS },
+                usedSignals = context != null && (context.company != null || context.signals != null),
             )
         }
         return SavedAnalysis(
@@ -148,6 +153,15 @@ class AnalysisRepository(
             You are a careful career advisor for the Iranian job market. You get JSON with:
             the candidate's target role and profile, a job ad (its text may be cut), and employee reviews of the ad's company
             (reviews with "aboutTargetRole": true are from people in or near the candidate's target role).
+            It may also have:
+            - "employer": numbers about the company. respondsToApplications, interviewExperience and feedbackOnRejection
+              are applicants' own scores out of 5 (how often the company answers résumés, how interviews go, whether
+              rejected people are told); employeeScore and employeeSubScores are employees' scores out of 5; plus size,
+              founding year, ownership, open ads.
+            - "adSignals": what was seen of this ad: daysOpen, sameJobRepostedTimes (the same job posted again at least a
+              week apart: hard to fill, high turnover, or a standing ad), companyAdsLast90Days, the ad's salary and the
+              market median for similar titles (million toman a month) with salaryVsMarketPercent.
+            - "myHistory": the candidate's own earlier applications to this ad or company and how far they got.
 
             Return ONLY a JSON object, all text in Persian (keep technical names as written):
             {
@@ -171,13 +185,27 @@ class AnalysisRepository(
                 "sentiment": {"positive": int, "neutral": int, "negative": int}
                                                // how many of the given reviews are positive, mixed or negative; all 0 if none
               },
-              "interviewQuestions": [string]   // 3-6 likely questions for this ad
+              "interviewQuestions": [string],  // 3-6 likely questions for this ad
+              "chance": {"score": int, "reason": string},
+                                               // 0-100: the chance of getting a reply/interview, from fit AND the employer's
+                                               // responsiveness, the ad's age and reposts, and myHistory; reason one sentence
+              "signals": [{"label": string, "tone": "good"|"warn"|"bad", "text": string}],
+                                               // up to 6 readings of employer/adSignals/myHistory that matter for this candidate,
+                                               // e.g. label «پاسخ‌گویی», «تکرار آگهی», «حقوق نسبت به بازار», «سابقهٔ شما»;
+                                               // text says what it means and what to do; [] if none of those fields was given
+              "salaryAdvice": string,          // what monthly salary to ask for, using the ad, the market median and the fit;
+                                               // empty if no salary data at all
+              "decision": {"action": "apply_now"|"apply"|"apply_carefully"|"skip", "reason": string}
+                                               // the overall call, weighing fit, company and signals; reason one sentence
             }
             Length: at most 10 requirements, at most 5 items in every other list, each item one short sentence;
             "summary" and "forTargetRole" at most 3 sentences each. Output compact JSON without extra whitespace.
             Rules: base everything only on the given data; do not invent facts about the company.
             If there are no reviews, leave company fields empty and say in "summary" that no reviews were found.
             Judge the fit for the ad's own role, and note when the ad's role differs from the target role.
+            "score" and "breakdown" are about the résumé fit only; the employer and ad signals go into "chance",
+            "signals" and "decision". A low respondsToApplications or many reposts lower the chance, not the fit.
+            If an earlier application to this company was rejected or ignored, say so in "signals" and in "decision".
         """.trimIndent()
     }
 }

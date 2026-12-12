@@ -38,6 +38,8 @@ class AnalysisRunner(
     private val analysis: AnalysisRepository,
     private val ai: AiSettings,
     private val scope: CoroutineScope,
+    /** Employer numbers, ad history and the user's applications for an ad; null if unavailable. */
+    private val insights: suspend (JobPosting) -> com.careear.analyzer.data.insights.JobInsight? = { null },
 ) {
     /** Whether an analysis can run now (résumé profile, AI key and consent). */
     val ready get() = resumes.resume.value?.profile != null && ai.config.value.hasKey && ai.config.value.consented
@@ -114,8 +116,9 @@ class AnalysisRunner(
         } ?: throw AnalysisFailure(AD_FAILED)
         onStep(AnalysisStep.ReadingReviews)
         val companyReviews = readReviews(job)
+        val context = runCatching { withTimeoutOrNull(REVIEWS_TIMEOUT_MS) { insights(job) } }.getOrNull()
         onStep(AnalysisStep.Thinking)
-        analysis.analyze(profile, job, detail, companyReviews)
+        analysis.analyze(profile, job, detail, companyReviews, context)
     }
 
     /** Every review site's reviews of the company, cached copies first; a site that fails is skipped. */

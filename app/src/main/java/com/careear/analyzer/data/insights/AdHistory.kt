@@ -45,7 +45,7 @@ data class AdSignals(
         get() {
             val s = salary ?: return null
             val m = marketMedian ?: return null
-            return (((s.first + s.second) / 2 / m - 1) * 100).toInt()
+            return Math.round(((s.first + s.second) / 2 / m - 1) * 100)
         }
 }
 

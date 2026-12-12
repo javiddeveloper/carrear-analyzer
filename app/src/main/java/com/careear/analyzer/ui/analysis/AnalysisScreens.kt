@@ -168,6 +168,15 @@ private fun AnalysisRow(a: SavedAnalysis, onOpenJob: () -> Unit, onClick: () -> 
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             parts?.let { PartsLegend(it) }
+            a.analysis.decision?.let { d ->
+                val col = decisionColor(d.action)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
+                    androidx.compose.material3.Surface(color = col.copy(alpha = 0.16f), shape = MaterialTheme.shapes.small) {
+                        Text(d.label, color = col, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                    }
+                    a.analysis.chance?.let { Text("شانس پاسخ ${fa(it.score)}٪", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
+                }
+            }
         }
         if (parts != null) SegmentRing(parts, 64.dp, 7.dp) {
             Text("${fa(overall)}٪", color = ChartColors.forScore(overall), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
@@ -395,6 +404,8 @@ private fun SummaryTab(saved: SavedAnalysis) {
         }
         Text(a.verdict, style = MaterialTheme.typography.bodyLarge.copy(textDirection = contentDir))
     }
+    // The call to make, first: fit alone doesn't say whether sending is worth it.
+    if (a.decision != null || a.chance != null) DecisionPanel(a)
     a.breakdown?.let { b ->
         Panel("ریز امتیاز") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -406,6 +417,12 @@ private fun SummaryTab(saved: SavedAnalysis) {
             }
         }
     }
+    if (a.signals.isNotEmpty()) Panel("نشانه‌های این آگهی و شرکت") {
+        a.signals.forEach { SignalRow(it) }
+    }
+    if (a.salaryAdvice.isNotBlank()) Panel("حقوق پیشنهادی شما") {
+        Text(a.salaryAdvice, style = MaterialTheme.typography.bodyMedium.copy(textDirection = contentDir))
+    }
     // The one warning worth seeing without opening the company tab.
     if (a.company.redFlags.isNotEmpty()) Panel("هشدارها") { BulletList(null, a.company.redFlags, ChartColors.bad) }
     if (saved.promptTokens + saved.completionTokens > 0) Text(
@@ -414,10 +431,59 @@ private fun SummaryTab(saved: SavedAnalysis) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Text(
-        "این تحلیل را مدل هوش مصنوعی از روی رزومه، آگهی و تجربه‌های کارکنان نوشته و ممکن است خطا داشته باشد.",
+        if (a.usedSignals) "این تحلیل را مدل هوش مصنوعی از روی رزومه، آگهی، تجربه‌های کارکنان، امتیازهای پاسخ‌گویی شرکت و تاریخچهٔ آگهی‌ها نوشته و ممکن است خطا داشته باشد."
+        else "این تحلیل را مدل هوش مصنوعی از روی رزومه، آگهی و تجربه‌های کارکنان نوشته و ممکن است خطا داشته باشد. تحلیل دوباره، پاسخ‌گویی شرکت و تاریخچهٔ آگهی را هم در نظر می‌گیرد.",
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+}
+
+private fun toneColor(tone: String) = when (tone.lowercase()) { "good" -> ChartColors.good; "bad" -> ChartColors.bad; else -> ChartColors.mid }
+
+private fun decisionColor(action: String) = when (action) {
+    "apply_now", "apply" -> ChartColors.good
+    "apply_carefully" -> ChartColors.mid
+    else -> ChartColors.bad
+}
+
+/** «بفرستید / با احتیاط / بگذرید», why, and the chance of hearing back as a bar. */
+@Composable
+private fun DecisionPanel(a: JobAnalysis) = Panel {
+    a.decision?.let { d ->
+        val col = decisionColor(d.action)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            androidx.compose.material3.Surface(color = col.copy(alpha = 0.16f), shape = MaterialTheme.shapes.small) {
+                Text(d.label, color = col, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+            }
+            Text("پیشنهاد نهایی", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (d.reason.isNotBlank()) Text(d.reason, style = MaterialTheme.typography.bodyMedium.copy(textDirection = contentDir))
+    }
+    a.chance?.let { c ->
+        if (a.decision != null) Divider()
+        val col = ChartColors.forScore(c.score)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("شانس پاسخ", style = MaterialTheme.typography.bodyMedium)
+            androidx.compose.foundation.layout.Box(
+                Modifier.weight(1f).height(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest),
+            ) {
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(c.score / 100f).height(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(col))
+            }
+            Text("${fa(c.score)}٪", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = col)
+        }
+        if (c.reason.isNotBlank()) Text(c.reason, style = MaterialTheme.typography.bodySmall.copy(textDirection = contentDir), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun SignalRow(sig: JobAnalysis.Signal) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+        androidx.compose.foundation.layout.Box(Modifier.padding(top = 6.dp).size(10.dp).background(toneColor(sig.tone), androidx.compose.foundation.shape.CircleShape))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (sig.label.isNotBlank()) Text(sig.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text(sig.text, style = MaterialTheme.typography.bodySmall.copy(textDirection = contentDir))
+        }
+    }
 }
 
 @Composable
@@ -599,11 +665,12 @@ internal fun fa(n: Int) = PersianText.toPersianDigits(n.toString())
 
 /** Order of the analyses: the newest first by default, or the best match first. */
 enum class AnalysisSort(val label: String) {
-    Newest("جدیدترین"), Score("بیشترین تطابق"), Oldest("قدیمی‌ترین");
+    Newest("جدیدترین"), Score("بیشترین تطابق"), Chance("بیشترین شانس پاسخ"), Oldest("قدیمی‌ترین");
 
     fun apply(list: List<SavedAnalysis>): List<SavedAnalysis> = when (this) {
         Newest -> list.sortedByDescending { it.createdAt }
         Score -> list.sortedWith(compareByDescending<SavedAnalysis> { it.analysis.score }.thenByDescending { it.createdAt })
+        Chance -> list.sortedWith(compareByDescending<SavedAnalysis> { it.analysis.chance?.score ?: -1 }.thenByDescending { it.analysis.score })
         Oldest -> list.sortedBy { it.createdAt }
     }
 }

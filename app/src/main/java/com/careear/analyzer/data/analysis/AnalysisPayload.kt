@@ -40,7 +40,7 @@ object AnalysisPayload {
     private val compact = Json { explicitNulls = false; encodeDefaults = false }
     private val SPACES = Regex("\\s+")
 
-    fun build(profile: ResumeProfile, job: JobPosting, detail: JobDetail, reviews: List<CompanyReview>): Built {
+    fun build(profile: ResumeProfile, job: JobPosting, detail: JobDetail, reviews: List<CompanyReview>, context: com.careear.analyzer.data.insights.JobInsight? = null): Built {
         val terms = RoleMatcher.termsFor(profile.targetRole)
         val (related, other) = reviews.partition { RoleMatcher.isRelevant(it, terms) }
         val sentRelated = related.take(RELATED_REVIEWS)
@@ -61,8 +61,62 @@ object AnalysisPayload {
                 sentRelated.forEach { add(review(it, aboutTarget = true, RELATED_REVIEW_CHARS)) }
                 sentOther.forEach { add(review(it, aboutTarget = false, OTHER_REVIEW_CHARS)) }
             })
+            context?.company?.let { put("employer", employer(it)) }
+            context?.signals?.let { s -> adSignals(s, job)?.let { put("adSignals", it) } }
+            context?.let { c -> history(c)?.let { put("myHistory", it) } }
         }.toString()
         return Built(json, sentRelated.size, sentRelated.size + sentOther.size, sentRelated.map { ref(it, true) } + sentOther.map { ref(it, false) })
+    }
+
+    /**
+     * The employer as numbers: how it treats applicants (Jobvision, from applicants' own reports,
+     * each out of 5), what employees score it, and what kind of company it is.
+     */
+    private fun employer(c: com.careear.analyzer.data.insights.CompanyInsights) = buildJsonObject {
+        c.responseScore?.let { put("respondsToApplications", it) }
+        c.interviewScore?.let { put("interviewExperience", it) }
+        c.rejectFeedbackScore?.let { put("feedbackOnRejection", it) }
+        c.reviewScore?.let { put("employeeScore", it) }
+        if (c.reviewCount > 0) put("employeeReviewCount", c.reviewCount)
+        if (c.interviewCount > 0) put("interviewReportCount", c.interviewCount)
+        val parts = listOfNotNull(
+            c.pay?.let { "pay" to it }, c.balance?.let { "workLifeBalance" to it }, c.culture?.let { "culture" to it },
+            c.growth?.let { "careerGrowth" to it }, c.management?.let { "management" to it }, c.learning?.let { "learning" to it },
+        )
+        if (parts.isNotEmpty()) put("employeeSubScores", buildJsonObject { parts.forEach { (k, v) -> put(k, v) } })
+        c.founded?.let { put("founded", it) }
+        c.size?.let { put("size", it) }
+        c.industry?.let { put("industry", it) }
+        c.ownership?.let { put("ownership", it) }
+        if (c.governmental == true) put("governmental", true)
+        c.city?.let { put("city", it) }
+        c.activeJobs?.let { put("openAds", it) }
+        c.totalJobs?.let { put("adsEver", it) }
+    }
+
+    /** What the app has seen of this ad and this kind of job, on the phone only. */
+    private fun adSignals(s: com.careear.analyzer.data.insights.AdSignals, job: JobPosting): kotlinx.serialization.json.JsonObject? {
+        val o = buildJsonObject {
+            s.daysOpen?.let { put("daysOpen", it) }
+            if (s.reposts > 0) put("sameJobRepostedTimes", s.reposts)
+            if (s.companyAds90 > 1) put("companyAdsLast90Days", s.companyAds90)
+            s.salary?.let { put("adSalaryMillionToman", if (it.first == it.second) "${it.first}" else "${it.first}-${it.second}") }
+            s.marketMedian?.let { put("marketMedianSalaryMillionToman", it); put("marketSampleAds", s.marketCount) }
+            s.salaryVsMarket?.let { put("salaryVsMarketPercent", it) }
+        }
+        return o.takeIf { it.isNotEmpty() }
+    }
+
+    /** The candidate's own applications to this ad or company and how they went. */
+    private fun history(c: com.careear.analyzer.data.insights.JobInsight): kotlinx.serialization.json.JsonObject? {
+        val all = listOfNotNull(c.application) + c.otherApplications
+        if (all.isEmpty()) return null
+        return buildJsonObject {
+            c.application?.let { put("thisAd", "${it.stage.name} (${it.status})" + (it.appliedAt?.let { d -> ", sent $d" } ?: "")) }
+            if (c.otherApplications.isNotEmpty()) put("otherAdsAtThisCompany", buildJsonArray {
+                c.otherApplications.take(5).forEach { a -> add(JsonPrimitive("${a.title}: ${a.stage.name}" + (a.seenAt?.let { ", seen $it" } ?: ""))) }
+            })
+        }
     }
 
     /** Facts then sections as one text, whitespace collapsed, cut at [AD_CHARS]. */

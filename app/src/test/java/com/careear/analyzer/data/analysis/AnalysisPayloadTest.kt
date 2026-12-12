@@ -31,4 +31,21 @@ class AnalysisPayloadTest {
         assertFalse(built.json.contains("null"))
         assertFalse(built.json.contains("\"education\""))
     }
+
+    @Test fun adSignalsAreSentWhenKnown() {
+        val signals = com.careear.analyzer.data.insights.AdSignals(
+            daysOpen = 40, reposts = 3, companyAds90 = 5, marketMedian = 50f, marketCount = 12, salary = 40f to 40f,
+        )
+        val ctx = com.careear.analyzer.data.insights.JobInsight(null, emptyList(), null, null, false, signals)
+        val json = AnalysisPayload.build(ResumeProfile(targetRole = "اندروید"), job, longAd, emptyList(), ctx).json
+        assertTrue(json.contains("\"sameJobRepostedTimes\":3"))
+        assertTrue(json.contains("\"salaryVsMarketPercent\":-20"))
+        assertFalse(json.contains("employer"))
+        assertFalse(json.contains("myHistory"))
+    }
+
+    @Test fun noContextSendsNoSignals() {
+        val json = AnalysisPayload.build(ResumeProfile(targetRole = "اندروید"), job, longAd, emptyList()).json
+        assertFalse(json.contains("adSignals"))
+    }
 }

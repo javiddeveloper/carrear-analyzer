@@ -126,6 +126,7 @@ class AppContainer(private val app: Application) {
     val analysisRunner = com.careear.analyzer.data.analysis.AnalysisRunner(
         jobRepository, reviewRepository, resumeStore, analysisRepository, aiSettings,
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate),
+        insights = { jobInsights.full(it) },
     )
 }
 
