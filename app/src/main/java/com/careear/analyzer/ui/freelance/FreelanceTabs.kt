@@ -1,5 +1,8 @@
 package com.careear.analyzer.ui.freelance
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.clickable
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
@@ -431,8 +434,9 @@ fun SendBidDialog(site: JobSite, record: BidRecord, onSent: () -> Unit, onClose:
     var loading by remember { mutableStateOf(true) }
     var webView by remember { mutableStateOf<WebView?>(null) }
     LaunchedEffect(Unit) { copy(context, record.draft.text) }
-    DisposableEffect(Unit) { onDispose { CookieManager.getInstance().flush(); webView?.destroy() } }
-    val fill = remember(record) { fillScript(record) }
+    val divar = site.id == com.careear.analyzer.data.JobSites.DIVAR.id
+    DisposableEffect(Unit) { onDispose { if (divar) keepSignIn(site); CookieManager.getInstance().flush(); webView?.destroy() } }
+    val fill = remember(record) { if (divar) divarChatScript(record) else fillScript(record) }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Scaffold(
             topBar = {
@@ -443,13 +447,15 @@ fun SendBidDialog(site: JobSite, record: BidRecord, onSent: () -> Unit, onClose:
                 )
             },
         ) { padding ->
-            Column(Modifier.padding(padding).fillMaxSize()) {
+            // The site's own message box sits at the bottom of its page: keep it above the keyboard and
+            // the gesture bar (this window draws edge to edge).
+            Column(Modifier.padding(padding).consumeWindowInsets(padding).imePadding().navigationBarsPadding().fillMaxSize()) {
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                 Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        if (site.id == com.careear.analyzer.data.JobSites.DIVAR.id)
-                            "متن پیشنهاد کپی شد. در آگهی دکمهٔ «چت» را بزنید (اگر وارد دیوار نیستید، اول با شماره‌تان وارد شوید)، متن را بچسبانید و بفرستید؛ " +
-                                "مبلغ ${price(record.draft.amount)}، ${fa(record.draft.days)} روز. بعد «فرستادم» را بزنید."
+                        if (divar)
+                            "چت آگهی خودش باز می‌شود و متن پیشنهاد در جعبهٔ پیام نوشته می‌شود (کپی هم شده)؛ فقط دکمهٔ ارسالِ دیوار را بزنید و بعد «فرستادم». " +
+                                "بار اول با شماره‌تان وارد دیوار شوید؛ دفعه‌های بعد وارد می‌مانید."
                         else "اگر وارد ${site.name} نیستید، اول همین‌جا وارد شوید. فرم پیشنهاد تا جای ممکن پر می‌شود و متن هم کپی شده؛ " +
                             "مبلغ ${price(record.draft.amount)}، ${fa(record.draft.days)} روز. بعد از زدن دکمهٔ ارسالِ خود سایت، «فرستادم» را بزنید.",
                         style = MaterialTheme.typography.bodySmall,
@@ -467,6 +473,7 @@ fun SendBidDialog(site: JobSite, record: BidRecord, onSent: () -> Unit, onClose:
                                 override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) { loading = true }
                                 override fun onPageFinished(view: WebView, url: String?) {
                                     loading = false
+                                    if (divar) keepSignIn(site)
                                     view.evaluateJavascript(fill, null)
                                 }
                             }
@@ -479,6 +486,62 @@ fun SendBidDialog(site: JobSite, record: BidRecord, onSent: () -> Unit, onClose:
             }
         }
     }
+}
+
+/**
+ * Keeps the user signed in to [site] across app restarts: a sign-in cookie set without an expiry
+ * lives only as long as the WebView, so it is written back with one (30 days). Only cookies whose
+ * names say they carry the sign-in are touched.
+ */
+internal fun keepSignIn(site: JobSite) {
+    val manager = CookieManager.getInstance()
+    val url = "https://${site.host}"
+    manager.getCookie(url)?.split(";")?.map { it.trim() }
+        ?.filter { c -> Regex("^(token|.*auth.*|.*session.*)$", RegexOption.IGNORE_CASE).matches(c.substringBefore("=")) && c.substringAfter("=").isNotBlank() }
+        ?.forEach { c -> manager.setCookie(url, "$c; Max-Age=2592000; Path=/; Domain=.${site.host}; Secure") }
+    manager.flush()
+}
+
+/**
+ * Divar: opens the ad's chat and writes the bid into its message box. It never presses send; if
+ * the user isn't signed in, Divar's own sign-in comes first and the chat opens after it.
+ */
+private fun divarChatScript(r: BidRecord): String {
+    fun js(s: String) = kotlinx.serialization.json.JsonPrimitive(s).toString()
+    return """
+        (function () {
+          if (window.__careearChat) return; window.__careearChat = true;
+          var text = ${js(r.draft.text)}, clicked = false, tries = 0;
+          function box() {
+            var t = [].slice.call(document.querySelectorAll('textarea, [contenteditable="true"]')).filter(function (e) {
+              return e.offsetParent !== null && !/جستجو/.test(e.getAttribute('placeholder') || '');
+            });
+            return t[t.length - 1];
+          }
+          function fill(e) {
+            e.focus();
+            if (e.tagName === 'TEXTAREA') {
+              if (e.value) return true;
+              Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(e, text);
+              e.dispatchEvent(new Event('input', { bubbles: true }));
+            } else {
+              if ((e.innerText || '').trim()) return true;
+              document.execCommand('insertText', false, text);
+            }
+            return true;
+          }
+          var timer = setInterval(function () {
+            if (++tries > 90) { clearInterval(timer); return; }
+            var e = /\/chat/.test(location.pathname) ? box() : null;
+            if (e && fill(e)) { clearInterval(timer); return; }
+            if (!clicked) {
+              var b = document.querySelector('.start-chat-button, [class*="start-chat"]') ||
+                [].slice.call(document.querySelectorAll('button')).filter(function (x) { return (x.innerText || '').trim() === 'چت'; })[0];
+              if (b) { clicked = true; b.click(); }
+            }
+          }, 1000);
+        })()
+    """.trimIndent()
 }
 
 /** Opens the page's bid form and fills price, days and text where fields by those names exist. */
