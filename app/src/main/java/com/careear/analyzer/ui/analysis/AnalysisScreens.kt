@@ -1,5 +1,18 @@
 package com.careear.analyzer.ui.analysis
 
+import com.careear.analyzer.ui.common.PillTab
+import com.careear.analyzer.ui.common.PillTabs
+import androidx.compose.ui.text.style.TextOverflow
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.key
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.careear.analyzer.ui.common.SortButton
+import com.careear.analyzer.ui.common.AppCard
+
 import androidx.compose.foundation.background
 import com.careear.analyzer.ui.common.CompanyLogo
 import com.careear.analyzer.data.model.overallScore
@@ -23,7 +36,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -67,7 +80,13 @@ private val contentDir = TextDirection.Content
 @Composable
 fun AnalysesScreen(onOpen: (JobPosting) -> Unit, vm: AnalysesViewModel = viewModel(factory = AppViewModels.Factory)) {
     val all by vm.all.collectAsStateWithLifecycle()
-    Scaffold(topBar = { TopAppBar(title = { Text("تحلیل‌ها", fontWeight = FontWeight.Bold) }) }) { padding ->
+    var sort by rememberSaveable { mutableStateOf(AnalysisSort.Newest) }
+    Scaffold(topBar = {
+        TopAppBar(
+            title = { Text("تحلیل‌ها", fontWeight = FontWeight.Bold) },
+            actions = { if (all.size > 1) SortButton(AnalysisSort.entries.map { it to it.label }, sort, { sort = it }) },
+        )
+    }) { padding ->
         if (all.isEmpty()) EmptyState(
             icon = AppIcons.Analytics,
             title = "هنوز تحلیلی نکرده‌اید",
@@ -75,16 +94,16 @@ fun AnalysesScreen(onOpen: (JobPosting) -> Unit, vm: AnalysesViewModel = viewMod
             modifier = Modifier.padding(padding).fillMaxSize(),
         ) else LazyColumn(
             Modifier.padding(padding).fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(all, key = { it.key }) { a -> AnalysisRow(a) { onOpen(a.job) } }
+            items(sort.apply(all), key = { it.key }) { a -> AnalysisRow(a) { onOpen(a.job) } }
         }
     }
 }
 
 @Composable
-private fun AnalysisRow(a: SavedAnalysis, onClick: () -> Unit) = OutlinedCard(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+private fun AnalysisRow(a: SavedAnalysis, onClick: () -> Unit) = AppCard(Modifier.fillMaxWidth(), onClick = onClick) {
     val b = a.analysis.breakdown
     val parts = b?.let {
         listOf(
@@ -96,13 +115,13 @@ private fun AnalysisRow(a: SavedAnalysis, onClick: () -> Unit) = OutlinedCard(Mo
     }
     val overall = a.analysis.overallScore
     // In RTL: logo at the start (right), details, then the chart at the end (left).
-    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
         CompanyLogo(a.job.logoUrl, a.job.company, size = 44.dp)
         Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(a.job.title, style = MaterialTheme.typography.titleSmall.copy(textDirection = contentDir), maxLines = 2)
             a.job.company?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             Text(
-                "برای «\u2068${a.targetRole}\u2069» · ${PersianText.formatJalali(a.createdAt)}",
+                "برای «\u2068${a.targetRole}\u2069»، ${PersianText.formatJalali(a.createdAt)}",
                 style = MaterialTheme.typography.labelSmall.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Rtl),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -145,6 +164,7 @@ fun JobAnalysisScreen(
     val resume by vm.resume.collectAsStateWithLifecycle()
     val ai by vm.aiConfig.collectAsStateWithLifecycle()
     val progress by vm.progress.collectAsStateWithLifecycle()
+    val fullTexts by vm.fullTexts.collectAsStateWithLifecycle()
     var askConsent by remember { mutableStateOf(false) }
     var askRerun by remember { mutableStateOf(false) }
     val start = { if (ai.consented) vm.run() else askConsent = true }
@@ -154,14 +174,29 @@ fun JobAnalysisScreen(
             title = { Text("تحلیل آگهی", fontWeight = FontWeight.Bold) },
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") } },
             actions = {
-                if (saved != null && step == null && resume?.profile != null) IconButton(onClick = { askRerun = true }) { Icon(Icons.Filled.Refresh, "تحلیل دوباره") }
+                if (saved != null && step == null && resume?.profile != null) IconButton(onClick = { askRerun = true }) { Icon(Icons.Outlined.Refresh, "تحلیل دوباره") }
             },
         )
     }) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column {
-                Text(vm.job.title, style = MaterialTheme.typography.titleMedium.copy(textDirection = contentDir))
-                vm.job.company?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        val report = saved?.takeIf { step == null }
+        // A finished report gets tabs, each scrolling on its own; everything else is one short page.
+        if (report != null) Column(Modifier.padding(padding).fillMaxSize()) {
+            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                CompanyLogo(vm.job.logoUrl, vm.job.company, size = 40.dp)
+                Column(Modifier.weight(1f)) {
+                    Text(vm.job.title, style = MaterialTheme.typography.titleSmall.copy(textDirection = contentDir), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    vm.job.company?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
+                }
+            }
+            error?.let { Text(it, Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error) }
+            ReportTabs(report, fullTexts, Modifier.weight(1f))
+        } else Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                CompanyLogo(vm.job.logoUrl, vm.job.company, size = 44.dp)
+                Column(Modifier.weight(1f)) {
+                    Text(vm.job.title, style = MaterialTheme.typography.titleMedium.copy(textDirection = contentDir))
+                    vm.job.company?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
             }
             val s = step
             when {
@@ -175,7 +210,6 @@ fun JobAnalysisScreen(
                 )
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            saved?.let { if (s == null) Report(it) }
         }
     }
 
@@ -191,7 +225,7 @@ fun JobAnalysisScreen(
 }
 
 @Composable
-private fun Need(text: String, action: String, onAction: () -> Unit) = Card(Modifier.fillMaxWidth()) {
+private fun Need(text: String, action: String, onAction: () -> Unit) = AppCard(Modifier.fillMaxWidth()) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(text)
         Button(onClick = onAction) { Text(action) }
@@ -212,131 +246,186 @@ private fun Progress(step: AnalysisStep, received: Int?) = Column(Modifier.fillM
     )
 }
 
+/** The report's parts, one tab each; a part with nothing in it gets no tab. */
+private enum class ReportTab(val label: String) {
+    Summary("خلاصه"), Requirements("نیازمندی‌ها"), Fit("قوت و کمبود"), Company("شرکت"), Reviews("تجربه‌ها"), Interview("مصاحبه")
+}
+
+/**
+ * The report in tabs, swiped or tapped. The open tab and how far each tab is scrolled survive
+ * leaving the screen and turning the phone.
+ */
 @Composable
-private fun Report(saved: SavedAnalysis) {
+private fun ReportTabs(saved: SavedAnalysis, fullTexts: Map<String, String>, modifier: Modifier = Modifier) {
     val a = saved.analysis
     val c = a.company
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Panel {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                ScoreRing(a.overallScore, 112.dp)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("امتیاز کلی", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    a.companyScore?.let { cs ->
-                        Text(
-                            "تطابق رزومه ${fa(a.score)}٪ · اعتبار شرکت ${fa(cs)}٪ از روی تجربه‌های کارکنان",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (cs < 40) ChartColors.bad else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+    val tabs = remember(saved) {
+        buildList {
+            add(ReportTab.Summary to null)
+            if (a.requirements.isNotEmpty()) add(ReportTab.Requirements to a.requirements.size)
+            if (a.strengths.isNotEmpty() || a.gaps.isNotEmpty() || a.resumeTips.isNotEmpty()) add(ReportTab.Fit to null)
+            add(ReportTab.Company to c.totalReviews.takeIf { it > 0 })
+            if (saved.reviews.isNotEmpty()) add(ReportTab.Reviews to saved.reviews.size)
+            if (a.interviewQuestions.isNotEmpty()) add(ReportTab.Interview to a.interviewQuestions.size)
+        }
+    }
+    val pager = rememberPagerState { tabs.size }
+    val scope = rememberCoroutineScope()
+    // One scroll position per tab, kept by name so it outlives the pager dropping the page.
+    val scrolls = tabs.associate { (t, _) -> t to key(t) { rememberSaveable(t.name, saver = ScrollState.Saver) { ScrollState(0) } } }
+
+    Column(modifier) {
+        PillTabs(
+            tabs = tabs.map { (t, n) -> PillTab(t.label, n) },
+            selected = pager.currentPage,
+            onSelect = { scope.launch { pager.animateScrollToPage(it) } },
+            modifier = Modifier.padding(vertical = 6.dp),
+        )
+        HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1, verticalAlignment = Alignment.Top) { page ->
+            val tab = tabs[page].first
+            Column(
+                Modifier.fillMaxSize().verticalScroll(scrolls.getValue(tab)).padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                when (tab) {
+                    ReportTab.Summary -> SummaryTab(saved)
+                    ReportTab.Requirements -> RequirementsTab(a)
+                    ReportTab.Fit -> FitTab(a)
+                    ReportTab.Company -> CompanyTab(saved)
+                    ReportTab.Reviews -> Panel {
+                        saved.reviews.forEachIndexed { i, r ->
+                            if (i > 0) Divider()
+                            ReviewRefRow(r, r.body.ifBlank { r.url?.let(fullTexts::get) ?: r.snippet })
+                        }
                     }
-                    Text(a.verdict, style = MaterialTheme.typography.bodyLarge.copy(textDirection = contentDir))
+                    ReportTab.Interview -> Panel("سؤال‌های احتمالی مصاحبه") { BulletList(null, a.interviewQuestions, ChartColors.info) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SummaryTab(saved: SavedAnalysis) {
+    val a = saved.analysis
+    Panel {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            ScoreRing(a.overallScore, 104.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("امتیاز کلی", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                a.companyScore?.let { cs ->
                     Text(
-                        "برای «\u2068${saved.targetRole}\u2069» · ${PersianText.formatJalali(saved.createdAt)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        "تطابق رزومه ${fa(a.score)}٪، اعتبار شرکت ${fa(cs)}٪ از روی تجربه‌های کارکنان",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (cs < 40) ChartColors.bad else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                Text(
+                    "برای «\u2068${saved.targetRole}\u2069»، ${PersianText.formatJalali(saved.createdAt)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
-
-        a.breakdown?.let { b ->
-            Panel("ریز امتیاز") {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    Aspect("مهارت‌ها", b.skills)
-                    Aspect("سابقه", b.experience)
-                    Aspect("سطح", b.seniority)
-                    Aspect("حوزهٔ کاری", b.domain)
-                    a.companyScore?.let { Aspect("شرکت", it) }
-                }
+        Text(a.verdict, style = MaterialTheme.typography.bodyLarge.copy(textDirection = contentDir))
+    }
+    a.breakdown?.let { b ->
+        Panel("ریز امتیاز") {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                Aspect("مهارت‌ها", b.skills)
+                Aspect("سابقه", b.experience)
+                Aspect("سطح", b.seniority)
+                Aspect("حوزهٔ کاری", b.domain)
+                a.companyScore?.let { Aspect("شرکت", it) }
             }
         }
+    }
+    // The one warning worth seeing without opening the company tab.
+    if (a.company.redFlags.isNotEmpty()) Panel("هشدارها") { BulletList(null, a.company.redFlags, ChartColors.bad) }
+    if (saved.promptTokens + saved.completionTokens > 0) Text(
+        "ذخیره‌شده روی گوشی؛ باز کردن دوباره هزینه ندارد. مصرف: ${fa(saved.promptTokens)} توکن ورودی + ${fa(saved.completionTokens)} توکن خروجی",
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Text(
+        "این تحلیل را مدل هوش مصنوعی از روی رزومه، آگهی و تجربه‌های کارکنان نوشته و ممکن است خطا داشته باشد.",
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
 
-        if (a.requirements.isNotEmpty()) Panel("نیازمندی‌های آگهی") {
-            val met = a.requirements.count { it.status.equals("met", true) }
-            val partial = a.requirements.count { it.status.equals("partial", true) }
-            val missing = a.requirements.size - met - partial
+@Composable
+private fun RequirementsTab(a: JobAnalysis) = Panel {
+    val met = a.requirements.count { it.status.equals("met", true) }
+    val partial = a.requirements.count { it.status.equals("partial", true) }
+    val missing = a.requirements.size - met - partial
+    DonutWithLegend(
+        listOf(
+            Slice("دارید", met, ChartColors.good),
+            Slice("تا حدی", partial, ChartColors.mid),
+            Slice("ندارید", missing, ChartColors.bad),
+        ),
+        centerValue = "${fa(met)} از ${fa(a.requirements.size)}",
+        centerLabel = "برآورده",
+    )
+    Divider()
+    a.requirements.forEach { RequirementRow(it) }
+}
+
+@Composable
+private fun FitTab(a: JobAnalysis) {
+    if (a.strengths.isNotEmpty() || a.gaps.isNotEmpty()) Panel {
+        DonutWithLegend(
+            listOf(Slice("نقطهٔ قوت", a.strengths.size, ChartColors.good), Slice("کمبود", a.gaps.size, ChartColors.bad)),
+            centerValue = fa(a.strengths.size + a.gaps.size),
+            centerLabel = "مورد",
+        )
+        Divider()
+        BulletList("نقاط قوت", a.strengths, ChartColors.good)
+        BulletList("کمبودها", a.gaps, ChartColors.bad)
+    }
+    if (a.resumeTips.isNotEmpty()) Panel("پیشنهاد برای رزومه") { BulletList(null, a.resumeTips, ChartColors.info) }
+}
+
+@Composable
+private fun CompanyTab(saved: SavedAnalysis) {
+    val c = saved.analysis.company
+    Panel {
+        if (c.totalReviews == 0) {
+            Text("تجربه‌ای از کارکنان این شرکت پیدا نشد.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            val sentiment = c.sentiment?.takeIf { it.total > 0 }
+            if (sentiment != null) DonutWithLegend(
+                listOf(
+                    Slice("مثبت", sentiment.positive, ChartColors.good),
+                    Slice("بینابین", sentiment.neutral, ChartColors.neutral),
+                    Slice("منفی", sentiment.negative, ChartColors.bad),
+                ),
+                centerValue = fa(sentiment.total),
+                centerLabel = "تجربه",
+            )
             DonutWithLegend(
                 listOf(
-                    Slice("دارید", met, ChartColors.good),
-                    Slice("تا حدی", partial, ChartColors.mid),
-                    Slice("ندارید", missing, ChartColors.bad),
+                    Slice("دربارهٔ «${saved.targetRole}»", c.relevantReviews, ChartColors.info),
+                    Slice("بخش‌های دیگر", c.totalReviews - c.relevantReviews, ChartColors.neutral),
                 ),
-                centerValue = "${fa(met)} از ${fa(a.requirements.size)}",
-                centerLabel = "برآورده",
+                centerValue = fa(c.totalReviews),
+                centerLabel = "خوانده‌شده",
             )
             Divider()
-            a.requirements.forEach { RequirementRow(it) }
         }
-
-        if (a.strengths.isNotEmpty() || a.gaps.isNotEmpty()) Panel("نقاط قوت و کمبودها") {
-            DonutWithLegend(
-                listOf(Slice("نقطهٔ قوت", a.strengths.size, ChartColors.good), Slice("کمبود", a.gaps.size, ChartColors.bad)),
-                centerValue = fa(a.strengths.size + a.gaps.size),
-                centerLabel = "مورد",
-            )
-            Divider()
-            BulletList("نقاط قوت", a.strengths, ChartColors.good)
-            BulletList("کمبودها", a.gaps, ChartColors.bad)
-        }
-
-        if (a.resumeTips.isNotEmpty()) Panel("پیشنهاد برای رزومه") { BulletList(null, a.resumeTips, ChartColors.info) }
-
-        Panel("دربارهٔ شرکت") {
-            if (c.totalReviews == 0) {
-                Text("تجربه‌ای از کارکنان این شرکت پیدا نشد.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else {
-                val sentiment = c.sentiment?.takeIf { it.total > 0 }
-                if (sentiment != null) DonutWithLegend(
-                    listOf(
-                        Slice("مثبت", sentiment.positive, ChartColors.good),
-                        Slice("بینابین", sentiment.neutral, ChartColors.neutral),
-                        Slice("منفی", sentiment.negative, ChartColors.bad),
-                    ),
-                    centerValue = fa(sentiment.total),
-                    centerLabel = "تجربه",
-                )
-                DonutWithLegend(
-                    listOf(
-                        Slice("دربارهٔ «${saved.targetRole}»", c.relevantReviews, ChartColors.info),
-                        Slice("بخش‌های دیگر", c.totalReviews - c.relevantReviews, ChartColors.neutral),
-                    ),
-                    centerValue = fa(c.totalReviews),
-                    centerLabel = "خوانده‌شده",
-                )
-                Divider()
-            }
-            // With no reviews the model only restates that none were found.
-            if (c.totalReviews > 0) Para(null, c.summary)
-            Para("برای «${saved.targetRole}»", c.forTargetRole)
-            Para("حقوق", c.salary)
-            Para("مصاحبه", c.interview)
-        }
-
-        if (c.redFlags.isNotEmpty()) Panel("هشدارها") { BulletList(null, c.redFlags, ChartColors.bad) }
-        if (saved.reviews.isNotEmpty()) Panel("تجربه‌هایی که خوانده شد") {
-            saved.reviews.forEachIndexed { i, r ->
-                if (i > 0) Divider()
-                ReviewRefRow(r)
-            }
-        }
-        if (a.interviewQuestions.isNotEmpty()) Panel("سؤال‌های احتمالی مصاحبه") { BulletList(null, a.interviewQuestions, ChartColors.info) }
-
-        if (saved.promptTokens + saved.completionTokens > 0) Text(
-            "ذخیره‌شده روی گوشی؛ باز کردن دوباره هزینه ندارد. مصرف: ${fa(saved.promptTokens)} توکن ورودی + ${fa(saved.completionTokens)} توکن خروجی",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            "این تحلیل را مدل هوش مصنوعی از روی رزومه، آگهی و تجربه‌های کارکنان نوشته و ممکن است خطا داشته باشد.",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        // With no reviews the model only restates that none were found.
+        if (c.totalReviews > 0) Para(null, c.summary)
+        Para("برای «${saved.targetRole}»", c.forTargetRole)
+        Para("حقوق", c.salary)
+        Para("مصاحبه", c.interview)
     }
+    if (c.redFlags.isNotEmpty()) Panel("هشدارها") { BulletList(null, c.redFlags, ChartColors.bad) }
 }
 
 /** One review the analysis read: where it's from, its gist, and a link to it. */
 @Composable
-private fun ReviewRefRow(r: com.careear.analyzer.data.model.ReviewRef) {
+private fun ReviewRefRow(r: com.careear.analyzer.data.model.ReviewRef, text: String) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val source = when (r.sourceId) { "tajrobewiki" -> "ویکی‌تجربه"; "tajrobe-github" -> "تجربه‌های کاری"; else -> r.sourceId }
     Column(
@@ -357,13 +446,13 @@ private fun ReviewRefRow(r: com.careear.analyzer.data.model.ReviewRef) {
             r.dateText?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         (r.title ?: r.position)?.let { Text(it, style = MaterialTheme.typography.titleSmall.copy(textDirection = contentDir), maxLines = 1) }
-        Text(r.snippet, style = MaterialTheme.typography.bodySmall.copy(textDirection = contentDir), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3)
+        Text(text, style = MaterialTheme.typography.bodySmall.copy(textDirection = contentDir), color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (r.url != null) Text("دیدن در $source ←", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
     }
 }
 
 @Composable
-private fun Panel(title: String? = null, content: @Composable () -> Unit) = OutlinedCard(Modifier.fillMaxWidth()) {
+private fun Panel(title: String? = null, content: @Composable () -> Unit) = AppCard(Modifier.fillMaxWidth()) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         title?.let { Text(it, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
         content()
@@ -424,3 +513,14 @@ private fun RequirementRow(r: JobAnalysis.Requirement) {
 }
 
 internal fun fa(n: Int) = PersianText.toPersianDigits(n.toString())
+
+/** Order of the analyses: the newest first by default, or the best match first. */
+enum class AnalysisSort(val label: String) {
+    Newest("جدیدترین"), Score("بیشترین تطابق"), Oldest("قدیمی‌ترین");
+
+    fun apply(list: List<SavedAnalysis>): List<SavedAnalysis> = when (this) {
+        Newest -> list.sortedByDescending { it.createdAt }
+        Score -> list.sortedWith(compareByDescending<SavedAnalysis> { it.analysis.score }.thenByDescending { it.createdAt })
+        Oldest -> list.sortedBy { it.createdAt }
+    }
+}

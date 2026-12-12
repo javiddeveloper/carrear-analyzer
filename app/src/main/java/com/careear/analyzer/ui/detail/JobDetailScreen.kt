@@ -1,5 +1,45 @@
 package com.careear.analyzer.ui.detail
 
+import androidx.compose.ui.unit.Velocity
+import kotlin.math.roundToInt
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import com.careear.analyzer.ui.common.sweepBorder
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material.icons.outlined.Schedule
+import com.careear.analyzer.ui.common.siteColor
+import com.careear.analyzer.ui.common.MetaPill
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.outlined.Business
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Factory
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
+import com.careear.analyzer.ui.common.SortButton
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.careear.analyzer.ui.theme.forRating
+import com.careear.analyzer.ui.theme.AppTheme
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import com.careear.analyzer.ui.common.AppCard
+
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.OutlinedButton
@@ -26,12 +66,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -92,24 +132,43 @@ fun JobDetailScreen(
     val reviews by vm.reviews.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    // Each tab keeps how far it was scrolled while another tab is open.
+    val adList = rememberLazyListState()
+    val companyList = rememberLazyListState()
+    val reviewsList = rememberLazyListState()
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("جزئیات آگهی") },
+                title = {
+                    val d = detail.detail
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        CompanyLogo(d?.logoUrl ?: vm.job.logoUrl, d?.company ?: vm.job.company, size = 36.dp)
+                        Column {
+                            Text(d?.title ?: vm.job.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                d?.company ?: vm.job.company ?: vm.site.name,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "بازگشت") }
                 },
                 actions = {
                     // Same as pull-to-refresh, for people who don't swipe.
                     IconButton(onClick = { if (tab == 0) vm.loadDetail() else vm.refreshReviews() }) {
-                        Icon(Icons.Filled.Refresh, contentDescription = "به‌روزرسانی")
+                        Icon(Icons.Outlined.Refresh, contentDescription = "به‌روزرسانی")
                     }
                     IconButton(onClick = {
                         val send = Intent(Intent.ACTION_SEND).setType("text/plain")
                             .putExtra(Intent.EXTRA_TEXT, "${vm.job.title}\n${vm.job.url}")
                         context.startActivity(Intent.createChooser(send, null))
-                    }) { Icon(Icons.Filled.Share, contentDescription = "اشتراک‌گذاری آگهی") }
+                    }) { Icon(Icons.Outlined.Share, contentDescription = "اشتراک‌گذاری آگهی") }
                 },
             )
         },
@@ -120,39 +179,98 @@ fun JobDetailScreen(
                     Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     val analysed by vm.analysed.collectAsStateWithLifecycle()
-                    OutlinedButton(onClick = { onAnalyze(vm.job) }, modifier = Modifier.heightIn(min = 52.dp)) {
+                    // Until this ad is analysed, a soft light circles the button: slow enough not to pull the eye
+                    // from the text, steady enough to say there's something to try here.
+                    androidx.compose.material3.FilledTonalButton(
+                        onClick = { onAnalyze(vm.job) },
+                        modifier = Modifier.heightIn(min = 48.dp).sweepBorder(
+                            active = !analysed,
+                            shape = androidx.compose.foundation.shape.CircleShape,
+                            color = Color(0xFF8FB0FF),
+                            periodMillis = 4200,
+                            breathe = true,
+                        ),
+                    ) {
                         Icon(AppIcons.Analytics, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(if (analysed) "دیدن تحلیل" else "تحلیل")
                     }
                     Button(
                         onClick = { openInCustomTab(context, vm.job.url) },
-                        modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     ) { Text("ارسال رزومه در ${vm.site.name}") }
                 }
             }
         },
     ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
-            Header(vm, detail.detail)
-            PrimaryTabRow(selectedTabIndex = tab) {
-                Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("جزئیات آگهی") })
-                Tab(
-                    selected = tab == 1,
-                    onClick = { tab = 1 },
-                    text = {
-                        val n = reviews.totalCount
-                        Text(if (n == 0) "تجربهٔ کارکنان" else "تجربهٔ کارکنان ($n)")
-                    },
-                )
+        // The site, age and tabs slide away while reading down and come back on the first move up,
+        // so the text gets the whole screen and the tabs are never more than a flick away.
+        var headerHeight by remember { mutableIntStateOf(0) }
+        var headerOffset by remember { mutableFloatStateOf(0f) }
+        val collapse = remember {
+            object : NestedScrollConnection {
+                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                    val next = (headerOffset + available.y).coerceIn(-headerHeight.toFloat(), 0f)
+                    val used = next - headerOffset
+                    headerOffset = next
+                    return Offset(0f, used)
+                }
+
+                // Never left half shown: it settles open or closed, whichever is nearer.
+                override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                    val h = headerHeight.toFloat()
+                    if (headerOffset < 0f && headerOffset > -h) {
+                        val target = if (headerOffset > -h / 2) 0f else -h
+                        androidx.compose.animation.core.animate(headerOffset, target, animationSpec = androidx.compose.animation.core.tween(180)) { v, _ -> headerOffset = v }
+                    }
+                    return Velocity.Zero
+                }
             }
+        }
+        LaunchedEffect(tab) { headerOffset = 0f }
+        Column(Modifier.padding(padding).fillMaxSize().nestedScroll(collapse)) {
+          Column(
+            Modifier.clipToBounds().layout { measurable, constraints ->
+                val p = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+                headerHeight = p.height
+                val shown = (p.height + headerOffset).roundToInt().coerceIn(0, p.height)
+                layout(p.width, shown) { p.place(0, shown - p.height) }
+            },
+          ) {
+            // Where the ad is and how fresh it is decide whether it's worth a look: shown up front, not in small print.
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MetaPill(vm.site.name, siteColor(vm.site.id))
+                vm.job.postedAgo?.let { ago ->
+                    val days = PersianText.postedAgeDays(ago)
+                    val color = when {
+                        days == null -> MaterialTheme.colorScheme.onSurfaceVariant
+                        days <= 1 -> Color(0xFF34C46A)
+                        days <= 7 -> MaterialTheme.colorScheme.primary
+                        else -> Color(0xFFF5B425)
+                    }
+                    MetaPill(ago, color, icon = Icons.Outlined.Schedule)
+                }
+            }
+            val n = reviews.totalCount
+            com.careear.analyzer.ui.common.PillTabs(
+                tabs = listOf(
+                    com.careear.analyzer.ui.common.PillTab("جزئیات آگهی"),
+                    com.careear.analyzer.ui.common.PillTab("دربارهٔ شرکت"),
+                    com.careear.analyzer.ui.common.PillTab("تجربهٔ کارکنان", count = n.takeIf { it > 0 }),
+                ),
+                selected = tab,
+                onSelect = { tab = it },
+                modifier = Modifier.padding(vertical = 8.dp),
+            )
+          }
             when (tab) {
-                0 -> DetailTab(detail, onRefresh = vm::loadDetail)
-                else -> ReviewsTab(reviews, onRetry = vm::loadReviews, onRefresh = vm::refreshReviews)
+                0 -> DetailTab(detail, title = vm.job.title, onRefresh = vm::loadDetail, listState = adList)
+                1 -> CompanyTab(detail, vm.job, siteName = vm.site.name, onRefresh = vm::loadDetail, listState = companyList)
+                else -> ReviewsTab(reviews, onRetry = vm::loadReviews, onRefresh = vm::refreshReviews, listState = reviewsList)
             }
         }
     }
@@ -160,47 +278,34 @@ fun JobDetailScreen(
     if (detail.needsVerification) VerificationOverlay(vm.site, onCancel = vm::cancelDetail)
 }
 
-@Composable
-private fun Header(vm: JobDetailViewModel, detail: JobDetail?) {
-    val job = vm.job
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CompanyLogo(detail?.logoUrl ?: job.logoUrl, detail?.company ?: job.company, size = 56.dp)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                detail?.title ?: job.title,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-            )
-            (detail?.company ?: job.company)?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Label(vm.site.name, color = MaterialTheme.colorScheme.primaryContainer)
-                job.postedAgo?.let { Label(it) }
-            }
-        }
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DetailTab(state: DetailState, onRefresh: () -> Unit) {
+private fun DetailTab(state: DetailState, title: String, onRefresh: () -> Unit, listState: LazyListState) {
     val d = state.detail
-    PullToRefreshBox(isRefreshing = state.loading && d != null, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
+    // The pull indicator only answers the user's own pull, not automatic refreshes.
+    var pulled by remember { mutableStateOf(false) }
+    LaunchedEffect(state.loading) { if (!state.loading) pulled = false }
+    // Sections that only repeat a fact from the grid (same title and text) are left out.
+    val factKeys = d?.facts.orEmpty().map { norm(it.label) to norm(it.value) }.toSet()
+    val factLabels = d?.facts.orEmpty().map { norm(it.label) }.toSet()
+    val sections = d?.adSections.orEmpty().filterNot { sec ->
+        (norm(sec.title) to norm(sec.body)) in factKeys || (norm(sec.title) in factLabels && sec.body.length < 80)
+    }
+    PullToRefreshBox(isRefreshing = pulled && state.loading, onRefresh = { pulled = true; onRefresh() }, modifier = Modifier.fillMaxSize()) {
         LazyColumn(
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            state = listState,
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
+            // The full title only when the one-line bar above cuts it.
+            val fullTitle = d?.title ?: title
+            if (fullTitle.length > 32) item(key = "title") {
+                Text(fullTitle, style = MaterialTheme.typography.titleMedium)
+            }
             if (state.error != null) item(key = "error") {
                 InfoBanner(
-                    icon = Icons.Filled.Warning,
+                    icon = Icons.Outlined.Warning,
                     text = if (d == null) "آگهی خوانده نشد: ${state.error}" else "به‌روزرسانی نشد؛ نسخهٔ ذخیره‌شده را می‌بینید.",
                     actionLabel = "تلاش مجدد",
                     onAction = onRefresh,
@@ -210,37 +315,35 @@ private fun DetailTab(state: DetailState, onRefresh: () -> Unit) {
             if (d == null && state.loading) item(key = "loading") { LoadingBlock("در حال خواندن آگهی از سایت…") }
             if (d != null) {
                 if (d.facts.isNotEmpty()) item(key = "facts") { FactsCard(d.facts) }
-                items(d.sections, key = { "section:${it.title}" }) { s ->
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(sections, key = { "section:${it.title}" }) { s ->
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         SectionHeader(s.title)
-                        Text(s.body, style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 1.7.em))
+                        // Sites leave runs of empty lines between paragraphs: one blank line is enough.
+                        Text(s.body.replace(Regex("""\n[ \t\u200c]*(\n[ \t\u200c]*)+"""), "\n\n").trim(), style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 1.65.em))
                     }
                 }
-                if (d.facts.isEmpty() && d.sections.isEmpty()) item(key = "empty") {
-                    EmptyState(Icons.Filled.Info, "متن آگهی خوانده نشد", "متن کامل را با دکمهٔ پایین صفحه در خود سایت ببینید.")
+                if (d.facts.isEmpty() && sections.isEmpty()) item(key = "empty") {
+                    EmptyState(Icons.Outlined.Info, "متن آگهی خوانده نشد", "متن کامل را با دکمهٔ پایین صفحه در خود سایت ببینید.")
                 }
             }
         }
     }
 }
 
+/** The ad's facts in a two-column grid, label above value, so they take half the height of a list. */
 @Composable
 private fun FactsCard(facts: List<JobDetail.Fact>) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(vertical = 4.dp)) {
-            facts.forEachIndexed { i, f ->
-                if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        f.label,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(0.4f),
-                    )
-                    Text(f.value, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(0.6f))
+    AppCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            facts.chunked(2).forEach { pair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    pair.forEach { f ->
+                        Column(Modifier.weight(1f)) {
+                            Text(f.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(f.value, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
         }
@@ -249,12 +352,13 @@ private fun FactsCard(facts: List<JobDetail.Fact>) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ReviewsTab(state: ReviewsState, onRetry: (String) -> Unit, onRefresh: () -> Unit) {
+private fun ReviewsTab(state: ReviewsState, onRetry: (String) -> Unit, onRefresh: () -> Unit, listState: LazyListState) {
     val context = LocalContext.current
     // null = every site.
     var sourceFilter by rememberSaveable { mutableStateOf<String?>(null) }
     val names = state.sources.associate { it.source.id to it.source.name }
-    val shown = state.merged.filter { sourceFilter == null || it.sourceId == sourceFilter }
+    var sort by rememberSaveable { mutableStateOf(ReviewSort.Newest) }
+    val shown = sort.apply(state.merged.filter { sourceFilter == null || it.sourceId == sourceFilter })
 
     PullToRefreshBox(
         isRefreshing = state.loading && state.found.isNotEmpty(),
@@ -262,8 +366,9 @@ private fun ReviewsTab(state: ReviewsState, onRetry: (String) -> Unit, onRefresh
         modifier = Modifier.fillMaxSize(),
     ) {
         LazyColumn(
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            state = listState,
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
             // 1) Company overview: one card, one overall rating, the sites it came from.
@@ -273,13 +378,12 @@ private fun ReviewsTab(state: ReviewsState, onRetry: (String) -> Unit, onRefresh
 
             // 2) The reviews themselves, under their own heading, with a source filter.
             if (state.merged.isNotEmpty()) {
-                item(key = "list-header") {
-                    SectionHeader("نظرات کارکنان و متقاضیان", Modifier.padding(top = 12.dp)) {
-                        Text("جدیدترین", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                item(key = "filters") {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (state.found.size > 1) Box(Modifier.weight(1f)) { SourceFilters(state, sourceFilter, onSelect = { sourceFilter = it }) }
+                        else Text("تجربه‌ها", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                        SortButton(ReviewSort.entries.map { it to it.label }, sort, { sort = it })
                     }
-                }
-                if (state.found.size > 1) item(key = "filters") {
-                    SourceFilters(state, sourceFilter, onSelect = { sourceFilter = it })
                 }
                 items(shown, key = { "${it.sourceId}:${it.id}" }) { r ->
                     ReviewCard(r, sourceName = names[r.sourceId].orEmpty(), onOpen = { r.url?.let { openInCustomTab(context, it) } })
@@ -288,42 +392,39 @@ private fun ReviewsTab(state: ReviewsState, onRetry: (String) -> Unit, onRefresh
                 // A site may have the company's page with nobody having written on it yet.
                 val page = state.found.firstOrNull()?.let { it.source.name to it.data!!.companyUrl }
                 if (page != null) EmptyState(
-                    Icons.Filled.Info, "هنوز کسی تجربه‌ای ننوشته",
+                    Icons.Outlined.Info, "هنوز کسی تجربه‌ای ننوشته",
                     "صفحهٔ «${state.found.first().data!!.companyName}» در ${page.first} هست، ولی هنوز تجربه‌ای از کار یا مصاحبه در آن ثبت نشده. " +
                         "تجربه‌هایی که پایین همان صفحه زیر «تجربه‌های مرتبط در …» آمده، مال شرکت‌های دیگرِ همین صنعت‌اند و نام شرکتشان روی هر کارت نوشته شده.",
                     actionLabel = "دیدن صفحه در ${page.first}",
                     onAction = { openInCustomTab(context, page.second) },
-                ) else EmptyState(Icons.Filled.Info, "این شرکت در سایت‌های تجربه نیست", "نه ویکی‌تجربه و نه تجربه‌های کاری صفحه‌ای برای این شرکت ندارند.")
+                ) else EmptyState(Icons.Outlined.Info, "این شرکت در سایت‌های تجربه نیست", "نه ویکی‌تجربه و نه تجربه‌های کاری صفحه‌ای برای این شرکت ندارند.")
             }
         }
     }
 }
 
-/** Overall score for the company plus one row per review site (status, rating, link). */
+/**
+ * The company's overall score in one row, then one compact pill per review site with its own
+ * score and count (tap opens the company's page there; a failed site offers a retry).
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RatingSummary(state: ReviewsState, onRetry: (String) -> Unit, onOpen: (String) -> Unit) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column {
-            val overall = state.overallRating
-            Row(
-                Modifier.fillMaxWidth().padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
+    val overall = state.overallRating
+    AppCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(
-                    overall?.let { "%.1f".format(it) } ?: "–",
-                    style = MaterialTheme.typography.displaySmall,
+                    overall?.let { PersianText.toPersianDigits("%.1f".format(java.util.Locale.US, it)) } ?: "–",
+                    style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
+                    color = overall?.let { AppTheme.rating.forRating(it) } ?: MaterialTheme.colorScheme.onSurface,
                 )
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("امتیاز کلی شرکت", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     if (overall != null) StarRow(overall)
                     Text(
                         when {
-                            state.totalCount > 0 -> "بر اساس ${state.totalCount} تجربه از ${state.found.size} سایت"
+                            state.totalCount > 0 -> "امتیاز کلی، ${PersianText.toPersianDigits(state.totalCount.toString())} تجربه از ${PersianText.toPersianDigits(state.found.size.toString())} سایت"
                             state.loading -> "در حال جستجو در سایت‌های تجربه…"
                             else -> "امتیازی ثبت نشده"
                         },
@@ -332,51 +433,40 @@ private fun RatingSummary(state: ReviewsState, onRetry: (String) -> Unit, onOpen
                     )
                 }
             }
-            state.sources.forEach { s ->
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                SourceRow(s, onRetry = { onRetry(s.source.id) }, onOpen = { s.data?.let { onOpen(it.companyUrl) } })
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                state.sources.forEach { s -> SourcePill(s, onRetry = { onRetry(s.source.id) }, onOpen = { s.data?.let { onOpen(it.companyUrl) } }) }
             }
         }
     }
 }
 
 @Composable
-private fun SourceRow(s: SourceReviews, onRetry: () -> Unit, onOpen: () -> Unit) {
+private fun SourcePill(s: SourceReviews, onRetry: () -> Unit, onOpen: () -> Unit) {
     val d = s.data
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .then(
-                if (d != null) Modifier.clickable(role = Role.Button, onClickLabel = "باز کردن صفحهٔ شرکت در ${s.source.name}", onClick = onOpen)
-                else Modifier
-            )
-            .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    val failed = s.status == ReviewStatus.Error
+    val text = when (s.status) {
+        ReviewStatus.Loading -> s.source.name
+        ReviewStatus.NotFound -> "${s.source.name}: نیست"
+        ReviewStatus.NoCompany -> "${s.source.name}: نام شرکت نیامده"
+        ReviewStatus.Error -> "${s.source.name}: خطا، تلاش دوباره"
+        ReviewStatus.Found -> listOfNotNull(
+            s.source.name,
+            d?.rating?.let { "★ " + PersianText.toPersianDigits("%.1f".format(java.util.Locale.US, it)) },
+            PersianText.toPersianDigits((d?.reviewCount ?: 0).toString()) + " تجربه",
+        ).joinToString("، ")
+    }
+    Surface(
+        onClick = if (failed) onRetry else onOpen,
+        enabled = failed || d != null,
+        shape = androidx.compose.foundation.shape.CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.heightIn(min = 36.dp),
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(s.source.name, style = MaterialTheme.typography.bodyLarge)
-            Text(
-                when (s.status) {
-                    ReviewStatus.Loading -> "در حال جستجو…"
-                    ReviewStatus.NotFound -> "این شرکت در این سایت نیست"
-                    ReviewStatus.NoCompany -> "نام شرکت در آگهی نیامده"
-                    ReviewStatus.Error -> "خطا در دریافت"
-                    ReviewStatus.Found -> if ((d?.reviewCount ?: 0) == 0) "صفحهٔ «${d?.companyName}» هست · هنوز تجربه‌ای ندارد"
-                        else "${d?.reviewCount} تجربه · ${d?.companyName}"
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = if (s.status == ReviewStatus.Error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        when {
-            s.status == ReviewStatus.Loading || s.refreshing -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-            s.status == ReviewStatus.Error -> TextButton(onClick = onRetry) { Text("تلاش مجدد") }
-            d != null -> {
-                d.rating?.let { RatingBadge(it) }
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(text, style = MaterialTheme.typography.labelMedium)
+            if (s.status == ReviewStatus.Loading || s.refreshing) CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 1.5.dp)
+            else if (d != null) Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(14.dp))
         }
     }
 }
@@ -385,18 +475,22 @@ private fun SourceRow(s: SourceReviews, onRetry: () -> Unit, onOpen: () -> Unit)
 private fun SourceFilters(state: ReviewsState, selected: String?, onSelect: (String?) -> Unit) {
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         item(key = "all") {
-            FilterChip(selected = selected == null, onClick = { onSelect(null) }, label = { Text("همه (${state.merged.size})") })
+            FilterChip(selected = selected == null, onClick = { onSelect(null) }, label = { Text("همه " + PersianText.toPersianDigits(state.merged.size.toString())) })
         }
         items(state.found, key = { it.source.id }) { s ->
             FilterChip(
                 selected = selected == s.source.id,
                 onClick = { onSelect(s.source.id) },
-                label = { Text("${s.source.name} (${s.data?.reviews?.size ?: 0})") },
+                label = { Text("${s.source.name} " + PersianText.toPersianDigits((s.data?.reviews?.size ?: 0).toString())) },
             )
         }
     }
 }
 
+/**
+ * One review: score, heading and meta (with its site) on top, then the text. Tapping the card
+ * opens the rest; the link icon opens it on its site.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReviewCard(r: CompanyReview, sourceName: String, onOpen: () -> Unit) {
@@ -407,47 +501,45 @@ private fun ReviewCard(r: CompanyReview, sourceName: String, onOpen: () -> Unit)
         r.position.takeIf { it != heading },
         r.kind.takeIf { it != heading },
         date,
-    ).joinToString(" · ")
-    OutlinedCard(
-        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-        modifier = Modifier.fillMaxWidth().animateContentSize(),
+        sourceName.ifBlank { null },
+    ).joinToString("، ")
+    val long = r.body.length > 280 || r.pros.isNotEmpty() || r.cons.isNotEmpty() || r.tags.isNotEmpty()
+    AppCard(
+        Modifier.fillMaxWidth().animateContentSize(),
+        onClick = if (long) ({ expanded = !expanded }) else null,
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            // Score and context first, then the text.
+        Column(Modifier.padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 r.rating?.let { RatingBadge(it) }
-                Column(Modifier.weight(1f)) {
-                    Text(heading, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (meta.isNotEmpty()) {
-                        Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                Column(Modifier.weight(1f).padding(top = 6.dp)) {
+                    Text(heading, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (r.url != null) IconButton(onClick = onOpen) {
+                    Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = "دیدن در $sourceName", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                 }
             }
-            Text(
-                r.body,
-                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 1.7.em),
-                maxLines = if (expanded) Int.MAX_VALUE else 4,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (expanded) {
-                r.pros.forEach { Point(it, positive = true) }
-                r.cons.forEach { Point(it, positive = false) }
-                if (r.tags.isNotEmpty()) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        r.tags.forEach { Label(it) }
-                    }
-                }
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    "از $sourceName",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
+                    r.body,
+                    style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 1.6.em),
+                    maxLines = if (expanded) Int.MAX_VALUE else 6,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                if (r.url != null) TextButton(onClick = onOpen) { Text("در سایت") }
-                TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "بستن" else "ادامهٔ متن") }
+                if (expanded) {
+                    r.pros.forEach { Point(it, positive = true) }
+                    r.cons.forEach { Point(it, positive = false) }
+                    if (r.tags.isNotEmpty()) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            r.tags.forEach { Label(it) }
+                        }
+                    }
+                }
+                if (long) Text(
+                    if (expanded) "بستن" else "ادامهٔ متن",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
             }
         }
     }
@@ -458,7 +550,7 @@ private fun ReviewCard(r: CompanyReview, sourceName: String, onOpen: () -> Unit)
 private fun Point(text: String, positive: Boolean) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
         Icon(
-            if (positive) Icons.Filled.Check else Icons.Filled.Close,
+            if (positive) Icons.Outlined.Check else Icons.Outlined.Close,
             contentDescription = if (positive) "نکتهٔ مثبت" else "نکتهٔ منفی",
             tint = if (positive) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
             modifier = Modifier.size(18.dp).padding(top = 2.dp),
@@ -467,14 +559,134 @@ private fun Point(text: String, positive: Boolean) {
     }
 }
 
+/** Compares a fact and a section ignoring spacing, punctuation and Arabic/Persian letter forms. */
+private fun norm(text: String) = text.replace('ي', 'ی').replace('ك', 'ک').replace(Regex("[\\s،,:.\u200c]+"), "")
+
+/** Placeholders in the shape of the ad (facts grid, then paragraphs) while it is read from the site. */
 @Composable
 private fun LoadingBlock(text: String) {
+    val shade = MaterialTheme.colorScheme.surfaceContainerHigh
     Column(
-        Modifier.fillMaxWidth().padding(vertical = 48.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        Modifier.fillMaxWidth().semantics { contentDescription = text },
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        CircularProgressIndicator()
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        AppCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                repeat(3) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        repeat(2) { Box(Modifier.weight(1f).height(28.dp).clip(MaterialTheme.shapes.extraSmall).background(shade)) }
+                    }
+                }
+            }
+        }
+        listOf(0.4f, 1f, 0.95f, 0.85f, 1f, 0.6f).forEach { w ->
+            Box(Modifier.fillMaxWidth(w).height(12.dp).clip(MaterialTheme.shapes.extraSmall).background(shade))
+        }
+        Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Order of the reviews: newest first by default, or by rating. */
+enum class ReviewSort(val label: String) {
+    Newest("جدیدترین"), Best("بیشترین امتیاز"), Worst("کمترین امتیاز");
+
+    fun apply(list: List<CompanyReview>): List<CompanyReview> = when (this) {
+        Newest -> list.sortedByDescending { it.timestamp ?: 0L }
+        // Reviews without a rating go last either way.
+        Best -> list.sortedWith(compareByDescending<CompanyReview> { it.rating ?: -1f }.thenByDescending { it.timestamp ?: 0L })
+        Worst -> list.sortedWith(compareBy<CompanyReview> { it.rating ?: Float.MAX_VALUE }.thenByDescending { it.timestamp ?: 0L })
+    }
+}
+
+/**
+ * What the ad's page says about the company. Every field is listed; one the site doesn't give says
+ * so, so an empty line is never mistaken for a page that didn't load.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CompanyTab(state: DetailState, job: JobPosting, siteName: String, onRefresh: () -> Unit, listState: LazyListState) {
+    val context = LocalContext.current
+    val d = state.detail
+    var pulled by remember { mutableStateOf(false) }
+    LaunchedEffect(state.loading) { if (!state.loading) pulled = false }
+    PullToRefreshBox(isRefreshing = pulled && state.loading, onRefresh = { pulled = true; onRefresh() }, modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            if (d == null) {
+                item(key = "state") {
+                    if (state.loading) LoadingBlock("در حال خواندن آگهی از سایت…")
+                    else EmptyState(Icons.Outlined.Warning, "آگهی خوانده نشد", state.error.orEmpty(), actionLabel = "تلاش مجدد", onAction = onRefresh)
+                }
+                return@LazyColumn
+            }
+            val a = d.companyAbout()
+            val none = "در $siteName ثبت نشده"
+            item(key = "head") {
+                AppCard(Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        CompanyLogo(d.logoUrl ?: job.logoUrl, d.company ?: job.company, size = 52.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text(d.company ?: job.company ?: "شرکت", style = MaterialTheme.typography.titleMedium.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content))
+                            Text("از صفحهٔ آگهی در $siteName", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+            item(key = "facts") {
+                AppCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(vertical = 4.dp)) {
+                        AboutRow(Icons.Outlined.Language, "وب‌سایت", a.website?.removePrefix("https://")?.removePrefix("http://")?.removePrefix("www.")?.trimEnd('/'), none,
+                            onClick = a.website?.let { w -> { openInCustomTab(context, w) } })
+                        AboutRow(Icons.Outlined.Factory, "صنعت", a.industry, none)
+                        AboutRow(Icons.Outlined.Groups, "اندازهٔ شرکت", a.size?.let(PersianText::toPersianDigits), none)
+                        AboutRow(Icons.Outlined.Event, "سال تأسیس", a.founded?.let(PersianText::toPersianDigits), none)
+                        AboutRow(Icons.Outlined.Place, "نشانی", a.address, none)
+                        AboutRow(Icons.Outlined.Business, "صفحهٔ شرکت", a.companyPage?.let { "دیدن در $siteName" }, none,
+                            onClick = a.companyPage?.let { p -> { openInCustomTab(context, p) } })
+                    }
+                }
+            }
+            item(key = "intro") {
+                AppCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SectionHeader("معرفی شرکت")
+                        val text = a.description?.replace(Regex("""\n[ \t\u200c]*(\n[ \t\u200c]*)+"""), "\n\n")?.trim()
+                        if (text.isNullOrBlank()) Text(none, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        else Text(text, style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 1.65.em))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** One fact about the company; greyed with [missing] when the site doesn't give it. */
+@Composable
+private fun AboutRow(icon: ImageVector, label: String, value: String?, missing: String, onClick: (() -> Unit)? = null) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(icon, null, Modifier.size(22.dp), tint = if (value != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                value ?: missing,
+                style = MaterialTheme.typography.bodyMedium.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content),
+                color = when {
+                    value == null -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    onClick != null -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.onSurface
+                },
+            )
+        }
+        if (onClick != null) Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

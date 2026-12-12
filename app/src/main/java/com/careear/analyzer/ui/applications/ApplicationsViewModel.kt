@@ -30,6 +30,9 @@ class ApplicationsViewModel(
         JobSites.all.filter { it.id in repo.supported }.map { it to (it.id in connected && it.id !in guests) }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    /** The site's own «my applications» page, to open in Chrome where the user is signed in. */
+    fun applicationsPage(siteId: String): String? = repo.pageUrl(siteId)
+
     private val _refreshing = MutableStateFlow(false)
     val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
 

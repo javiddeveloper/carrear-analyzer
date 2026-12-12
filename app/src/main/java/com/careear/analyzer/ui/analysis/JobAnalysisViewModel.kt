@@ -59,9 +59,16 @@ class JobAnalysisViewModel(
     /** Whether the analysis can run now; else the screen says what is missing. */
     val ready get() = resumes.resume.value?.profile != null && ai.config.value.hasKey && ai.config.value.consented
 
+    private val _fullTexts = MutableStateFlow<Map<String, String>>(emptyMap())
+    /** Whole review texts by link, for analyses saved when only an excerpt was kept. */
+    val fullTexts: StateFlow<Map<String, String>> = _fullTexts.asStateFlow()
+
     init {
         // Opened from the ad's «تحلیل» button: start right away the first time.
         if (saved.value == null && ready) run()
+        if (saved.value?.reviews?.any { it.body.isBlank() && it.url != null } == true) viewModelScope.launch {
+            _fullTexts.value = readReviews().mapNotNull { r -> r.url?.let { it to r.body.trim() } }.toMap()
+        }
     }
 
     fun agreeToAi() = ai.setConsented()

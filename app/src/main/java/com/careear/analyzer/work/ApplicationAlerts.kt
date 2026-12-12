@@ -63,7 +63,7 @@ object ApplicationAlerts {
             val builder = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_job)
                 .setContentTitle(headline(change))
-                .setContentText("${a.title} · ${names[a.siteId] ?: a.siteId}")
+                .setContentText("${a.title}، ${names[a.siteId] ?: a.siteId}")
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .setGroup(GROUP)

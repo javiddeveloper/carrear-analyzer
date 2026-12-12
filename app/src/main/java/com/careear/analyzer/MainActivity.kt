@@ -9,8 +9,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -58,10 +58,10 @@ import com.careear.analyzer.work.JobAlerts
 private data class TopLevel(val route: Any, val label: String, val icon: ImageVector)
 
 private val TABS = listOf(
-    TopLevel(SearchRoute, "جستجو", Icons.Filled.Search),
+    TopLevel(SearchRoute, "جستجو", Icons.Outlined.Search),
     TopLevel(ApplicationsRoute, "درخواست‌ها", AppIcons.Resume),
     TopLevel(AnalysisRoute, "تحلیل‌ها", AppIcons.Analytics),
-    TopLevel(ProfileRoute, "پروفایل", Icons.Filled.AccountCircle),
+    TopLevel(ProfileRoute, "پروفایل", Icons.Outlined.AccountCircle),
 )
 
 class MainActivity : ComponentActivity() {

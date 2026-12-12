@@ -84,6 +84,8 @@ data class ReviewRef(
     val rating: Float? = null,
     val dateText: String? = null,
     val snippet: String = "",
+    /** The review's whole text; empty in analyses saved before it was kept. */
+    val body: String = "",
     val url: String? = null,
     val aboutTarget: Boolean = false,
 )

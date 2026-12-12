@@ -73,6 +73,13 @@ abstract class DtoJobSiteAdapter<Dto> : JobSiteAdapter {
             logoUrl = o.optString("logo").ifBlank { null } ?: job.logoUrl,
             facts = facts,
             sections = sections,
+            about = o.optJSONObject("about")?.let { a ->
+                fun f(k: String) = a.optString(k).trim().takeIf { it.isNotEmpty() && it != "null" }
+                JobDetail.CompanyAbout(
+                    description = f("description"), website = f("website"), industry = f("industry"),
+                    size = f("size"), founded = f("founded"), address = f("address"), companyPage = f("companyPage"),
+                )
+            },
         )
     }
 }

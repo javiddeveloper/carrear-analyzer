@@ -1,5 +1,7 @@
 package com.careear.analyzer.ui.resume
 
+import com.careear.analyzer.ui.common.AppCard
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -22,7 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -88,7 +90,7 @@ fun ResumeReviewScreen(
             title = { Text("بهبود رزومه", fontWeight = FontWeight.Bold) },
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") } },
             actions = {
-                if (review != null && !running) IconButton(onClick = { askRerun = true }) { Icon(Icons.Filled.Refresh, "بررسی دوباره") }
+                if (review != null && !running) IconButton(onClick = { askRerun = true }) { Icon(Icons.Outlined.Refresh, "بررسی دوباره") }
             },
         )
     }) { padding ->
@@ -110,7 +112,7 @@ fun ResumeReviewScreen(
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             if (review != null && !running) {
-                if (fresh > 0) Card(Modifier.fillMaxWidth()) {
+                if (fresh > 0) AppCard(Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             "از این بررسی ${fa(fresh)} تحلیل تازه اضافه شده؛ بررسی دوباره کمبودهای تکراری را دقیق‌تر می‌کند.",
@@ -136,7 +138,7 @@ fun ResumeReviewScreen(
 }
 
 @Composable
-private fun Need(text: String, action: String, onAction: () -> Unit) = Card(Modifier.fillMaxWidth()) {
+private fun Need(text: String, action: String, onAction: () -> Unit) = AppCard(Modifier.fillMaxWidth()) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(text)
         Button(onClick = onAction) { Text(action) }
@@ -152,7 +154,7 @@ private fun Report(r: ResumeReview, targetRole: String) {
                 Text("قدرت رزومه", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(r.verdict, style = MaterialTheme.typography.bodyLarge.copy(textDirection = contentDir))
                 Text(
-                    (if (targetRole.isNotBlank()) "برای «$targetRole» · " else "") + PersianText.formatJalali(r.createdAt),
+                    (if (targetRole.isNotBlank()) "برای «$targetRole»، " else "") + PersianText.formatJalali(r.createdAt),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -287,7 +289,7 @@ private fun isPersian(text: String): Boolean {
 }
 
 @Composable
-private fun Panel(title: String? = null, content: @Composable () -> Unit) = OutlinedCard(Modifier.fillMaxWidth()) {
+private fun Panel(title: String? = null, content: @Composable () -> Unit) = AppCard(Modifier.fillMaxWidth()) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         title?.let { Text(it, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
         content()

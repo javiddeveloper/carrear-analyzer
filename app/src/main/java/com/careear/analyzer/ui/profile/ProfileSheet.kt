@@ -46,7 +46,7 @@ fun ProfileSheet(vm: AccountsViewModel, onDismiss: () -> Unit) {
             Spacer(Modifier.height(20.dp))
             Text("توکن‌ها و اتصال حساب‌ها", style = MaterialTheme.typography.titleMedium)
             Text(
-                "ورود با حساب داخل اپ انجام می‌شود تا وضعیت رزومه‌هایی که فرستاده‌اید خوانده شود و اگر شرکتی رزومه را دید اعلان بیاید. در حالت مهمان فقط جستجو می‌کنید.",
+                "ورود با حساب در کروم انجام می‌شود، پس رمزهای ذخیره‌شده و ورود با گوگل کار می‌کنند. نشست در کروم می‌ماند؛ برای همین وضعیت رزومه‌ها را در خود سایت می‌بینید. در حالت مهمان فقط جستجو می‌کنید.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
@@ -65,7 +65,7 @@ fun ProfileSheet(vm: AccountsViewModel, onDismiss: () -> Unit) {
         }
     }
 
-    loggingIn?.let { site -> SiteLoginDialog(site, onDone = vm::finishLogin, onCancel = vm::cancelLogin) }
+    loggingIn?.let { site -> SiteLogin(site, onOpened = vm::finishLogin) }
 }
 
 @Composable
@@ -87,7 +87,7 @@ private fun SiteRow(
             Text(
                 when {
                     !isConnected -> "متصل نیست"
-                    isGuest -> "متصل · مهمان"
+                    isGuest -> "متصل، مهمان"
                     else -> "متصل با حساب"
                 },
                 style = MaterialTheme.typography.labelMedium,

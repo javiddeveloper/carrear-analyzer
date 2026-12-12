@@ -32,10 +32,40 @@ data class JobDetail(
     val facts: List<Fact>,
     /** Free-text parts of the ad (description, requirements, benefits, ...), in page order. */
     val sections: List<Section>,
+    /** What the ad's page says about the company; null in ads read before this was kept. */
+    val about: CompanyAbout? = null,
 ) {
+    /** The company's details from the page, with its introduction and industry taken from the ad's text when the page has no separate field. */
+    fun companyAbout(): CompanyAbout {
+        val a = about ?: CompanyAbout()
+        return a.copy(
+            description = a.description?.takeIf { it.isNotBlank() } ?: sections.firstOrNull { ABOUT_TITLE.containsMatchIn(it.title) }?.body,
+            industry = a.industry?.takeIf { it.isNotBlank() } ?: facts.firstOrNull { it.label.contains("صنعت") }?.value,
+        )
+    }
+
+    /** The ad's own text, without the company introduction (that has its own tab). */
+    val adSections: List<Section> get() = sections.filterNot { ABOUT_TITLE.containsMatchIn(it.title) }
+
+    /** Each field null when the page doesn't say. */
+    @Serializable
+    data class CompanyAbout(
+        val description: String? = null,
+        val website: String? = null,
+        val industry: String? = null,
+        val size: String? = null,
+        val founded: String? = null,
+        val address: String? = null,
+        /** The company's own page on the job site. */
+        val companyPage: String? = null,
+    )
+
     @Serializable
     data class Fact(val label: String, val value: String)
 
     @Serializable
     data class Section(val title: String, val body: String)
 }
+
+/** Titles of the part of an ad that introduces the company. */
+private val ABOUT_TITLE = Regex("""معرفی\s*(شرکت|سازمان|کارفرما)|درباره(ٔ|ی)?\s*(شرکت|ما|سازمان|کارفرما)|توصیف\s*شرکت""")

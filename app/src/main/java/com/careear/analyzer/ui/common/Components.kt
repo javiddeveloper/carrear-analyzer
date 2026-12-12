@@ -1,5 +1,25 @@
 package com.careear.analyzer.ui.common
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.automirrored.outlined.Sort
+import androidx.compose.ui.semantics.selected
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,10 +49,110 @@ import androidx.compose.ui.unit.dp
 import com.careear.analyzer.ui.theme.AppTheme
 import com.careear.analyzer.ui.theme.forRating
 
+/**
+ * The app's card: filled, borderless and softly rounded, a step lighter than the background.
+ * [highlight] draws a thin primary ring, e.g. around a new item.
+ */
+@Composable
+fun AppCard(
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    highlight: Boolean = false,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    val colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = containerColor)
+    val border = if (highlight) androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null
+    if (onClick != null) androidx.compose.material3.Card(onClick, modifier, shape = MaterialTheme.shapes.large, colors = colors, border = border, content = content)
+    else androidx.compose.material3.Card(modifier, shape = MaterialTheme.shapes.large, colors = colors, border = border, content = content)
+}
+
+/** One segment of [PillTabs]: its label, an optional count, and whether its content is loading or failed. */
+data class PillTab(val label: String, val count: Int? = null, val loading: Boolean = false, val error: Boolean = false)
+
+/**
+ * Pill-shaped segment tabs, as in the design: the selected one filled with the primary color,
+ * the rest plain gray text. Each shows its own count, a small spinner while it loads, or a dot
+ * when it failed, so the state of every site is visible without opening it.
+ */
+@Composable
+fun PillTabs(tabs: List<PillTab>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        tabs.forEachIndexed { i, tab ->
+            val on = i == selected
+            // A tab chosen by swiping the page scrolls into view in the row.
+            val inView = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+            LaunchedEffect(on) { if (on) inView.bringIntoView() }
+            Surface(
+                onClick = { onSelect(i) },
+                shape = androidx.compose.foundation.shape.CircleShape,
+                color = if (on) MaterialTheme.colorScheme.primary else Color.Transparent,
+                contentColor = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.bringIntoViewRequester(inView).heightIn(min = 40.dp).semantics { this.selected = on },
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(tab.label, style = MaterialTheme.typography.labelLarge, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
+                    when {
+                        tab.loading -> androidx.compose.material3.CircularProgressIndicator(
+                            Modifier.size(12.dp), strokeWidth = 1.5.dp, color = androidx.compose.material3.LocalContentColor.current,
+                        )
+                        tab.error -> androidx.compose.foundation.layout.Box(
+                            Modifier.size(6.dp).background(MaterialTheme.colorScheme.error, androidx.compose.foundation.shape.CircleShape),
+                        )
+                        // The count in a small circle (a pill once it has three digits).
+                        tab.count != null -> androidx.compose.foundation.layout.Box(
+                            Modifier
+                                .defaultMinSize(minWidth = 20.dp, minHeight = 20.dp)
+                                .background(
+                                    if (on) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    androidx.compose.foundation.shape.CircleShape,
+                                )
+                                .padding(horizontal = 5.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                com.careear.analyzer.data.util.PersianText.toPersianDigits(tab.count.toString()),
+                                style = MaterialTheme.typography.labelSmall.copy(lineHeight = 12.sp),
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Accent colors for icon tiles, as in the chosen design. */
+object Accents {
+    val purple = Color(0xFF9B6BFF)
+    val blue = Color(0xFF2F6BFF)
+    val pink = Color(0xFFFF5C8A)
+    val amber = Color(0xFFFFB627)
+    val green = Color(0xFF34C46A)
+}
+
+/** An icon on a round tile of its accent color. */
+@Composable
+fun IconTile(icon: ImageVector, color: Color, modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 40.dp) {
+    Surface(color = color, contentColor = Color.White, shape = androidx.compose.foundation.shape.CircleShape, modifier = modifier.size(size)) {
+        androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(size * 0.5f))
+        }
+    }
+}
+
 /** "۴.۲ ★" on a color that follows the score; the number is always shown, so color isn't the only cue. */
 @Composable
 fun RatingBadge(rating: Float, modifier: Modifier = Modifier) {
-    val text = "%.1f".format(rating)
+    val text = com.careear.analyzer.data.util.PersianText.toPersianDigits("%.1f".format(java.util.Locale.US, rating))
     Surface(
         color = AppTheme.rating.forRating(rating),
         contentColor = AppTheme.rating.onRating,
@@ -126,7 +246,7 @@ fun InfoBanner(
         ) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
             Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(vertical = 8.dp))
-            if (actionLabel != null && onAction != null) TextButton(onClick = onAction) { Text(actionLabel) }
+            if (actionLabel != null && onAction != null) TextButton(colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = androidx.compose.material3.LocalContentColor.current), onClick = onAction) { Text(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, text = actionLabel) }
         }
     }
 }
@@ -142,5 +262,61 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier, trailing: @Compo
             modifier = Modifier.weight(1f).semantics { heading() },
         )
         trailing?.invoke()
+    }
+}
+
+/**
+ * A list's sort order, behind one icon. [options] pairs each order with its label; the first is
+ * the default. The icon is filled while an order other than the default is on.
+ */
+@Composable
+fun <T> SortButton(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
+    var open by remember { mutableStateOf(false) }
+    val label = options.firstOrNull { it.first == selected }?.second.orEmpty()
+    Box(modifier) {
+        IconButton(onClick = { open = true }) {
+            Icon(
+                Icons.AutoMirrored.Outlined.Sort,
+                contentDescription = "مرتب‌سازی: $label",
+                tint = if (selected == options.first().first) LocalContentColor.current else MaterialTheme.colorScheme.primary,
+            )
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            Text("مرتب‌سازی", Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            options.forEach { (key, text) ->
+                DropdownMenuItem(
+                    text = { Text(text, fontWeight = if (key == selected) FontWeight.Bold else null) },
+                    onClick = { open = false; onSelect(key) },
+                    leadingIcon = { if (key == selected) Icon(Icons.Outlined.Check, null, tint = MaterialTheme.colorScheme.primary) else Spacer(Modifier.size(24.dp)) },
+                )
+            }
+        }
+    }
+}
+
+/** Each site in its own color, so a long list can be scanned by site. */
+fun siteColor(siteId: String): Color = when (siteId) {
+    "jobinja" -> Color(0xFF26A69A)
+    "jobvision" -> Color(0xFF7C8CFF)
+    "e-estekhdam" -> Color(0xFFFF8A50)
+    "karboom" -> Color(0xFFC77DFF)
+    "irantalent" -> Color(0xFFFF6B6B)
+    else -> Color(0xFF90A4AE)
+}
+
+/** A short, important fact (the ad's site, how old it is) as a tinted pill that reads at a glance. */
+@Composable
+fun MetaPill(text: String, color: Color, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .heightIn(min = 32.dp)
+            .background(color.copy(alpha = 0.15f), androidx.compose.foundation.shape.CircleShape)
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (icon != null) Icon(icon, null, Modifier.size(16.dp), tint = color)
+        else androidx.compose.foundation.layout.Box(Modifier.size(8.dp).background(color, androidx.compose.foundation.shape.CircleShape))
+        Text(text, color = color, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
     }
 }

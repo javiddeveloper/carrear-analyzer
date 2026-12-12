@@ -21,6 +21,8 @@ class ApplicationRepository(
     /** Sites whose status can be tracked at all. */
     val supported: Set<String> = sources.map { it.site.id }.toSet()
 
+    fun pageUrl(siteId: String): String? = sources.firstOrNull { it.site.id == siteId }?.pageUrl
+
     /** Sites signed in with an account (not as guests) that have a reader. */
     fun signedIn(): List<ApplicationSource> =
         sources.filter { it.site.id in accounts.connected.value && it.site.id !in accounts.guests.value }

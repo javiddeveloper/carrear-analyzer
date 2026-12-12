@@ -21,8 +21,8 @@ class AiSettings(context: Context) {
     val config: StateFlow<Config> = _config.asStateFlow()
 
     private fun read() = Config(
-        baseUrl = prefs.getString(KEY_BASE_URL, null) ?: DEFAULT_BASE_URL,
-        model = prefs.getString(KEY_MODEL, null) ?: DEFAULT_MODEL,
+        baseUrl = prefs.getString(KEY_BASE_URL, null)?.takeIf { it !in OLD_DEFAULT_URLS } ?: DEFAULT_BASE_URL,
+        model = prefs.getString(KEY_MODEL, null)?.takeIf { it !in OLD_DEFAULT_MODELS } ?: DEFAULT_MODEL,
         hasKey = prefs.contains(KEY_API_KEY),
         consented = prefs.getBoolean(KEY_CONSENT, false),
     )
@@ -52,8 +52,11 @@ class AiSettings(context: Context) {
     }
 
     companion object {
-        const val DEFAULT_BASE_URL = "https://api.gapgpt.ir/v1"
-        const val DEFAULT_MODEL = "deepseek-v4.1-flash"
+        const val DEFAULT_BASE_URL = "https://api.gapgpt.app/v1"
+        const val DEFAULT_MODEL = "gpt-4o"
+        /** Earlier defaults: a saved value equal to one of these is read as today's default. */
+        private val OLD_DEFAULT_URLS = setOf("https://api.gapgpt.ir/v1")
+        private val OLD_DEFAULT_MODELS = setOf("deepseek-v4.1-flash")
         private const val KEY_BASE_URL = "base_url"
         private const val KEY_MODEL = "model"
         private const val KEY_API_KEY = "api_key"

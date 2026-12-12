@@ -1,5 +1,6 @@
 package com.careear.analyzer.data
 
+import com.careear.analyzer.data.adapter.withCompanyAbout
 import android.view.View
 import com.careear.analyzer.data.adapter.JobSiteAdapter
 import com.careear.analyzer.data.cache.JsonCache
@@ -53,7 +54,7 @@ class JobRepository(
     fun detail(job: JobPosting): Flow<Loaded<JobDetail>> {
         val adapter = adapters[job.siteId] ?: error("No adapter for ${job.siteId}")
         return cache.cachedThenFresh("detail:${job.siteId}:${job.id}", JobDetail.serializer()) {
-            adapter.adaptDetail(loader.extract(adapter.site, job.url, adapter.detailScript), job)
+            adapter.adaptDetail(loader.extract(adapter.site, job.url, withCompanyAbout(adapter.detailScript)), job)
         }
     }
 
@@ -63,7 +64,7 @@ class JobRepository(
      */
     suspend fun fetchDetail(job: JobPosting): JobDetail {
         val adapter = adapters[job.siteId] ?: error("No adapter for ${job.siteId}")
-        val raw = loader.extract(adapter.site, job.url, adapter.detailScript, interactive = false)
+        val raw = loader.extract(adapter.site, job.url, withCompanyAbout(adapter.detailScript), interactive = false)
         return adapter.adaptDetail(raw, job).also { cache.put("detail:${job.siteId}:${job.id}", JobDetail.serializer(), it) }
     }
 

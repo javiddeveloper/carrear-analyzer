@@ -1,5 +1,7 @@
 package com.careear.analyzer.ui.resume
 
+import com.careear.analyzer.ui.common.AppCard
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -19,7 +21,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -92,7 +94,7 @@ fun ResumeScreen(
                 title = { Text("رزومهٔ من", fontWeight = FontWeight.Bold) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") } },
                 actions = {
-                    if (resume != null) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, "حذف رزومه") }
+                    if (resume != null) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Outlined.Delete, "حذف رزومه") }
                 },
             )
         },
@@ -117,7 +119,7 @@ fun ResumeScreen(
                         progress?.takeIf { it > 0 }?.let { "در حال دریافت پاسخ… ${fa(it)} نویسه" } ?: "در انتظار پاسخ هوش مصنوعی…",
                         Modifier.fillMaxWidth().padding(vertical = 24.dp),
                     )
-                    !ai.hasKey -> Card(Modifier.fillMaxWidth()) {
+                    !ai.hasKey -> AppCard(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("برای ساختن پروفایل، اول کلید سرویس هوش مصنوعی را وارد کنید.")
                             Button(onClick = onOpenAiSettings) { Text("تنظیمات هوش مصنوعی") }
@@ -177,7 +179,7 @@ private fun FileCard(r: StoredResume, onReplace: () -> Unit) = Row(Modifier.fill
     Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
         Text(r.fileName, style = MaterialTheme.typography.titleSmall)
         Text(
-            "${fa(r.pages)} صفحه · ${fa(r.text.length)} نویسه",
+            "${fa(r.pages)} صفحه، ${fa(r.text.length)} نویسه",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -225,7 +227,7 @@ private fun ProfileEditor(profile: ResumeProfile, onSave: (ResumeProfile) -> Uni
             Text("سوابق", style = MaterialTheme.typography.titleSmall)
             profile.experiences.forEach { e ->
                 Column {
-                    Text(listOfNotNull(e.role.ifBlank { null }, e.company).joinToString(" · "), style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content), fontWeight = FontWeight.Medium)
+                    Text(listOfNotNull(e.role.ifBlank { null }, e.company).joinToString("، "), style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content), fontWeight = FontWeight.Medium)
                     e.period?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
@@ -248,7 +250,7 @@ private fun RawText(text: String) {
     Column {
         HorizontalDivider()
         TextButton(onClick = { open = !open }) { Text(if (open) "پنهان کردن متن رزومه" else "نمایش متن خوانده‌شده از PDF") }
-        if (open) Card(Modifier.fillMaxWidth()) {
+        if (open) AppCard(Modifier.fillMaxWidth()) {
             SelectionContainer {
                 Text(
                     text,

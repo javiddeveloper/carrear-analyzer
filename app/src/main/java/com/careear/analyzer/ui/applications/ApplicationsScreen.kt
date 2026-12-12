@@ -1,5 +1,12 @@
 package com.careear.analyzer.ui.applications
 
+import com.careear.analyzer.ui.common.siteColor
+import com.careear.analyzer.ui.common.SortButton
+import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import com.careear.analyzer.ui.common.AppCard
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -19,7 +26,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -66,7 +73,7 @@ import com.careear.analyzer.ui.common.EmptyState
 import com.careear.analyzer.ui.common.VerificationOverlay
 import com.careear.analyzer.ui.openInCustomTab
 import com.careear.analyzer.ui.profile.AccountsViewModel
-import com.careear.analyzer.ui.profile.SiteLoginDialog
+import com.careear.analyzer.ui.profile.SiteLogin
 
 private val contentDir = TextDirection.Content
 
@@ -98,15 +105,24 @@ fun ApplicationsScreen(
     val jobs = (context.applicationContext as CareearApp).container.jobRepository
     val verifying by jobs.sitesNeedingVerification.collectAsStateWithLifecycle()
     var filter by rememberSaveable { mutableStateOf<Stage?>(null) }
+    var sort by rememberSaveable { mutableStateOf(ApplicationSort.Newest) }
     val signedIn = sites.filter { it.second }.map { it.first.id }.toSet()
     val shown = all.filter { it.siteId in signedIn }
 
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text("درخواست‌ها", fontWeight = FontWeight.Bold) },
+            title = {
+                Column {
+                    Text("درخواست‌ها", fontWeight = FontWeight.Bold)
+                    checkedAt.values.minOrNull()?.let {
+                        Text("آخرین بررسی: ${PersianText.formatJalali(it)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            },
             actions = {
+                if (shown.isNotEmpty()) SortButton(ApplicationSort.entries.map { it to it.label }, sort, { sort = it })
                 if (refreshing) CircularProgressIndicator(Modifier.padding(end = 16.dp).size(22.dp), strokeWidth = 2.dp)
-                else if (signedIn.isNotEmpty()) IconButton(onClick = vm::refresh) { Icon(Icons.Filled.Refresh, "بررسی دوباره") }
+                else if (signedIn.isNotEmpty()) IconButton(onClick = vm::refresh) { Icon(Icons.Outlined.Refresh, "بررسی دوباره") }
             },
         )
     }) { padding ->
@@ -114,44 +130,39 @@ fun ApplicationsScreen(
             EmptyState(
                 icon = AppIcons.Resume,
                 title = "وارد سایت‌ها شوید",
-                body = "وقتی داخل اپ وارد جابینجا یا جاب‌ویژن شوید، وضعیت رزومه‌هایی که فرستاده‌اید این‌جا می‌آید و اگر شرکتی رزومه را ببیند یا دعوت به مصاحبه کند، اعلان می‌گیرید.",
+                body = "ورود در کروم انجام می‌شود. وضعیت رزومه‌هایی که از قبل خوانده شده این‌جا می‌ماند و صفحهٔ درخواست‌های هر سایت از همین‌جا باز می‌شود.",
                 actionLabel = "ورود به ${sites.firstOrNull()?.first?.name ?: "سایت"}",
                 onAction = { sites.firstOrNull()?.first?.let(accountsVm::startLogin) },
                 modifier = Modifier.padding(padding).fillMaxSize(),
             )
         } else LazyColumn(
             Modifier.padding(padding).fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(sites.filter { !it.second }, key = { "login:" + it.first.id }) { (site, _) ->
-                Banner("وضعیت رزومه‌های ${site.name} هم این‌جا می‌آید.", "ورود به ${site.name}") { accountsVm.startLogin(site) }
+                Banner("ورود به ${site.name} در کروم انجام می‌شود.", "ورود به ${site.name}") { accountsVm.startLogin(site) }
             }
             items(problems.entries.toList(), key = { "problem:" + it.key }) { (siteId, result) ->
                 val site = JobSites.all.first { it.id == siteId }
-                if (result is SiteResult.NeedsLogin) Banner("نشست ${site.name} تمام شده؛ دوباره وارد شوید.", "ورود دوباره") { accountsVm.startLogin(site) }
+                // Signing in happens in Chrome now, where the app can't read the session: show the site's own page instead.
+                if (result is SiteResult.NeedsLogin) Banner("وضعیت تازهٔ رزومه‌های ${site.name} را در خود سایت ببینید.", "دیدن در ${site.name}") { openInCustomTab(context, vm.applicationsPage(site.id) ?: site.loginUrl) }
                 else Banner("${site.name}: ${(result as? SiteResult.Failed)?.message.orEmpty()}", "تلاش دوباره", vm::refresh)
             }
-            if (shown.isNotEmpty()) item(key = "summary") { Summary(shown, checkedAt) }
-            if (shown.isNotEmpty()) item(key = "filters") {
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = filter == null, onClick = { filter = null }, label = { Text("همه (${fa(shown.size)})") })
-                    Stage.entries.forEach { s ->
-                        val n = shown.count { it.stage == s }
-                        if (n > 0) FilterChip(selected = filter == s, onClick = { filter = if (filter == s) null else s }, label = { Text("${s.label} (${fa(n)})") })
-                    }
-                }
+            // Counts per stage double as the filter: one row instead of a chart card plus chips.
+            if (shown.isNotEmpty()) item(key = "stages") {
+                StageStrip(shown, filter, onSelect = { filter = it })
             }
             if (shown.isEmpty() && refreshing) item(key = "loading") {
                 Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { Text("در حال خواندن درخواست‌ها…") }
             }
-            items(shown.filter { filter == null || it.stage == filter }, key = { it.key }) { a ->
+            items(sort.apply(shown.filter { filter == null || it.stage == filter }), key = { it.key }) { a ->
                 ApplicationCard(a) { a.toJob()?.let(onOpenJob) ?: a.url?.let { openInCustomTab(context, it) } }
             }
         }
     }
 
-    loggingIn?.let { site -> SiteLoginDialog(site, onDone = { accountsVm.finishLogin(); vm.refresh() }, onCancel = accountsVm::cancelLogin) }
+    loggingIn?.let { site -> SiteLogin(site, onOpened = accountsVm::finishLogin) }
     verifying.firstOrNull { it in signedIn }?.let { id ->
         VerificationOverlay(JobSites.all.first { it.id == id }, onCancel = {})
     }
@@ -164,66 +175,63 @@ private fun Banner(text: String, action: String, onAction: () -> Unit) = Card(
 ) {
     Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-        TextButton(onClick = onAction) { Text(action) }
+        TextButton(colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = androidx.compose.material3.LocalContentColor.current), onClick = onAction) { Text(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, text = action) }
     }
 }
 
+/** «همه ۸۴، دیده‌شده ۱۲، …»: each stage's count in its color; tapping one shows only that stage. */
 @Composable
-private fun Summary(items: List<TrackedApplication>, checkedAt: Map<String, Long>) = OutlinedCard(Modifier.fillMaxWidth()) {
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("وضعیت رزومه‌ها", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        DonutWithLegend(
-            Stage.entries.map { s -> Slice(s.label, items.count { it.stage == s }, s.color()) }.filter { it.value > 0 },
-            centerValue = fa(items.size),
-            centerLabel = "درخواست",
-        )
-        checkedAt.values.minOrNull()?.let {
-            Text(
-                "آخرین بررسی: ${PersianText.formatJalali(it)}",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
-private fun ApplicationCard(a: TrackedApplication, onClick: () -> Unit) {
-    val isNew = a.history.size > 1 && System.currentTimeMillis() - a.changedAt < DAY
-    OutlinedCard(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
-            CompanyLogo(a.logoUrl, a.company, size = 44.dp)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(a.title, style = MaterialTheme.typography.titleSmall.copy(textDirection = contentDir), maxLines = 2)
-                Text(a.company, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    SiteChip(a.siteId)
-                    a.appliedAt?.let {
-                        Text("ارسال: ${PersianText.toPersianDigits(it)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                a.seenAt?.let {
-                    Text("دیده شد: ${PersianText.toPersianDigits(it)}", style = MaterialTheme.typography.labelSmall, color = ChartColors.info)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    StatusChip(a.status.ifBlank { a.stage.label }, a.stage.color())
-                    if (isNew) StatusChip("تازه", MaterialTheme.colorScheme.primary)
+private fun StageStrip(items: List<TrackedApplication>, selected: Stage?, onSelect: (Stage?) -> Unit) {
+    val stages = listOf<Stage?>(null) + Stage.entries.filter { s -> items.any { it.stage == s } }
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        stages.forEach { stage ->
+            val on = selected == stage
+            val color = stage?.color() ?: MaterialTheme.colorScheme.onSurface
+            Surface(
+                onClick = { onSelect(if (on) null else stage) },
+                shape = MaterialTheme.shapes.medium,
+                color = if (on) color.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceContainer,
+                border = if (on) androidx.compose.foundation.BorderStroke(1.dp, color) else null,
+                modifier = Modifier.semantics { this.selected = on },
+            ) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                    Text(fa(items.count { stage == null || it.stage == stage }), style = MaterialTheme.typography.titleMedium, color = color)
+                    Text(stage?.label ?: "همه", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
     }
 }
 
-/** Each site in its own color, so a long list can be scanned by site. */
-private fun siteColor(siteId: String): Color = when (siteId) {
-    "jobinja" -> Color(0xFF00897B)
-    "jobvision" -> Color(0xFF3949AB)
-    "e-estekhdam" -> Color(0xFFE65100)
-    "karboom" -> Color(0xFF6A1B9A)
-    "irantalent" -> Color(0xFFC62828)
-    else -> Color(0xFF546E7A)
+/**
+ * One application: title with its status, company and site, then the dates on one line.
+ */
+@Composable
+private fun ApplicationCard(a: TrackedApplication, onClick: () -> Unit) {
+    val isNew = a.history.size > 1 && System.currentTimeMillis() - a.changedAt < DAY
+    AppCard(Modifier.fillMaxWidth(), onClick = onClick, highlight = isNew) {
+        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+            CompanyLogo(a.logoUrl, a.company, size = 44.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
+                    Text(a.title, style = MaterialTheme.typography.titleSmall.copy(textDirection = contentDir), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    StatusChip(a.status.ifBlank { a.stage.label }, a.stage.color())
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(a.company, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    SiteChip(a.siteId)
+                    if (isNew) StatusChip("تازه", MaterialTheme.colorScheme.primary)
+                }
+                val dates = listOfNotNull(
+                    a.appliedAt?.let { "ارسال " + PersianText.toPersianDigits(it) },
+                    a.seenAt?.let { "دیده شد " + PersianText.toPersianDigits(it) },
+                ).joinToString("، ")
+                if (dates.isNotEmpty()) Text(dates, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
+        }
+    }
 }
+
 
 @Composable
 private fun SiteChip(siteId: String) {
@@ -249,3 +257,20 @@ private fun StatusChip(text: String, color: Color) = Text(
 )
 
 private const val DAY = 24 * 60 * 60 * 1000L
+
+/** Order of the applications: the last one sent first by default, or the last to change status. */
+enum class ApplicationSort(val label: String) {
+    Newest("جدیدترین ارسال"), Changed("آخرین تغییر وضعیت");
+
+    fun apply(list: List<TrackedApplication>): List<TrackedApplication> = when (this) {
+        // The store already keeps them by last change.
+        Changed -> list
+        Newest -> {
+            val now = System.currentTimeMillis()
+            list.sortedWith(
+                compareBy<TrackedApplication> { PersianText.postedAgeDays(it.appliedAt, now) ?: ((now - it.trackedSince) / 86_400_000L).toInt() }
+                    .thenBy { it.order },
+            )
+        }
+    }
+}

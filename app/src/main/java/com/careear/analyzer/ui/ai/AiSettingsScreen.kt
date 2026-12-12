@@ -1,7 +1,7 @@
 package com.careear.analyzer.ui.ai
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -83,14 +83,14 @@ fun AiSettingsScreen(onBack: () -> Unit, vm: AiSettingsViewModel = viewModel(fac
             OutlinedTextField(
                 value = model, onValueChange = { model = it }, label = { Text("نام مدل") },
                 singleLine = true, textStyle = ltr, modifier = Modifier.fillMaxWidth(),
-                supportingText = { Text("مثلاً deepseek-v4.1-flash یا gapgpt-deepseek-v4.1-flash") },
+                supportingText = { Text("پیش‌فرض gpt-4o؛ مثلاً gpt-4o-mini برای هزینهٔ کمتر") },
             )
             OutlinedTextField(
                 value = key, onValueChange = { key = it }, label = { Text("کلید API") },
                 singleLine = true, textStyle = ltr, modifier = Modifier.fillMaxWidth(),
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
-                placeholder = { if (config.hasKey) Text("ذخیره شده · برای تغییر، کلید تازه را وارد کنید") },
+                placeholder = { if (config.hasKey) Text("ذخیره شده، برای تغییر، کلید تازه را وارد کنید") },
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(enabled = changed, onClick = { vm.save(baseUrl, model, key); key = "" }) { Text("ذخیره") }
@@ -156,6 +156,6 @@ private fun BalanceCard(
             }
         }
         if (loading) androidx.compose.material3.CircularProgressIndicator(Modifier.padding(12.dp).size(22.dp), strokeWidth = 2.dp)
-        else IconButton(onClick = onRefresh) { Icon(Icons.Filled.Refresh, "به‌روزرسانی موجودی") }
+        else IconButton(onClick = onRefresh) { Icon(Icons.Outlined.Refresh, "به‌روزرسانی موجودی") }
     }
 }

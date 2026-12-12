@@ -67,11 +67,11 @@ fun SegmentRing(parts: List<Slice>, size: Dp, thickness: Dp, center: @Composable
 }
 
 object ChartColors {
-    val good = Color(0xFF2E7D32)
-    val mid = Color(0xFFE09A00)
-    val bad = Color(0xFFC62828)
-    val info = Color(0xFF1565C0)
-    val neutral = Color(0xFF9E9E9E)
+    val good = Color(0xFF34C46A)
+    val mid = Color(0xFFF5B425)
+    val bad = Color(0xFFF0605D)
+    val info = Color(0xFF4D7CFF)
+    val neutral = Color(0xFF7D7F8F)
 
     fun forScore(score: Int) = when {
         score >= 75 -> good

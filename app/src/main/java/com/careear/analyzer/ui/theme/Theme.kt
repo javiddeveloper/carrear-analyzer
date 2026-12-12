@@ -10,76 +10,132 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.careear.analyzer.R
 
-// Job-board palette: professional blue, success green, neutral surfaces.
+// Calm, flat palette after the chosen dark design: near-black background, slightly lighter
+// borderless cards, one vivid blue for actions, and purple/pink/amber/green accents for icon tiles.
+private val Blue = Color(0xFF2F6BFF)
+
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF1D5FAE),
+    primary = Blue,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFD6E3FF),
-    onPrimaryContainer = Color(0xFF001B3E),
-    secondary = Color(0xFF545F71),
+    primaryContainer = Color(0xFFDDE6FF),
+    onPrimaryContainer = Color(0xFF0B2A73),
+    secondary = Color(0xFF3D63C9),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFD8E3F8),
-    onSecondaryContainer = Color(0xFF111C2B),
-    tertiary = Color(0xFF1B6C3A),
+    secondaryContainer = Color(0xFFDDE6FF),
+    onSecondaryContainer = Color(0xFF0B2A73),
+    tertiary = Color(0xFF1E9E55),
     onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFA4F4B4),
-    onTertiaryContainer = Color(0xFF00210C),
-    error = Color(0xFFBA1A1A),
-    errorContainer = Color(0xFFFFDAD6),
-    onErrorContainer = Color(0xFF410002),
-    background = Color(0xFFF8F9FC),
-    onBackground = Color(0xFF191C20),
-    surface = Color(0xFFF8F9FC),
-    onSurface = Color(0xFF191C20),
-    surfaceVariant = Color(0xFFE0E2EC),
-    onSurfaceVariant = Color(0xFF44474E),
-    outline = Color(0xFF74777F),
-    outlineVariant = Color(0xFFC4C6D0),
+    tertiaryContainer = Color(0xFFD3F5DF),
+    onTertiaryContainer = Color(0xFF07391C),
+    error = Color(0xFFD64545),
+    onError = Color.White,
+    errorContainer = Color(0xFFFFE0DD),
+    onErrorContainer = Color(0xFF5C1111),
+    background = Color(0xFFF3F4F8),
+    onBackground = Color(0xFF15161D),
+    surface = Color(0xFFF3F4F8),
+    onSurface = Color(0xFF15161D),
+    surfaceVariant = Color(0xFFE6E7EE),
+    onSurfaceVariant = Color(0xFF6B6D7C),
+    outline = Color(0xFF9A9CAA),
+    outlineVariant = Color(0xFFE1E2EA),
     surfaceContainerLowest = Color.White,
-    surfaceContainerLow = Color(0xFFF2F3F7),
-    surfaceContainer = Color(0xFFECEEF2),
-    surfaceContainerHigh = Color(0xFFE6E8EC),
-    surfaceContainerHighest = Color(0xFFE1E2E6),
+    surfaceContainerLow = Color(0xFFF9F9FC),
+    surfaceContainer = Color.White,
+    surfaceContainerHigh = Color(0xFFECEDF3),
+    surfaceContainerHighest = Color(0xFFE4E5EC),
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFFA9C7FF),
-    onPrimary = Color(0xFF003063),
-    primaryContainer = Color(0xFF00468C),
-    onPrimaryContainer = Color(0xFFD6E3FF),
-    secondary = Color(0xFFBCC7DB),
-    onSecondary = Color(0xFF263141),
-    secondaryContainer = Color(0xFF3C4758),
-    onSecondaryContainer = Color(0xFFD8E3F8),
-    tertiary = Color(0xFF89D89A),
-    onTertiary = Color(0xFF00391A),
-    tertiaryContainer = Color(0xFF005228),
-    onTertiaryContainer = Color(0xFFA4F4B4),
-    error = Color(0xFFFFB4AB),
-    errorContainer = Color(0xFF93000A),
+    primary = Blue,
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFF1C3577),
+    onPrimaryContainer = Color(0xFFDCE5FF),
+    secondary = Color(0xFF8FB0FF),
+    onSecondary = Color(0xFF0B2A73),
+    secondaryContainer = Color(0xFF1F3B85),
+    onSecondaryContainer = Color(0xFFDCE5FF),
+    tertiary = Color(0xFF52C77A),
+    onTertiary = Color(0xFF052912),
+    tertiaryContainer = Color(0xFF1B3F28),
+    onTertiaryContainer = Color(0xFFC9F2D6),
+    error = Color(0xFFFF8A80),
+    onError = Color(0xFF3B0907),
+    errorContainer = Color(0xFF4F1E1E),
     onErrorContainer = Color(0xFFFFDAD6),
-    background = Color(0xFF111318),
-    onBackground = Color(0xFFE1E2E8),
-    surface = Color(0xFF111318),
-    onSurface = Color(0xFFE1E2E8),
-    surfaceVariant = Color(0xFF44474E),
-    onSurfaceVariant = Color(0xFFC4C6D0),
-    outline = Color(0xFF8E9099),
-    outlineVariant = Color(0xFF44474E),
-    surfaceContainerLowest = Color(0xFF0C0E13),
-    surfaceContainerLow = Color(0xFF191C20),
-    surfaceContainer = Color(0xFF1D2024),
-    surfaceContainerHigh = Color(0xFF282A2F),
-    surfaceContainerHighest = Color(0xFF33353A),
+    background = Color(0xFF16171E),
+    onBackground = Color(0xFFF2F3F7),
+    surface = Color(0xFF16171E),
+    onSurface = Color(0xFFF2F3F7),
+    surfaceVariant = Color(0xFF2A2B36),
+    onSurfaceVariant = Color(0xFF8F91A3),
+    outline = Color(0xFF5C5E6E),
+    outlineVariant = Color(0xFF2C2D39),
+    surfaceContainerLowest = Color(0xFF111218),
+    surfaceContainerLow = Color(0xFF1C1D26),
+    surfaceContainer = Color(0xFF22232D),
+    surfaceContainerHigh = Color(0xFF2A2B36),
+    surfaceContainerHighest = Color(0xFF33343F),
 )
+
+/** Rounded, soft corners everywhere; buttons stay pill-shaped (Material's default). */
+private val AppShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(28.dp),
+)
+
+/** Vazirmatn (SIL OFL 1.1; licence in assets/licenses). */
+private val Vazir = FontFamily(
+    Font(R.font.vazirmatn_regular, FontWeight.Normal),
+    Font(R.font.vazirmatn_medium, FontWeight.Medium),
+    Font(R.font.vazirmatn_bold, FontWeight.SemiBold),
+    Font(R.font.vazirmatn_bold, FontWeight.Bold),
+)
+
+/**
+ * Material's scale in Vazirmatn, with a little more line height for Persian. Every paragraph takes
+ * its direction from its own first letter: English text reads left to right, aligned left, with its
+ * punctuation in place, while Persian stays right to left.
+ */
+private val AppTypography: Typography = Typography().run {
+    fun TextStyle.n(grow: Int = 0) = copy(
+        fontFamily = Vazir,
+        fontSize = (fontSize.value + grow).sp,
+        lineHeight = (lineHeight.value + grow + 2).sp,
+        letterSpacing = 0.sp,
+        textDirection = TextDirection.Content,
+    )
+    Typography(
+        displayLarge = displayLarge.n(0), displayMedium = displayMedium.n(0), displaySmall = displaySmall.n(0),
+        headlineLarge = headlineLarge.n(), headlineMedium = headlineMedium.n(), headlineSmall = headlineSmall.n(),
+        titleLarge = titleLarge.n().copy(fontWeight = FontWeight.Bold), titleMedium = titleMedium.n().copy(fontWeight = FontWeight.Bold),
+        titleSmall = titleSmall.n().copy(fontWeight = FontWeight.Bold),
+        bodyLarge = bodyLarge.n(), bodyMedium = bodyMedium.n(), bodySmall = bodySmall.n(),
+        labelLarge = labelLarge.n().copy(fontWeight = FontWeight.Bold), labelMedium = labelMedium.n(), labelSmall = labelSmall.n(),
+    )
+}
 
 /** Colors for ratings (1–5): low = error, mid = amber, high = success; always shown with the number. */
 @Immutable
 data class RatingColors(val low: Color, val mid: Color, val high: Color, val onRating: Color)
 
 private val LightRating = RatingColors(Color(0xFFBA1A1A), Color(0xFF8A5100), Color(0xFF1B6C3A), Color.White)
-private val DarkRating = RatingColors(Color(0xFFFFB4AB), Color(0xFFFFB95C), Color(0xFF89D89A), Color(0xFF111318))
+private val DarkRating = RatingColors(Color(0xFFFF8A80), Color(0xFFFFC94D), Color(0xFF52C77A), Color(0xFF16171E))
 
 private val LocalRatingColors = staticCompositionLocalOf { LightRating }
 
@@ -102,6 +158,6 @@ fun CareearAnalyzerTheme(
     // A fixed brand palette instead of wallpaper colors, so ratings and states read the same everywhere.
     val colorScheme: ColorScheme = if (darkTheme) DarkColors else LightColors
     androidx.compose.runtime.CompositionLocalProvider(LocalRatingColors provides if (darkTheme) DarkRating else LightRating) {
-        MaterialTheme(colorScheme = colorScheme, content = content)
+        MaterialTheme(colorScheme = colorScheme, shapes = AppShapes, typography = AppTypography, content = content)
     }
 }

@@ -1,5 +1,9 @@
 package com.careear.analyzer.ui.profile
 
+import androidx.compose.foundation.layout.Arrangement
+import com.careear.analyzer.ui.common.AppCard
+import com.careear.analyzer.ui.common.Accents
+import com.careear.analyzer.ui.common.IconTile
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,10 +12,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -62,23 +66,22 @@ fun ProfileScreen(
     }
 
     Scaffold(topBar = { TopAppBar(title = { Text("پروفایل", fontWeight = FontWeight.Bold) }) }) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
+        Column(
+            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             Row(
-                Icons.Filled.Lock, "توکن‌ها و اتصال حساب‌ها",
+                Icons.Outlined.Lock, Accents.purple, "توکن‌ها و اتصال حساب‌ها",
                 "${PersianText.toPersianDigits(connected.size.toString())} سایت متصل",
             ) { showTokens = true }
-            HorizontalDivider()
-            Row(Icons.Filled.Notifications, "اعلان‌ها", "جستجوهای تحت نظر و فاصلهٔ بررسی", onOpenAlerts)
-            HorizontalDivider()
-            Row(AppIcons.Resume, "رزومهٔ من", "رزومه، پروفایل و موقعیت هدف", onOpenResume)
-            HorizontalDivider()
+            Row(Icons.Outlined.Notifications, Accents.amber, "اعلان‌ها", "جستجوهای تحت نظر و فاصلهٔ بررسی", onOpenAlerts)
+            Row(AppIcons.Resume, Accents.blue, "رزومهٔ من", "رزومه، پروفایل و موقعیت هدف", onOpenResume)
             Row(
-                Icons.Filled.Settings, "هوش مصنوعی",
+                Icons.Outlined.Settings, Accents.pink, "هوش مصنوعی",
                 balance?.let { if (it.unlimited) "مصرف این کلید: ${com.careear.analyzer.ui.ai.usdt(it.used)}" else "اعتبار باقی‌مانده: ${com.careear.analyzer.ui.ai.formatBalance(it)}" } ?: "سرویس، مدل و کلید API برای تحلیل",
                 onOpenAi,
             )
-            HorizontalDivider()
-            Row(Icons.Filled.Info, "دربارهٔ ما", null, onOpenAbout)
+            Row(Icons.Outlined.Info, Accents.green, "دربارهٔ ما", null, onOpenAbout)
             Spacer(Modifier.weight(1f))
             Text(
                 "نسخهٔ ${PersianText.toPersianDigits(version)}",
@@ -93,11 +96,13 @@ fun ProfileScreen(
 }
 
 @Composable
-private fun Row(icon: ImageVector, title: String, subtitle: String?, onClick: () -> Unit) {
-    ListItem(
-        headlineContent = { Text(title) },
-        supportingContent = subtitle?.let { { Text(it) } },
-        leadingContent = { Icon(icon, contentDescription = null) },
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-    )
+private fun Row(icon: ImageVector, tint: androidx.compose.ui.graphics.Color, title: String, subtitle: String?, onClick: () -> Unit) {
+    AppCard(Modifier.fillMaxWidth(), onClick = onClick) {
+        ListItem(
+            headlineContent = { Text(title, style = MaterialTheme.typography.titleMedium) },
+            supportingContent = subtitle?.let { { Text(it) } },
+            leadingContent = { IconTile(icon, tint) },
+            colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+        )
+    }
 }

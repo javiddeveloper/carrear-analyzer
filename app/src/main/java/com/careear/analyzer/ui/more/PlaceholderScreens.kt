@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,4 +37,4 @@ private fun ComingSoon(title: String, icon: ImageVector, body: String, onBack: (
 }
 
 @Composable
-fun AboutScreen(onBack: () -> Unit) = ComingSoon("دربارهٔ ما", Icons.Filled.Info, "دربارهٔ کاریابی اینجا می‌آید.", onBack)
+fun AboutScreen(onBack: () -> Unit) = ComingSoon("دربارهٔ ما", Icons.Outlined.Info, "دربارهٔ کاریابی اینجا می‌آید.", onBack)

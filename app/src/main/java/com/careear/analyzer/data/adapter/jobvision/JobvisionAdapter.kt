@@ -93,10 +93,31 @@ class JobvisionAdapter : DtoJobSiteAdapter<JobvisionJobDto>() {
             if (body.indexOf(head) === 0) body = body.slice(head.length).trim();
             if (body) sections.push({ title: head, body: body });
           });
+          // The page keeps the API's answer, company included, in Angular's saved state.
+          var about = {};
+          try {
+            var st = JSON.parse((document.getElementById('ng-state') || {}).textContent || '{}');
+            var co = null;
+            (function find(o, depth) {
+              if (co || !o || typeof o !== 'object' || depth > 6) return;
+              if (o.company && typeof o.company === 'object' && o.company.name) { co = o.company; return; }
+              Object.keys(o).forEach(function (k) { find(o[k], depth + 1); });
+            })(st, 0);
+            if (co) {
+              var fa = function (x) { return x ? (x.titleFa || x.titleEn || '') : ''; };
+              about.description = fa(co.description) || fa(co.shortDescription);
+              if (co.website) about.website = /^https?:/.test(co.website) ? co.website : 'https://' + co.website;
+              about.industry = (co.industries || []).map(fa).filter(Boolean).join('، ');
+              about.size = fa(co.size);
+              if (co.establishmentYear) about.founded = String(co.establishmentYear);
+              if (co.companyLink) about.companyPage = 'https://jobvision.ir' + co.companyLink;
+            }
+          } catch (e) {}
+          if (!about.website && org.sameAs) about.website = /^https?:/.test(org.sameAs) ? org.sameAs : 'https://' + org.sameAs;
           return JSON.stringify({
             challenge: false, pending: false,
             title: h1.innerText.trim(), company: org.name || '', logo: org.logo || '',
-            facts: facts, sections: sections
+            facts: facts, sections: sections, about: about
           });
         })()
     """.trimIndent()

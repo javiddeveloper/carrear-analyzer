@@ -33,7 +33,7 @@ object AnalysisPayload {
     private fun ref(r: CompanyReview, aboutTarget: Boolean) = ReviewRef(
         sourceId = r.sourceId, title = r.title, position = r.position, rating = r.rating, dateText = r.dateText,
         snippet = r.body.replace(SPACES, " ").trim().let { if (it.length > 180) it.take(180).trimEnd() + "…" else it },
-        url = r.url, aboutTarget = aboutTarget,
+        body = r.body.trim(), url = r.url, aboutTarget = aboutTarget,
     )
 
     // Leaves out nulls and empty lists, which only cost tokens.

@@ -13,7 +13,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -119,7 +119,7 @@ fun AlertsScreen(onBack: () -> Unit, vm: AlertsViewModel = viewModel(factory = A
             if (state.searches.isEmpty()) {
                 item {
                     EmptyState(
-                        icon = Icons.Filled.Search,
+                        icon = Icons.Outlined.Search,
                         title = "هنوز جستجویی نکرده‌اید",
                         body = "جستجوهای شما اینجا می‌آیند تا برای حداکثر ${fa(WatchStore.MAX_WATCHED)} تا اعلان آگهی جدید روشن کنید.",
                     )

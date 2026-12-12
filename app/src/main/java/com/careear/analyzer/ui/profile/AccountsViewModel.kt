@@ -21,15 +21,13 @@ class AccountsViewModel(
     val connected: StateFlow<Set<String>> = store.connected
     val guests: StateFlow<Set<String>> = store.guests
 
-    /** Site whose in-app login page is open. */
+    /** Site whose login page is about to open in Chrome. */
     private val _loggingIn = MutableStateFlow<JobSite?>(null)
     val loggingIn: StateFlow<JobSite?> = _loggingIn.asStateFlow()
 
     fun startLogin(site: JobSite) { _loggingIn.value = site }
 
-    fun cancelLogin() { _loggingIn.value = null }
-
-    /** The user says they signed in; the reader finds out for sure on its next visit. */
+    /** The login page went to Chrome; the site counts as signed in with an account from now on. */
     fun finishLogin() {
         _loggingIn.value?.let { store.connect(it.id, asGuest = false) }
         _loggingIn.value = null

@@ -70,10 +70,29 @@ class JobinjaAdapter : DtoJobSiteAdapter<JobinjaJobDto>() {
             var body = next ? txt(next) : '';
             if (head && body && !sections.some(function (s) { return s.title === head; })) sections.push({ title: head, body: body });
           });
+          // The company header: its page on Jobinja, then industry, size and website as short items.
+          var about = {};
+          var hdr = document.querySelector('.c-companyHeader');
+          if (hdr) {
+            hdr.querySelectorAll('a[href]').forEach(function (a) {
+              var h = a.href.split('?')[0];
+              if (!about.companyPage && /jobinja\.ir\/companies\/[^\/]+\/?$/.test(h)) about.companyPage = h;
+              else if (!about.website && /^https?:/.test(h) && h.indexOf('jobinja') < 0) about.website = a.href;
+            });
+            hdr.querySelectorAll('.c-companyHeader__metaItem, .c-companyHeader__meta > *').forEach(function (it) {
+              var t = txt(it);
+              if (!t) return;
+              if (/تاسیس|تأسیس/.test(t)) about.founded = about.founded || t.replace(/.*(تاسیس|تأسیس)\s*(در|سال)?\s*/, '').trim();
+              else if (/نفر/.test(t)) about.size = about.size || t;
+              else if (/^(https?:\/\/)?[\w.-]+\.[a-z]{2,}(\/\S*)?$/i.test(t)) about.website = about.website || (/^http/.test(t) ? t : 'https://' + t);
+              else about.industry = about.industry || t;
+            });
+          }
+          if (!about.companyPage) { var m = location.pathname.match(/^\/companies\/[^\/]+/); if (m) about.companyPage = location.origin + m[0]; }
           return JSON.stringify({
             challenge: false, pending: !title,
             title: title, company: company, logo: logoImg ? (logoImg.getAttribute('data-src') || logoImg.src) : '',
-            facts: facts, sections: sections
+            facts: facts, sections: sections, about: about
           });
         })()
     """.trimIndent()

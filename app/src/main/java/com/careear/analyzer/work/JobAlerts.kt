@@ -82,7 +82,7 @@ object JobAlerts {
         for (item in shown) {
             val j = item.job
             val site = siteNames[j.siteId]
-            val meta = listOfNotNull(j.company, item.posted).joinToString(" · ")
+            val meta = listOfNotNull(j.company, item.posted).joinToString("، ")
             val big = listOfNotNull(
                 meta.ifBlank { null },
                 item.requirements?.let { "نیازمندی‌ها: $it" },
@@ -118,7 +118,7 @@ object JobAlerts {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val title = "${jobs.size} آگهی جدید برای «$query»"
         val style = NotificationCompat.InboxStyle().setBigContentTitle(title).also { st ->
-            shown.forEach { st.addLine(listOfNotNull(it.job.title, it.job.company).joinToString(" · ")) }
+            shown.forEach { st.addLine(listOfNotNull(it.job.title, it.job.company).joinToString("، ")) }
         }
         if (jobs.size > shown.size) style.setSummaryText("و ${jobs.size - shown.size} آگهی دیگر")
         val summary = NotificationCompat.Builder(context, CHANNEL_ID)
