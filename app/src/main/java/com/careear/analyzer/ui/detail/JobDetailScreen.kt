@@ -1,5 +1,8 @@
 package com.careear.analyzer.ui.detail
 
+import kotlinx.coroutines.launch
+import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Apartment
 import com.careear.analyzer.ui.common.FollowButton
 import com.careear.analyzer.ui.common.freshnessColor
@@ -159,10 +162,24 @@ fun JobDetailScreen(
     val savedAnalysis by vm.analysis.collectAsStateWithLifecycle()
     val shelf = rememberShelf()
     val savedJobs by shelf.saved.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(vm.job.key) { shelf.markViewed(vm.job) }
     var askRerun by remember { mutableStateOf(false) }
     // The open tab is remembered by name, so it survives the analysis tab coming and going.
     var chosen by rememberChoice("detail.tab", DetailPage.Ad)
-    val pages = listOfNotNull(DetailPage.Ad, DetailPage.Company, DetailPage.Analysis.takeIf { savedAnalysis != null }, DetailPage.Reviews)
+    // A freelance project is a different job: the employer is a person with a track record, the
+    // other bids are the competition, and the main act is a bid written for it, not a résumé.
+    val freelance = vm.site.kind == com.careear.analyzer.data.SiteKind.Freelance
+    val pages = if (freelance) listOf(DetailPage.Ad, DetailPage.Employer, DetailPage.Bid)
+    else listOfNotNull(DetailPage.Ad, DetailPage.Resume, DetailPage.Company, DetailPage.Analysis.takeIf { savedAnalysis != null }, DetailPage.Reviews)
+    val container = (context.applicationContext as com.careear.analyzer.CareearApp).container
+    val bids by container.freelance.bids.all.collectAsStateWithLifecycle()
+    val bid = bids.firstOrNull { it.key == "${vm.job.siteId}:${vm.job.id}" }
+    var writeBid by remember { mutableStateOf(false) }
+    var sending by remember { mutableStateOf(false) }
+    val bidScope = androidx.compose.runtime.rememberCoroutineScope()
+    val employerList = rememberLazyListState()
+    val bidList = rememberLazyListState()
+    val resumeList = rememberLazyListState()
     val page = chosen.takeIf { it in pages } ?: DetailPage.Ad
     val tab = pages.indexOf(page)
     // Each tab keeps how far it was scrolled while another tab is open.
@@ -222,6 +239,18 @@ fun JobDetailScreen(
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    if (freelance) {
+                        OutlinedButton(onClick = { openInCustomTab(context, vm.job.url) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("دیدن در ${vm.site.name}") }
+                        Button(
+                            onClick = { if (bid == null) { chosen = DetailPage.Bid; writeBid = true } else sending = true },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        ) {
+                            Icon(if (bid == null) Icons.Outlined.AutoAwesome else Icons.AutoMirrored.Outlined.Send, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(if (bid == null) "ساخت پیشنهاد" else if (bid.status == com.careear.analyzer.data.freelance.BidStatus.Draft) "ارسال پیشنهاد" else "ارسال دوباره")
+                        }
+                        return@Row
+                    }
                     val analysed by vm.analysed.collectAsStateWithLifecycle()
                     // Until this ad is analysed, a soft light circles the button: slow enough not to pull the eye
                     // from the text, steady enough to say there's something to try here.
@@ -242,7 +271,7 @@ fun JobDetailScreen(
                     Button(
                         onClick = { openInCustomTab(context, vm.job.url) },
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    ) { Text(if (vm.site.kind == com.careear.analyzer.data.SiteKind.Freelance) "پیشنهاد در ${vm.site.name}" else if (vm.site.needsAccount) "ارسال رزومه در ${vm.site.name}" else "دیدن در ${vm.site.name}") }
+                    ) { Text(if (vm.site.needsAccount) "ارسال رزومه در ${vm.site.name}" else "دیدن در ${vm.site.name}") }
                 }
             }
         },
@@ -260,7 +289,18 @@ fun JobDetailScreen(
                 subtitle = d?.company ?: vm.job.company,
                 source = "از ${vm.site.name}",
                 sourceColor = siteColor(vm.site.id),
-                stats = listOf<HeaderStat?>(
+                stats = if (freelance) {
+                    val p = d?.project
+                    listOf(
+                        HeaderStat(p?.budget?.let(::shortBudget) ?: if (detail.loading) "…" else "توافقی", "بودجه"),
+                        HeaderStat(p?.bids?.let { PersianText.toPersianDigits(it.toString()) } ?: if (detail.loading) "…" else "–", "پیشنهاد", onClick = { chosen = DetailPage.Employer }),
+                        HeaderStat(
+                            p?.timeLeft?.let(::shortLeft) ?: p?.status ?: vm.job.postedAgo ?: "–",
+                            if (p?.timeLeft != null) "مهلت پیشنهاد" else "وضعیت",
+                            when { p?.open == false -> Color(0xFFF0605D); (p?.hoursLeft ?: 999) < 24 -> Color(0xFFF5B425); else -> Color(0xFF34C46A) },
+                        ),
+                    )
+                } else listOf<HeaderStat?>(
                     HeaderStat(vm.job.postedAgo ?: "–", "زمان انتشار", freshnessColor(days)),
                     HeaderStat(
                         rating?.let { "★ " + PersianText.toPersianDigits("%.1f".format(java.util.Locale.US, it)) }
@@ -279,7 +319,7 @@ fun JobDetailScreen(
                     },
                 ).filterNotNull(),
                 modifier = Modifier.collapsingHeader(header),
-            ) {
+                actions = if (freelance) null else { {
                 // As on the company page, but tonal: «ارسال رزومه» below stays the one main action.
                 val hit = companyHit
                 FollowButton(follow.following, Modifier.weight(1f), primary = false, onClick = follow.toggle)
@@ -288,13 +328,16 @@ fun JobDetailScreen(
                         Icon(Icons.Outlined.Apartment, "صفحهٔ شرکت در برنامه")
                     }
                 }
-            }
+            } },
+            )
             val n = reviews.totalCount
             com.careear.analyzer.ui.common.PillTabs(
                 tabs = pages.map { p ->
                     when (p) {
                         DetailPage.Analysis -> com.careear.analyzer.ui.common.PillTab(p.label, count = savedAnalysis?.analysis?.overallScore)
                         DetailPage.Reviews -> com.careear.analyzer.ui.common.PillTab(p.label, count = n.takeIf { it > 0 })
+                        DetailPage.Bid -> com.careear.analyzer.ui.common.PillTab(p.label, count = bid?.draft?.fit)
+                        DetailPage.Ad -> com.careear.analyzer.ui.common.PillTab(if (freelance) "پروژه" else p.label)
                         else -> com.careear.analyzer.ui.common.PillTab(p.label)
                     }
                 },
@@ -308,6 +351,11 @@ fun JobDetailScreen(
                 DetailPage.Company -> CompanyTab(detail, vm.job, siteName = vm.site.name, onRefresh = vm::loadDetail, listState = companyList)
                 DetailPage.Analysis -> savedAnalysis?.let { com.careear.analyzer.ui.analysis.ReportTabs(it, emptyMap(), Modifier.fillMaxSize()) }
                 DetailPage.Reviews -> ReviewsTab(reviews, onRetry = vm::loadReviews, onRefresh = vm::refreshReviews, listState = reviewsList)
+                DetailPage.Resume -> com.careear.analyzer.ui.freelance.ResumeTailorTab(vm.job, detail.detail, resumeList)
+                DetailPage.Employer -> com.careear.analyzer.ui.freelance.EmployerTab(detail.detail?.project, detail.loading, employerList)
+                DetailPage.Bid -> com.careear.analyzer.ui.freelance.BidTab(
+                    vm.job, detail.detail, bidList, generate = writeBid, onGenerated = { writeBid = false }, onSend = { sending = true },
+                )
             }
         }
     }
@@ -320,8 +368,35 @@ fun JobDetailScreen(
         dismissButton = { TextButton(onClick = { askRerun = false }) { Text("انصراف") } },
     )
 
+    if (sending && bid != null) com.careear.analyzer.ui.freelance.SendBidDialog(
+        vm.site, bid,
+        onSent = {
+            sending = false
+            bidScope.launch {
+                container.freelance.bids.update(bid.key) { it.copy(status = com.careear.analyzer.data.freelance.BidStatus.Sent, sentAt = System.currentTimeMillis(), projectStatus = detail.detail?.project?.status) }
+                container.syncAlerts()
+                snackbar.showSnackbar("پیشنهاد ثبت شد؛ وضعیت پروژه را پیگیری می‌کنیم و خبر می‌دهیم.", withDismissAction = true)
+            }
+        },
+        onClose = { sending = false },
+    )
+
     if (detail.needsVerification) VerificationOverlay(vm.site, onCancel = vm::cancelDetail)
 }
+
+/** «۵,۰۰۰,۰۰۰ تا ۱۰,۰۰۰,۰۰۰ تومان» → «۵ تا ۱۰ م». Tiles hold a few characters, never a sentence. */
+private fun shortBudget(b: String): String {
+    val nums = Regex("[\\d,٬]+").findAll(PersianText.toLatinDigits(b)).mapNotNull { it.value.filter(Char::isDigit).toLongOrNull() }.filter { it >= 1000 }.distinct().toList()
+    if (nums.isEmpty()) return b.take(12)
+    val millions = nums.max() >= 1_000_000
+    fun fmt(n: Long) = if (millions) "%.1f".format(java.util.Locale.US, n / 1_000_000.0).removeSuffix(".0") else (n / 1000).toString()
+    val unit = if (millions) "م" else "هزار"
+    val text = if (nums.size >= 2) "${fmt(nums[0])}–${fmt(nums[1])} $unit" else "${fmt(nums[0])} $unit"
+    return PersianText.toPersianDigits(text).replace('.', '٫')
+}
+
+/** «۱۴ روز و ۱۴ ساعت» → «۱۴ روز». */
+private fun shortLeft(t: String) = t.substringBefore(" و ").trim().take(12)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -771,4 +846,7 @@ private fun AboutRow(icon: ImageVector, label: String, value: String?, missing: 
 }
 
 /** The ad screen's tabs; «تحلیل» only for an ad that has one. */
-enum class DetailPage(val label: String) { Ad("جزئیات آگهی"), Company("دربارهٔ شرکت"), Analysis("تحلیل"), Reviews("تجربهٔ کارکنان") }
+enum class DetailPage(val label: String) {
+    Ad("جزئیات آگهی"), Resume("رزومه"), Company("دربارهٔ شرکت"), Analysis("تحلیل"), Reviews("تجربهٔ کارکنان"),
+    Employer("کارفرما و رقبا"), Bid("پیشنهاد من"),
+}

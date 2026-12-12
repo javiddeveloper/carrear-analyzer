@@ -14,6 +14,19 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import java.time.OffsetDateTime
 
+@kotlinx.serialization.Serializable
+data class ChannelInfo(
+    val name: String,
+    val title: String,
+    val photo: String? = null,
+    /** As Telegram writes it, e.g. «26.3K». */
+    val members: String? = null,
+    val lastPost: Long? = null,
+    /** Percent of its recent posts that read like job ads. */
+    val jobShare: Int? = null,
+    val postsPerWeek: Int = 0,
+)
+
 /**
  * Public Telegram channels, searched through their web preview (`t.me/s/<channel>?q=`, no
  * login). Every chosen channel is searched at once; posts older than [MAX_AGE_DAYS] are left out,
@@ -83,7 +96,25 @@ class TelegramAdapter(private val http: HttpClient, private val channels: () -> 
         }.toList()
     }
 
+    /** A channel's public card: who it is, how big, how active, and how much of it is job posts. */
+    suspend fun info(channel: String): ChannelInfo {
+        val html = http.get("https://t.me/s/$channel")
+        val title = Regex("""<meta property="og:title" content="([^"]*)""").find(html)?.groupValues?.get(1)?.let(::html2text)
+        if (!html.contains("tgme_channel_info") || title == null || title.startsWith("Telegram: Contact")) throw java.io.IOException("not a public channel")
+        val posts = parse(channel, html)
+        return ChannelInfo(
+            name = channel,
+            title = title,
+            photo = Regex("""<meta property="og:image" content="([^"]*)""").find(html)?.groupValues?.get(1),
+            members = Regex("""counter_value">([^<]+)</span> <span class="counter_type">subscribers""").find(html)?.groupValues?.get(1),
+            lastPost = posts.maxOfOrNull { it.time },
+            jobShare = if (posts.isEmpty()) null else posts.count { JOBBY.containsMatchIn(it.text) } * 100 / posts.size,
+            postsPerWeek = posts.filter { System.currentTimeMillis() - it.time < 7 * DAY }.size,
+        )
+    }
+
     companion object {
+        private val JOBBY = Regex("""استخدام|همکاری|رزومه|حقوق|موقعیت شغلی|نیازمند|hiring|job""", RegexOption.IGNORE_CASE)
         const val MAX_AGE_DAYS = 45
         const val DAY = 24 * 60 * 60 * 1000L
         /** Channels with job posts that answered when this was written; the user edits the list. */

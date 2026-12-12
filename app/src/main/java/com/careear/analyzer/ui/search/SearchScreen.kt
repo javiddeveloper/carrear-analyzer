@@ -1,5 +1,7 @@
 package com.careear.analyzer.ui.search
 
+import com.careear.analyzer.data.shelf.JobShelf
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -675,6 +677,48 @@ fun SavedJobsScreen(onBack: () -> Unit, onOpenJob: (JobPosting) -> Unit) {
             }
         }
     }
+}
+
+/** Ads opened lately, the latest first, so one seen yesterday is easy to find again. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun RecentJobsScreen(onBack: () -> Unit, onOpenJob: (JobPosting) -> Unit) {
+    val shelf = rememberShelf()
+    val jobs by shelf.recent.collectAsStateWithLifecycle()
+    val saved by shelf.saved.collectAsStateWithLifecycle()
+    var askClear by remember { mutableStateOf(false) }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("اخیراً دیده‌شده", fontWeight = FontWeight.Bold) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") } },
+                actions = { if (jobs.isNotEmpty()) androidx.compose.material3.TextButton(onClick = { askClear = true }) { Text("پاک کردن") } },
+            )
+        },
+    ) { padding ->
+        if (jobs.isEmpty()) EmptyState(
+            Icons.Outlined.History, "هنوز آگهی‌ای باز نکرده‌اید",
+            "هر آگهی یا پروژه‌ای که باز کنید این‌جا می‌آید؛ ${PersianText.toPersianDigits("60")} تای آخر می‌مانند.",
+            modifier = Modifier.padding(padding).fillMaxSize(),
+        ) else LazyColumn(
+            Modifier.padding(padding).fillMaxSize(),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(jobs, key = { it.key }) { job ->
+                Box(Modifier.animateItem(fadeInSpec = ListMotion.fadeIn, placementSpec = ListMotion.place, fadeOutSpec = ListMotion.fadeOut)) {
+                    JobCard(job, isNew = false, saved = saved.any { it.key == job.key }, onToggleSave = { shelf.toggleSaved(job) }) { onOpenJob(job) }
+                }
+            }
+        }
+    }
+    if (askClear) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { askClear = false },
+        title = { Text("فهرست پاک شود؟") },
+        text = { Text("فقط این فهرست پاک می‌شود؛ نشان‌شده‌ها و تحلیل‌ها می‌مانند.") },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { askClear = false; shelf.clearRecent() }) { Text("پاک شود") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { askClear = false }) { Text("انصراف") } },
+    )
 }
 
 /** Ads hidden with a swipe, the latest first: each can be brought back, or all at once. */

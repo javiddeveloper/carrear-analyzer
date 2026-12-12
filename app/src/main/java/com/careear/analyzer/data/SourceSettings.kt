@@ -14,12 +14,29 @@ class SourceSettings(context: Context) {
     )
     val channels: StateFlow<List<String>> = _channels.asStateFlow()
 
+    private val _off = MutableStateFlow(prefs.getStringSet(KEY_OFF, emptySet())!!.toSet())
+    /** Channels kept in the list but not searched. */
+    val off: StateFlow<Set<String>> = _off.asStateFlow()
+
+    /** What search uses: listed and switched on. */
+    val active get() = _channels.value.filterNot { it in _off.value }
+
+    fun setOn(name: String, on: Boolean) {
+        _off.value = if (on) _off.value - name else _off.value + name
+        prefs.edit().putStringSet(KEY_OFF, _off.value).apply()
+    }
+
     /** Takes «@name», «t.me/name» or «name»; null when it can't be a channel name. */
     fun add(raw: String): String? {
-        val name = raw.trim().substringAfterLast("t.me/").removePrefix("s/").removePrefix("@").substringBefore('/').substringBefore('?')
-        if (!Regex("[A-Za-z][A-Za-z0-9_]{3,31}").matches(name)) return null
+        val name = normalize(raw) ?: return null
         save((_channels.value + name).distinctBy { it.lowercase() })
         return name
+    }
+
+    /** «@name», «t.me/name», «https://t.me/s/name» → «name»; null when it can't be a channel name. */
+    fun normalize(raw: String): String? {
+        val name = raw.trim().substringAfterLast("t.me/").removePrefix("s/").removePrefix("@").substringBefore('/').substringBefore('?')
+        return name.takeIf { Regex("[A-Za-z][A-Za-z0-9_]{3,31}").matches(it) }
     }
 
     fun remove(name: String) = save(_channels.value - name)
@@ -29,5 +46,8 @@ class SourceSettings(context: Context) {
         _channels.value = list
     }
 
-    private companion object { const val KEY = "telegram_channels" }
+    private companion object {
+        const val KEY = "telegram_channels"
+        const val KEY_OFF = "telegram_off"
+    }
 }

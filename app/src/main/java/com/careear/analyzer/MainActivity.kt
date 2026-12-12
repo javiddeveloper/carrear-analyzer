@@ -47,7 +47,6 @@ import com.careear.analyzer.ui.common.AppIcons
 import com.careear.analyzer.ui.detail.JobDetailScreen
 import com.careear.analyzer.ui.more.AboutScreen
 import com.careear.analyzer.ui.AiSettingsRoute
-import com.careear.analyzer.ui.ResumeReviewRoute
 import com.careear.analyzer.ui.ai.AiSettingsScreen
 import com.careear.analyzer.ui.analysis.AnalysesScreen
 import com.careear.analyzer.ui.analysis.JobAnalysisScreen
@@ -199,6 +198,7 @@ class MainActivity : ComponentActivity() {
                                     onOpenHidden = { nav.navigate(com.careear.analyzer.ui.HiddenJobsRoute) },
                                     onOpenFollowed = { nav.navigate(com.careear.analyzer.ui.FollowedCompaniesRoute) },
                                     onOpenSources = { nav.navigate(com.careear.analyzer.ui.SourcesRoute) },
+                                    onOpenRecent = { nav.navigate(com.careear.analyzer.ui.RecentJobsRoute) },
                                     onOpenSettings = { nav.navigate(com.careear.analyzer.ui.SettingsRoute) },
                                 )
                             }
@@ -236,16 +236,12 @@ class MainActivity : ComponentActivity() {
                                 ResumeScreen(
                                     onBack = { nav.popBackStack() },
                                     onOpenAiSettings = { nav.navigate(AiSettingsRoute) },
-                                    onOpenReview = { nav.navigate(ResumeReviewRoute) },
-                                )
-                            }
-                            composable<ResumeReviewRoute> {
-                                com.careear.analyzer.ui.resume.ResumeReviewScreen(
-                                    onBack = { nav.popBackStack() },
-                                    onOpenAiSettings = { nav.navigate(AiSettingsRoute) },
                                 )
                             }
                             composable<AboutRoute> { AboutScreen(onBack = { nav.popBackStack() }) }
+                            composable<com.careear.analyzer.ui.RecentJobsRoute> {
+                                com.careear.analyzer.ui.search.RecentJobsScreen(onBack = { nav.popBackStack() }, onOpenJob = { nav.navigate(JobDetailRoute(it)) })
+                            }
                             composable<com.careear.analyzer.ui.SettingsRoute> { com.careear.analyzer.ui.settings.SettingsScreen(onBack = { nav.popBackStack() }) }
                             composable<com.careear.analyzer.ui.SourcesRoute> { com.careear.analyzer.ui.settings.SourcesScreen(onBack = { nav.popBackStack() }) }
                         }

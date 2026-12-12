@@ -1,5 +1,6 @@
 package com.careear.analyzer.ui.profile
 
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Search
@@ -76,6 +77,7 @@ fun ProfileScreen(
     onOpenHidden: () -> Unit,
     onOpenFollowed: () -> Unit,
     onOpenSources: () -> Unit,
+    onOpenRecent: () -> Unit,
     onOpenSettings: () -> Unit,
     accountsVm: AccountsViewModel = viewModel(factory = AppViewModels.Factory),
 ) {
@@ -103,7 +105,13 @@ fun ProfileScreen(
             val channels by remember { ai.sourceSettings }.channels.collectAsStateWithLifecycle()
             val publicOn = com.careear.analyzer.data.JobSites.publicSources.count { it.id in connected }
             val boardsOn = com.careear.analyzer.data.JobSites.boards.count { it.id in connected }
+            val recent by shelf.recent.collectAsStateWithLifecycle()
             MenuGroup("کارهای من") {
+                MenuRow(
+                    Icons.Outlined.History, Accents.teal, "اخیراً دیده‌شده",
+                    recent.firstOrNull()?.let { "آخرین: ${it.title}" } ?: "آگهی‌ها و پروژه‌هایی که باز کرده‌اید",
+                    onOpenRecent,
+                )
                 MenuRow(
                     Icons.Outlined.BookmarkBorder, Accents.blue, "آگهی‌های نشان‌شده",
                     if (saved.isEmpty()) "آگهی‌هایی که با نشانک نگه می‌دارید" else "${PersianText.toPersianDigits(saved.size.toString())} آگهی",

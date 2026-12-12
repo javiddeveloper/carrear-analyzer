@@ -94,12 +94,26 @@ fun AnalysesScreen(onOpen: (JobPosting) -> Unit, onOpenJob: (JobPosting) -> Unit
     val context = androidx.compose.ui.platform.LocalContext.current
     val runner = remember { (context.applicationContext as com.careear.analyzer.CareearApp).container.analysisRunner }
     val batch by runner.batch.collectAsStateWithLifecycle()
+    // Ads are judged against the résumé; freelance projects by the bid written for them.
+    var kind by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(0) }
+    val bids by runner.let { (context.applicationContext as com.careear.analyzer.CareearApp).container.freelance.bids.all }.collectAsStateWithLifecycle()
     Scaffold(topBar = {
         TopAppBar(
             title = { Text("تحلیل‌ها", fontWeight = FontWeight.Bold) },
-            actions = { if (all.size > 1) SortButton(AnalysisSort.entries.map { it to it.label }, sort, { sort = it }) },
+            actions = { if (kind == 0 && all.size > 1) SortButton(AnalysisSort.entries.map { it to it.label }, sort, { sort = it }) },
         )
-    }) { padding ->
+    }) { outer ->
+      Column(Modifier.padding(outer).fillMaxSize()) {
+        com.careear.analyzer.ui.common.PillTabs(
+            listOf(
+                com.careear.analyzer.ui.common.PillTab("آگهی‌ها", count = all.size.takeIf { it > 0 }),
+                com.careear.analyzer.ui.common.PillTab("پروژه‌ها", count = bids.size.takeIf { it > 0 }),
+            ),
+            selected = kind, onSelect = { kind = it }, modifier = Modifier.padding(vertical = 8.dp),
+        )
+        val padding = PaddingValues(0.dp)
+        if (kind == 1) com.careear.analyzer.ui.freelance.BidsList(onOpenJob, byFit = true, modifier = Modifier.weight(1f))
+        else androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
         if (all.isEmpty() && batch == null) EmptyState(
             icon = AppIcons.Analytics,
             title = "هنوز تحلیلی نکرده‌اید",
@@ -122,6 +136,8 @@ fun AnalysesScreen(onOpen: (JobPosting) -> Unit, onOpenJob: (JobPosting) -> Unit
             }
             items(sort.apply(all), key = { it.key }) { a -> AnalysisRow(a, onOpenJob = { onOpenJob(a.job) }) { onOpen(a.job) } }
         }
+        }
+      }
     }
 }
 

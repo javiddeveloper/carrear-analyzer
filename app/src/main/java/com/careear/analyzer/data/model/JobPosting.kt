@@ -34,6 +34,8 @@ data class JobDetail(
     val sections: List<Section>,
     /** What the ad's page says about the company; null in ads read before this was kept. */
     val about: CompanyAbout? = null,
+    /** For freelance projects: status, budget, deadline, employer and the other bids. */
+    val project: com.careear.analyzer.data.freelance.ProjectInfo? = null,
 ) {
     /** The company's details from the page, with its introduction and industry taken from the ad's text when the page has no separate field. */
     fun companyAbout(): CompanyAbout {

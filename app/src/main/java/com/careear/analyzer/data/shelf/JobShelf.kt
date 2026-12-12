@@ -84,6 +84,20 @@ class JobShelf(context: Context) {
 
     fun isSaved(job: JobPosting) = _saved.value.any { it.key == job.key }
 
+    private val _recent = MutableStateFlow(read("recent", jobsSerializer) ?: emptyList())
+    /** Ads opened lately, the latest first. */
+    val recent: StateFlow<List<JobPosting>> = _recent.asStateFlow()
+
+    fun markViewed(job: JobPosting) {
+        _recent.value = (listOf(job) + _recent.value.filterNot { it.key == job.key }).take(MAX_RECENT)
+        write("recent", jobsSerializer, _recent.value)
+    }
+
+    fun clearRecent() {
+        _recent.value = emptyList()
+        write("recent", jobsSerializer, emptyList())
+    }
+
     fun toggleSaved(job: JobPosting) {
         _saved.value = if (isSaved(job)) _saved.value.filterNot { it.key == job.key } else listOf(job) + _saved.value
         write("saved", jobsSerializer, _saved.value)
@@ -133,6 +147,7 @@ class JobShelf(context: Context) {
     private companion object {
         const val MAX_HIDDEN = 3000
         const val MAX_HIDDEN_JOBS = 500
+        const val MAX_RECENT = 60
     }
 }
 

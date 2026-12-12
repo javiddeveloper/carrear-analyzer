@@ -46,7 +46,22 @@ abstract class CardSourceAdapter : DtoJobSiteAdapter<CardDto>() {
     )
 
     override val detailScript = GENERIC_DETAIL_SCRIPT
+
+    override fun adaptDetail(rawJson: String, job: JobPosting): com.careear.analyzer.data.model.JobDetail {
+        val d = super.adaptDetail(rawJson, job)
+        val p = JSONObject(rawJson).optJSONObject("project") ?: return d
+        val info = runCatching { PROJECT_JSON.decodeFromString(com.careear.analyzer.data.freelance.ProjectInfo.serializer(), p.toString()) }.getOrNull()
+        // The list card knows how many bids there are; the page shows only the first few.
+        val bids = job.details.firstNotNullOfOrNull { Regex("(\\d+)\\s*پیشنهاد").find(com.careear.analyzer.data.util.PersianText.toLatinDigits(it))?.groupValues?.get(1)?.toInt() }
+        val skills = info?.skills.orEmpty().filter { it.isNotBlank() }
+        return d.copy(
+            project = info?.copy(bids = info.bids ?: bids ?: info.competitors.size.takeIf { it > 0 }),
+            sections = d.sections + listOfNotNull(skills.takeIf { it.isNotEmpty() }?.let { com.careear.analyzer.data.model.JobDetail.Section("مهارت‌های لازم", it.joinToString(" · ")) }),
+        )
+    }
 }
+
+private val PROJECT_JSON = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; coerceInputValues = true; explicitNulls = false }
 
 private const val TXT = "function txt(el) { return el ? el.textContent.replace(/\\s+/g, ' ').trim() : ''; }"
 
@@ -131,6 +146,7 @@ class QueraAdapter : CardSourceAdapter() {
 /** Ponisha's open projects, newest first; each card is an `article`. */
 class PonishaAdapter : CardSourceAdapter() {
     override val site = JobSites.PONISHA
+    override val detailScript = com.careear.analyzer.data.freelance.FreelanceScripts.PONISHA_DETAIL
     override fun searchUrl(query: String, page: Int) =
         "https://ponisha.ir/search/projects?page=$page&query=${Uri.encode(query.trim())}&order=approved_at%7Cdesc&filterByProjectStatus=open"
     override val extractionScript = """
@@ -158,6 +174,7 @@ class PonishaAdapter : CardSourceAdapter() {
 /** Karlancer's open projects. A card's lines: title, age, «بودجه», amount, «زمان پیشنهادی», days, …, province. */
 class KarlancerAdapter : CardSourceAdapter() {
     override val site = JobSites.KARLANCER
+    override val detailScript = com.careear.analyzer.data.freelance.FreelanceScripts.KARLANCER_DETAIL
     override fun searchUrl(query: String, page: Int) = "https://www.karlancer.com/search?q=${Uri.encode(query.trim())}&page=$page"
     override val extractionScript = """
         (function () {

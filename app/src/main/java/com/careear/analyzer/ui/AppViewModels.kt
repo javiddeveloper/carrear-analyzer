@@ -34,10 +34,6 @@ object AppViewModels {
             val c = (this[APPLICATION_KEY] as CareearApp).container
             AiSettingsViewModel(c.aiSettings, c.aiClient)
         }
-        initializer {
-            val c = (this[APPLICATION_KEY] as CareearApp).container
-            com.careear.analyzer.ui.resume.ResumeReviewViewModel(c.resumeStore, c.analysisRepository, c.analysisStore, c.aiSettings)
-        }
         initializer { AnalysesViewModel((this[APPLICATION_KEY] as CareearApp).container.analysisStore) }
         initializer {
             val c = (this[APPLICATION_KEY] as CareearApp).container

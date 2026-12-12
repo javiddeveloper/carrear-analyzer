@@ -47,6 +47,9 @@ data class JobAnalysisRoute(val jobJson: String, val rerun: Boolean = false) {
 object AiSettingsRoute
 
 @Serializable
+object RecentJobsRoute
+
+@Serializable
 object SettingsRoute
 
 @Serializable
@@ -71,5 +74,3 @@ object HiddenJobsRoute
 @Serializable
 object SavedJobsRoute
 
-@Serializable
-object ResumeReviewRoute

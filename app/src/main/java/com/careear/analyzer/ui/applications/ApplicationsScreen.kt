@@ -109,6 +109,9 @@ fun ApplicationsScreen(
     var sort by rememberChoice("applications.sort", ApplicationSort.Newest)
     val signedIn = sites.filter { it.second }.map { it.first.id }.toSet()
     val shown = all.filter { it.siteId in signedIn }
+    // Résumés sent to job boards and bids sent to freelance projects are different processes.
+    var kind by rememberSaveable { mutableStateOf(0) }
+    val bids by (context.applicationContext as CareearApp).container.freelance.bids.all.collectAsStateWithLifecycle()
 
     Scaffold(topBar = {
         TopAppBar(
@@ -121,12 +124,23 @@ fun ApplicationsScreen(
                 }
             },
             actions = {
-                if (shown.isNotEmpty()) SortButton(ApplicationSort.entries.map { it to it.label }, sort, { sort = it })
+                if (kind == 0 && shown.isNotEmpty()) SortButton(ApplicationSort.entries.map { it to it.label }, sort, { sort = it })
                 if (refreshing) CircularProgressIndicator(Modifier.padding(end = 16.dp).size(22.dp), strokeWidth = 2.dp)
                 else if (signedIn.isNotEmpty()) IconButton(onClick = vm::refresh) { Icon(Icons.Outlined.Refresh, "بررسی دوباره") }
             },
         )
-    }) { padding ->
+    }) { outer ->
+      Column(Modifier.padding(outer).fillMaxSize()) {
+        com.careear.analyzer.ui.common.PillTabs(
+            listOf(
+                com.careear.analyzer.ui.common.PillTab("رزومه‌ها", count = shown.size.takeIf { it > 0 }),
+                com.careear.analyzer.ui.common.PillTab("پیشنهادها", count = bids.count { it.status != com.careear.analyzer.data.freelance.BidStatus.Draft }.takeIf { it > 0 }),
+            ),
+            selected = kind, onSelect = { kind = it }, modifier = Modifier.padding(vertical = 8.dp),
+        )
+        val padding = PaddingValues(0.dp)
+        if (kind == 1) com.careear.analyzer.ui.freelance.BidsList(onOpenJob, byFit = false, modifier = Modifier.weight(1f))
+        else Box(Modifier.weight(1f)) {
         if (signedIn.isEmpty()) {
             EmptyState(
                 icon = AppIcons.Resume,
@@ -161,6 +175,8 @@ fun ApplicationsScreen(
                 ApplicationCard(a) { a.toJob()?.let(onOpenJob) ?: a.url?.let { openInCustomTab(context, it) } }
             }
         }
+        }
+      }
     }
 
     trackingLogin?.let { site ->

@@ -36,6 +36,7 @@ import com.careear.analyzer.data.reviews.tajrobewiki.TajrobewikiAdapter
 class AppContainer(private val app: Application) {
     val accountStore = AccountStore(app).also { it.enablePublicSources(com.careear.analyzer.data.JobSites.publicSources.map { s -> s.id }) }
     val sourceSettings = com.careear.analyzer.data.SourceSettings(app)
+    val telegram by lazy { com.careear.analyzer.data.adapter.sources.TelegramAdapter(http) { sourceSettings.active } }
     val adHistory = com.careear.analyzer.data.insights.AdHistoryStore(app)
     val searchHistory = SearchHistoryStore(app)
     val watchStore = WatchStore(app)
@@ -65,7 +66,8 @@ class AppContainer(private val app: Application) {
 
     /** The background check runs while a search is watched, a company followed or a site signed in for status tracking. */
     fun syncAlerts(intervalChanged: Boolean = false): Unit = JobAlerts.sync(
-        app, watchStore.watched.value.isNotEmpty() || applications.signedIn().isNotEmpty() || follows.follows.value.any { it.wantsAnything },
+        app, watchStore.watched.value.isNotEmpty() || applications.signedIn().isNotEmpty() || follows.follows.value.any { it.wantsAnything } ||
+            app.filesDir.resolve("bids.json").let { it.exists() && it.length() > 4 },
         watchStore.intervalMinutes.value, intervalChanged,
     )
 
@@ -95,7 +97,7 @@ class AppContainer(private val app: Application) {
             JobinjaAdapter(), JobvisionAdapter(), EEstekhdamAdapter(), KarboomAdapter(), IranTalentAdapter(),
             com.careear.analyzer.data.adapter.sources.QueraAdapter(),
             com.careear.analyzer.data.adapter.sources.DivarAdapter(),
-            com.careear.analyzer.data.adapter.sources.TelegramAdapter(http) { sourceSettings.channels.value },
+            telegram,
             com.careear.analyzer.data.adapter.sources.PonishaAdapter(),
             com.careear.analyzer.data.adapter.sources.KarlancerAdapter(),
         ),
@@ -117,6 +119,10 @@ class AppContainer(private val app: Application) {
     )
 
     /** Analyses, one at a time or a background queue that outlives any screen. */
+    val freelance by lazy {
+        com.careear.analyzer.data.freelance.FreelanceRepository(loader, cache, jobRepository, aiClient, com.careear.analyzer.data.freelance.BidStore(app))
+    }
+    val resumeTailor by lazy { com.careear.analyzer.data.resume.ResumeTailor(app, aiClient) }
     val analysisRunner = com.careear.analyzer.data.analysis.AnalysisRunner(
         jobRepository, reviewRepository, resumeStore, analysisRepository, aiSettings,
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate),
@@ -137,6 +143,7 @@ class CareearApp : Application(), ImageLoaderFactory {
         JobAlerts.createChannel(this)
         com.careear.analyzer.work.ApplicationAlerts.createChannel(this)
         com.careear.analyzer.work.CompanyAlerts.createChannel(this)
+        com.careear.analyzer.work.BidAlerts.createChannel(this)
         // Re-register in case the schedule was lost (e.g. app data restored); KEEP leaves a running one alone.
         container.syncAlerts()
     }

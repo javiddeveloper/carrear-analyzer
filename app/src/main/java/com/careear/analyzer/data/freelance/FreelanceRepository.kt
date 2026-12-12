@@ -1,0 +1,95 @@
+package com.careear.analyzer.data.freelance
+
+import com.careear.analyzer.data.JobRepository
+import com.careear.analyzer.data.JobSites
+import com.careear.analyzer.data.ai.AiClient
+import com.careear.analyzer.data.ai.AiException
+import com.careear.analyzer.data.cache.JsonCache
+import com.careear.analyzer.data.model.JobDetail
+import com.careear.analyzer.data.model.JobPosting
+import com.careear.analyzer.data.model.ResumeProfile
+import com.careear.analyzer.data.remote.WebPageLoader
+import kotlinx.coroutines.flow.first
+import kotlinx.serialization.json.Json
+
+/** Freelance projects: their employer, a bid written for them, and what happened after. */
+class FreelanceRepository(
+    private val loader: WebPageLoader,
+    private val cache: JsonCache,
+    private val jobs: JobRepository,
+    private val ai: AiClient,
+    val bids: BidStore,
+) {
+    private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; explicitNulls = false }
+
+    /** The employer's profile and freelancers' reviews of them (Ponisha shows these publicly). */
+    suspend fun employer(url: String): EmployerProfile? {
+        if (!url.contains("ponisha.ir/profile/")) return null
+        val key = "employer:$url"
+        cache.get(key, EmployerProfile.serializer())?.let { if (System.currentTimeMillis() - it.savedAt < DAY) return it.value }
+        val raw = loader.extract(JobSites.PONISHA, url, FreelanceScripts.PONISHA_EMPLOYER)
+        return json.decodeFromString(EmployerProfile.serializer(), raw).also { cache.put(key, EmployerProfile.serializer(), it) }
+    }
+
+    /**
+     * Writes a bid for [job] from the user's résumé: price and delivery against the budget and the
+     * other bids, a short pitch in Persian, and the risks worth knowing before sending.
+     */
+    suspend fun writeBid(profile: ProfileText, job: JobPosting, detail: JobDetail, employer: EmployerProfile?): BidRecord {
+        val p = detail.project
+        val user = buildString {
+            appendLine("FREELANCER RÉSUMÉ:")
+            appendLine(profile.text.take(6_000))
+            appendLine()
+            appendLine("PROJECT (${JobSites.all.firstOrNull { it.id == job.siteId }?.name}): ${detail.title}")
+            p?.budget?.let { appendLine("Budget: $it") }
+            p?.duration?.let { appendLine("Employer's suggested duration: $it") }
+            p?.timeLeft?.let { appendLine("Time left to bid: $it") }
+            if (p?.skills?.isNotEmpty() == true) appendLine("Skills: ${p.skills.joinToString(", ")}")
+            detail.facts.forEach { appendLine("${it.label}: ${it.value}") }
+            detail.sections.forEach { appendLine("${it.title}:\n${it.body.take(3_000)}") }
+            p?.competitors?.takeIf { it.isNotEmpty() }?.let { c ->
+                appendLine("OTHER BIDS (${p.bids ?: c.size} in total), delivery days: ${c.mapNotNull { it.days }.joinToString(", ")}")
+                appendLine("Their ratings: ${c.mapNotNull { it.rating }.joinToString(", ")}")
+            }
+            employer?.let { e ->
+                appendLine("EMPLOYER: score ${e.score ?: "none"} from ${e.reviewCount} reviews; ${e.projects.orEmpty()}; finished ${e.finished ?: "?"}")
+                e.reviews.take(5).forEach { appendLine("- review: ${it.text.take(200)}") }
+            }
+        }
+        val answer = ai.chatJson(BID_SYSTEM, user, maxTokens = 1_600)
+        val draft = runCatching { json.decodeFromString(BidDraft.serializer(), answer.json) }
+            .getOrElse { throw AiException("پاسخ مدل با قالب خواسته‌شده جور نبود.") }
+            .let { it.copy(fit = it.fit.coerceIn(0, 100), days = it.days.coerceAtLeast(1)) }
+        val prev = bids.get("${job.siteId}:${job.id}")
+        return (prev?.copy(draft = draft) ?: BidRecord(job, draft))
+            .copy(promptTokens = answer.promptTokens, completionTokens = answer.completionTokens)
+            .also { bids.put(it) }
+    }
+
+    /** Re-reads a project's page without asking for a security check (background). */
+    suspend fun freshProject(job: JobPosting): ProjectInfo? = jobs.fetchDetail(job).project
+
+    suspend fun cachedDetail(job: JobPosting): JobDetail? = runCatching { jobs.detail(job).first().value }.getOrNull()
+
+    /** The résumé as text for the prompt. */
+    data class ProfileText(val text: String)
+
+    companion object {
+        const val DAY = 24 * 60 * 60 * 1000L
+        private val BID_SYSTEM = """
+            You help an Iranian freelancer bid on a project on a Persian freelance marketplace.
+            Read the résumé and the project and answer ONLY with JSON:
+            {"amount": tomans as an integer, "days": delivery days as an integer,
+             "text": the bid message in natural, polite Persian (120-220 words): open with the employer's actual need,
+                     show 2-3 concrete relevant things from the résumé (no invented experience), outline the delivery
+                     steps briefly, end with one question; no greetings like «سلام وقت بخیر» clichés, no emoji,
+             "fit": 0-100 how well the résumé fits the project,
+             "strengths": up to 3 short Persian points why this freelancer fits,
+             "risks": up to 3 short Persian points to watch (vague scope, low budget, new employer, many bids, …),
+             "questions": up to 3 short Persian questions to ask the employer,
+             "priceNote": one Persian sentence on why this price and time, against the budget and the other bids}
+            Keep the price inside the budget unless the scope clearly needs more, and say so in priceNote.
+        """.trimIndent()
+    }
+}

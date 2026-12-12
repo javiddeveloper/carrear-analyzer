@@ -1,5 +1,12 @@
 package com.careear.analyzer.ui.settings
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -152,43 +159,190 @@ fun SourcesScreen(onBack: () -> Unit) {
                 }
             }
         }
-        Group(
-            "کانال‌های تلگرام",
-            note = "فقط کانال‌های عمومی؛ پست‌های بیش از ۴۵ روز پیش نمی‌آیند. نام کانال را با @ یا لینک t.me وارد کنید.",
-        ) {
-            var input by remember { mutableStateOf("") }
+        TelegramChannels(snackbar)
+    }
+}
+
+/** Channels known to post jobs; offered with one tap when not in the list yet. */
+private val SUGGESTED = listOf("jobvision", "quera_ir", "karboom_io", "remotejobs_ir", "e_estekhdam")
+
+/**
+ * Telegram channels: each one as who it is (photo, name, members), how alive it is and how much
+ * of it is job ads, switched on or off without losing it. A new channel is looked up first and
+ * shown as a preview, so nothing that isn't a public channel gets added.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TelegramChannels(snackbar: SnackbarHostState) {
+    val c = (LocalContext.current.applicationContext as CareearApp).container
+    val channels by c.sourceSettings.channels.collectAsStateWithLifecycle()
+    val off by c.sourceSettings.off.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val infos = remember { androidx.compose.runtime.mutableStateMapOf<String, com.careear.analyzer.data.adapter.sources.ChannelInfo?>() }
+    androidx.compose.runtime.LaunchedEffect(channels) {
+        channels.filter { it !in infos }.forEach { ch -> launch { infos[ch] = runCatching { c.telegram.info(ch) }.getOrNull() } }
+    }
+    var input by remember { mutableStateOf("") }
+    var preview by remember { mutableStateOf<com.careear.analyzer.data.adapter.sources.ChannelInfo?>(null) }
+    var looking by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val lookUp: () -> Unit = {
+        val name = c.sourceSettings.normalize(input)
+        error = null; preview = null
+        when {
+            name == null -> error = "نام کانال باید با حرف انگلیسی شروع شود و ۵ تا ۳۲ نویسه باشد."
+            channels.any { it.equals(name, true) } -> error = "@$name همین الان در فهرست است."
+            else -> { looking = true; scope.launch { preview = runCatching { c.telegram.info(name) }.getOrNull(); if (preview == null) error = "کانال عمومی با نام @$name پیدا نشد."; looking = false } }
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 8.dp)) {
+            Text("کانال‌های تلگرام", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+            Text("${PersianText.toPersianDigits(c.sourceSettings.active.size.toString())} از ${PersianText.toPersianDigits(channels.size.toString())} روشن", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        // Add: type, look it up, see it, then add.
+        AppCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    channels.forEach { ch ->
-                        InputChip(
-                            selected = false,
-                            onClick = {},
-                            label = { Text("@$ch") },
-                            trailingIcon = {
-                                IconButton(onClick = {
-                                    c.sourceSettings.remove(ch)
-                                    scope.launch {
-                                        val r = snackbar.showSnackbar("@$ch برداشته شد", actionLabel = "برگردان", withDismissAction = true)
-                                        if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) c.sourceSettings.add(ch)
-                                    }
-                                }, modifier = Modifier.padding(0.dp)) { Icon(Icons.Outlined.DeleteOutline, "برداشتن @$ch") }
-                            },
-                        )
-                    }
-                }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
-                        value = input, onValueChange = { input = it }, singleLine = true,
-                        label = { Text("کانال تازه") }, placeholder = { Text("@channel") },
+                        value = input, onValueChange = { input = it; error = null; preview = null }, singleLine = true,
+                        label = { Text("افزودن کانال") }, placeholder = { Text("@channel یا لینک t.me") },
+                        isError = error != null,
+                        supportingText = error?.let { { Text(it) } },
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { lookUp() }),
                         modifier = Modifier.weight(1f),
                     )
-                    IconButton(onClick = {
-                        val added = c.sourceSettings.add(input)
-                        scope.launch { snackbar.showSnackbar(if (added != null) "@$added اضافه شد" else "این نام کانال درست نیست") }
-                        if (added != null) input = ""
-                    }, enabled = input.isNotBlank()) { Icon(Icons.Outlined.Add, "افزودن کانال") }
+                    androidx.compose.material3.FilledTonalButton(onClick = lookUp, enabled = input.isNotBlank() && !looking, modifier = Modifier.heightIn(min = 48.dp)) {
+                        if (looking) androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("بررسی")
+                    }
+                }
+                androidx.compose.animation.AnimatedVisibility(preview != null) {
+                    preview?.let { p ->
+                        androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.medium) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                ChannelSummary(p)
+                                androidx.compose.material3.Button(
+                                    onClick = {
+                                        c.sourceSettings.add(p.name); infos[p.name] = p
+                                        preview = null; input = ""
+                                        scope.launch { snackbar.showSnackbar("@${p.name} اضافه شد و در جستجو می‌آید") }
+                                    },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                ) { Icon(Icons.Outlined.Add, null); Text("افزودن به منابع", Modifier.padding(start = 8.dp)) }
+                            }
+                        }
+                    }
+                }
+                val suggestions = SUGGESTED.filter { s -> channels.none { it.equals(s, true) } }
+                if (suggestions.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("پیشنهادی", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        suggestions.forEach { s ->
+                            androidx.compose.material3.AssistChip(
+                                onClick = { c.sourceSettings.add(s) },
+                                label = { Text("@$s") },
+                                leadingIcon = { Icon(Icons.Outlined.Add, "افزودن @$s", Modifier.size(18.dp)) },
+                            )
+                        }
+                    }
                 }
             }
         }
+        if (channels.isEmpty()) Text(
+            "هنوز کانالی ندارید؛ از پیشنهادی‌ها بزنید یا نام کانالی را بنویسید.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp),
+        ) else AppCard(Modifier.fillMaxWidth()) {
+            Column {
+                channels.forEachIndexed { i, ch ->
+                    if (i > 0) HorizontalDivider(Modifier.padding(start = 72.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    val info = infos[ch]
+                    val on = ch !in off
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        com.careear.analyzer.ui.common.CompanyLogo(info?.photo, info?.title ?: ch, size = 44.dp)
+                        Column(Modifier.weight(1f).then(if (on) Modifier else Modifier.alpha(0.55f)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(info?.title ?: "@$ch", style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Text(
+                                listOfNotNull("@$ch", info?.members?.let { "${membersFa(it)} عضو" }, info?.lastPost?.let { lastPostFa(it) })
+                                    .joinToString(" · ") + if (ch in infos && info == null) " · خوانده نشد" else "",
+                                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
+                            info?.jobShare?.let { JobShareBar(it) }
+                        }
+                        Switch(checked = on, onCheckedChange = { c.sourceSettings.setOn(ch, it) })
+                        IconButton(onClick = {
+                            c.sourceSettings.remove(ch)
+                            scope.launch {
+                                val r = snackbar.showSnackbar("@$ch برداشته شد", actionLabel = "برگردان", withDismissAction = true)
+                                if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) c.sourceSettings.add(ch)
+                            }
+                        }) { Icon(Icons.Outlined.DeleteOutline, "برداشتن @$ch", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    }
+                }
+            }
+        }
+        Text(
+            "فقط کانال‌های عمومی خوانده می‌شوند و پست‌های بیش از ۴۵ روز پیش نمی‌آیند. نوار سبز یعنی چه سهمی از پست‌های اخیر کانال آگهی کاری است.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp),
+        )
+    }
+}
+
+@Composable
+private fun ChannelSummary(p: com.careear.analyzer.data.adapter.sources.ChannelInfo) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        com.careear.analyzer.ui.common.CompanyLogo(p.photo, p.title, size = 52.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(p.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2)
+            Text(
+                listOfNotNull("@${p.name}", p.members?.let { "${membersFa(it)} عضو" }, p.lastPost?.let { lastPostFa(it) }).joinToString(" · "),
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                "${PersianText.toPersianDigits(p.postsPerWeek.toString())} پست در هفتهٔ اخیر",
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            p.jobShare?.let { JobShareBar(it) }
+        }
+    }
+}
+
+/** How much of a channel is job ads, as a short green bar with its percent. */
+@Composable
+private fun JobShareBar(percent: Int) {
+    val color = when { percent >= 60 -> Color(0xFF34C46A); percent >= 30 -> Color(0xFFF5B425); else -> MaterialTheme.colorScheme.outline }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 2.dp)) {
+        androidx.compose.foundation.layout.Box(
+            Modifier.width(72.dp).height(5.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest),
+        ) {
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(percent / 100f).height(5.dp).clip(androidx.compose.foundation.shape.CircleShape).background(color))
+        }
+        Text("${PersianText.toPersianDigits(percent.toString())}٪ آگهی کاری", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** «26.3K» → «۲۶٫۳ هزار». */
+private fun membersFa(m: String): String {
+    val t = m.trim()
+    val n = t.dropLast(1)
+    return PersianText.toPersianDigits(
+        when {
+            t.endsWith("K", true) -> "$n هزار"
+            t.endsWith("M", true) -> "$n میلیون"
+            else -> t
+        },
+    ).replace('.', '٫')
+}
+
+private fun lastPostFa(at: Long): String {
+    val days = ((System.currentTimeMillis() - at) / (24 * 60 * 60 * 1000L)).toInt()
+    return when {
+        days <= 0 -> "پست امروز"
+        else -> "آخرین پست ${PersianText.toPersianDigits(days.toString())} روز پیش"
     }
 }
