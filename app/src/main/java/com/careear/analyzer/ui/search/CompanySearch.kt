@@ -142,7 +142,9 @@ fun CompanyScreen(hit: CompanyHit, onBack: () -> Unit, onOpenJob: (JobPosting) -
                         Text("${PersianText.toPersianDigits(list.size.toString())} آگهی باز", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp))
                     }
                     items(list, key = { it.key }) { job ->
-                        JobCard(job, isNew = false, saved = saved.any { it.key == job.key }, onToggleSave = { shelf.toggleSaved(job) }) { onOpenJob(job) }
+                        Box(Modifier.animateItem(fadeInSpec = ListMotion.fadeIn, placementSpec = ListMotion.place, fadeOutSpec = ListMotion.fadeOut)) {
+                            JobCard(job, isNew = false, saved = saved.any { it.key == job.key }, onToggleSave = { shelf.toggleSaved(job) }) { onOpenJob(job) }
+                        }
                     }
                 }
             }

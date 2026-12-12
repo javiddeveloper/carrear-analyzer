@@ -1,5 +1,6 @@
 package com.careear.analyzer.ui.search
 
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.careear.analyzer.ui.common.collapsingHeader
@@ -24,7 +25,6 @@ import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material3.Switch
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SnackbarDuration
@@ -464,18 +464,15 @@ private fun SiteTabContent(
             }
             items(jobs, key = { it.id }) { job ->
                 // Swiping a card away hides that ad from now on (with an undo in the snackbar).
-                val dismiss = rememberSwipeToDismissBoxState()
-                // Back to rest before the card leaves: the list keeps this state by key, and a card
-                // brought back with «برگردان» would otherwise come back already dismissed and vanish again.
+                // Plain remember, not the saveable default: the list keeps saveable state by key, and a
+                // card brought back with «برگردان» would come back already dismissed and vanish again.
+                val dismiss = remember { androidx.compose.material3.SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, positionalThreshold = { it * 0.35f }) }
                 // settledValue, not currentValue: the latter flips mid-drag, which snapped the card back half-swiped.
-                LaunchedEffect(dismiss.settledValue) {
-                    if (dismiss.settledValue != SwipeToDismissBoxValue.Settled) {
-                        dismiss.snapTo(SwipeToDismissBoxValue.Settled)
-                        onHide(job)
-                    }
-                }
+                LaunchedEffect(dismiss.settledValue) { if (dismiss.settledValue != SwipeToDismissBoxValue.Settled) onHide(job) }
                 SwipeToDismissBox(
                     state = dismiss,
+                    // Hidden cards fade away and the rest slide up; brought back, they fade in and make room.
+                    modifier = Modifier.animateItem(fadeInSpec = ListMotion.fadeIn, placementSpec = ListMotion.place, fadeOutSpec = ListMotion.fadeOut),
                     backgroundContent = {
                         Box(
                             Modifier.fillMaxSize().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 20.dp),
@@ -666,7 +663,9 @@ fun SavedJobsScreen(onBack: () -> Unit, onOpenJob: (JobPosting) -> Unit) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(jobs, key = { it.key }) { job ->
+                Box(Modifier.animateItem(fadeInSpec = ListMotion.fadeIn, placementSpec = ListMotion.place, fadeOutSpec = ListMotion.fadeOut)) {
                 JobCard(job, isNew = false, saved = true, onToggleSave = { shelf.toggleSaved(job) }, selection = selection) { onOpenJob(job) }
+                }
             }
         }
     }
@@ -707,7 +706,7 @@ fun HiddenJobsScreen(onBack: () -> Unit, onOpenJob: (JobPosting) -> Unit) {
                 InfoBanner(Icons.Outlined.VisibilityOff, "${PersianText.toPersianDigits(unlisted.toString())} آگهی قدیمی‌تر هم پنهان است که جزئیاتش نگه داشته نشده", "برگرداندن همه", onAction = { askAll = true })
             }
             items(jobs, key = { it.key }) { job ->
-                Column(Modifier.animateItem()) {
+                Column(Modifier.animateItem(fadeInSpec = ListMotion.fadeIn, placementSpec = ListMotion.place, fadeOutSpec = ListMotion.fadeOut)) {
                     JobCard(job, isNew = false, saved = shelf.isSaved(job), onToggleSave = { shelf.toggleSaved(job) }) { onOpenJob(job) }
                     androidx.compose.material3.FilledTonalButton(
                         onClick = {
@@ -860,4 +859,15 @@ internal fun SelectionBar(count: Int, onAnalyze: () -> Unit, onCancel: () -> Uni
             }
         }
     }
+}
+
+/** One motion for cards leaving and returning to a list, so it's clear what moved where. */
+internal object ListMotion {
+    val fadeIn = androidx.compose.animation.core.tween<Float>(320, delayMillis = 60)
+    val fadeOut = androidx.compose.animation.core.tween<Float>(220)
+    val place = androidx.compose.animation.core.spring(
+        dampingRatio = androidx.compose.animation.core.Spring.DampingRatioLowBouncy,
+        stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow,
+        visibilityThreshold = androidx.compose.ui.unit.IntOffset.VisibilityThreshold,
+    )
 }
