@@ -108,10 +108,17 @@ class AppContainer(private val app: Application) {
     val applications = com.careear.analyzer.data.applications.ApplicationRepository(loader, accountStore, applicationStore)
 
     val aiSettings = AiSettings(app)
-    val resumeStore = ResumeStore(app)
+    val resumeStore = ResumeStore(java.io.File(app.filesDir, "resume"))
+    val resumeImporter by lazy { com.careear.analyzer.data.resume.ResumeImporter(app, resumeStore) }
+    /** Criteria, tone and rules per category, sent with every AI request. */
+    val knowledge = com.careear.analyzer.data.knowledge.KnowledgeStore(java.io.File(app.filesDir, "knowledge/knowledge.json"))
+    /** The knowledge base for a category's ads, as prompt text: read fresh for every request. */
+    val knowledgeBlock: (com.careear.analyzer.data.profiles.ProfileCategory) -> com.careear.analyzer.data.knowledge.KnowledgePrompt.Block =
+        { com.careear.analyzer.data.knowledge.KnowledgePrompt.block(knowledge.entries.value, it) }
     val analysisStore = AnalysisStore(app)
     val aiClient = AiClient(aiSettings)
-    val analysisRepository = AnalysisRepository(aiClient, analysisStore)
+    val knowledgeInterview by lazy { com.careear.analyzer.data.knowledge.KnowledgeInterview(aiClient) }
+    val analysisRepository = AnalysisRepository(aiClient, analysisStore, knowledgeBlock)
 
     val reviewRepository = ReviewRepository(
         cache = cache,
@@ -120,10 +127,10 @@ class AppContainer(private val app: Application) {
 
     /** Analyses, one at a time or a background queue that outlives any screen. */
     val freelance by lazy {
-        com.careear.analyzer.data.freelance.FreelanceRepository(loader, cache, jobRepository, aiClient, com.careear.analyzer.data.freelance.BidStore(app))
+        com.careear.analyzer.data.freelance.FreelanceRepository(loader, cache, jobRepository, aiClient, com.careear.analyzer.data.freelance.BidStore(app), knowledgeBlock)
     }
-    val records by lazy { com.careear.analyzer.data.records.RecordsRepository(http, cache, loader, aiClient) }
-    val resumeTailor by lazy { com.careear.analyzer.data.resume.ResumeTailor(app, aiClient) }
+    val records by lazy { com.careear.analyzer.data.records.RecordsRepository(http, cache, loader, aiClient, knowledgeBlock) }
+    val resumeTailor by lazy { com.careear.analyzer.data.resume.ResumeTailor(app, aiClient, knowledgeBlock) }
     val analysisRunner = com.careear.analyzer.data.analysis.AnalysisRunner(
         jobRepository, reviewRepository, resumeStore, analysisRepository, aiSettings,
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate),

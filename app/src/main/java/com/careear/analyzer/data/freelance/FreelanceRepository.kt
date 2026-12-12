@@ -4,6 +4,10 @@ import com.careear.analyzer.data.JobRepository
 import com.careear.analyzer.data.JobSites
 import com.careear.analyzer.data.ai.AiClient
 import com.careear.analyzer.data.ai.AiException
+import com.careear.analyzer.data.ai.AiPrompt
+import com.careear.analyzer.data.ai.ask
+import com.careear.analyzer.data.knowledge.KnowledgePrompt
+import com.careear.analyzer.data.profiles.ProfileCategory
 import com.careear.analyzer.data.cache.JsonCache
 import com.careear.analyzer.data.model.JobDetail
 import com.careear.analyzer.data.model.JobPosting
@@ -19,6 +23,8 @@ class FreelanceRepository(
     private val jobs: JobRepository,
     private val ai: AiClient,
     val bids: BidStore,
+    /** The user's knowledge base for a category's ads, as prompt text. */
+    private val knowledge: (ProfileCategory) -> KnowledgePrompt.Block = { KnowledgePrompt.Block.EMPTY },
 ) {
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; explicitNulls = false }
 
@@ -36,28 +42,7 @@ class FreelanceRepository(
      * other bids, a short pitch in Persian, and the risks worth knowing before sending.
      */
     suspend fun writeBid(profile: ProfileText, job: JobPosting, detail: JobDetail, employer: EmployerProfile?): BidRecord {
-        val p = detail.project
-        val user = buildString {
-            appendLine("FREELANCER RÉSUMÉ:")
-            appendLine(profile.text.take(6_000))
-            appendLine()
-            appendLine("PROJECT (${JobSites.all.firstOrNull { it.id == job.siteId }?.name}): ${detail.title}")
-            p?.budget?.let { appendLine("Budget: $it") }
-            p?.duration?.let { appendLine("Employer's suggested duration: $it") }
-            p?.timeLeft?.let { appendLine("Time left to bid: $it") }
-            if (p?.skills?.isNotEmpty() == true) appendLine("Skills: ${p.skills.joinToString(", ")}")
-            detail.facts.forEach { appendLine("${it.label}: ${it.value}") }
-            detail.sections.forEach { appendLine("${it.title}:\n${it.body.take(3_000)}") }
-            p?.competitors?.takeIf { it.isNotEmpty() }?.let { c ->
-                appendLine("OTHER BIDS (${p.bids ?: c.size} in total), delivery days: ${c.mapNotNull { it.days }.joinToString(", ")}")
-                appendLine("Their ratings: ${c.mapNotNull { it.rating }.joinToString(", ")}")
-            }
-            employer?.let { e ->
-                appendLine("EMPLOYER: score ${e.score ?: "none"} from ${e.reviewCount} reviews; ${e.projects.orEmpty()}; finished ${e.finished ?: "?"}")
-                e.reviews.take(5).forEach { appendLine("- review: ${it.text.take(200)}") }
-            }
-        }
-        val answer = ai.chatJson(BID_SYSTEM, user, maxTokens = 1_600)
+        val answer = ai.ask(bidPrompt(profile, job, detail, employer, knowledge(ProfileCategory.Freelance)))
         val draft = runCatching { json.decodeFromString(BidDraft.serializer(), answer.json) }
             .getOrElse { throw AiException("پاسخ مدل با قالب خواسته‌شده جور نبود.") }
             .let { it.copy(fit = it.fit.coerceIn(0, 100), days = it.days.coerceAtLeast(1)) }
@@ -72,10 +57,38 @@ class FreelanceRepository(
 
     suspend fun cachedDetail(job: JobPosting): JobDetail? = runCatching { jobs.detail(job).first().value }.getOrNull()
 
-    /** The résumé as text for the prompt. */
-    data class ProfileText(val text: String)
+    /** The résumé as text for the prompt, and a line on what it was written for. */
+    data class ProfileText(val text: String, val note: String = "")
 
     companion object {
+        /** The bid request: résumé, project, rivals and employer; the knowledge base after the system prompt. */
+        fun bidPrompt(profile: ProfileText, job: JobPosting, detail: JobDetail, employer: EmployerProfile?, knowledge: KnowledgePrompt.Block): AiPrompt {
+            val p = detail.project
+            val user = buildString {
+                if (profile.note.isNotBlank()) appendLine(profile.note)
+                appendLine("FREELANCER RÉSUMÉ:")
+                appendLine(profile.text.take(6_000))
+                appendLine()
+                appendLine("PROJECT (${JobSites.all.firstOrNull { it.id == job.siteId }?.name}): ${detail.title}")
+                p?.budget?.let { appendLine("Budget: $it") }
+                p?.duration?.let { appendLine("Employer's suggested duration: $it") }
+                p?.timeLeft?.let { appendLine("Time left to bid: $it") }
+                if (p?.skills?.isNotEmpty() == true) appendLine("Skills: ${p.skills.joinToString(", ")}")
+                detail.facts.forEach { appendLine("${it.label}: ${it.value}") }
+                detail.sections.forEach { appendLine("${it.title}:\n${it.body.take(3_000)}") }
+                p?.competitors?.takeIf { it.isNotEmpty() }?.let { c ->
+                    appendLine("OTHER BIDS (${p.bids ?: c.size} in total), delivery days: ${c.mapNotNull { it.days }.joinToString(", ")}")
+                    appendLine("Their ratings: ${c.mapNotNull { it.rating }.joinToString(", ")}")
+                }
+                employer?.let { e ->
+                    appendLine("EMPLOYER: score ${e.score ?: "none"} from ${e.reviewCount} reviews; ${e.projects.orEmpty()}; finished ${e.finished ?: "?"}")
+                    e.reviews.take(5).forEach { appendLine("- review: ${it.text.take(200)}") }
+                }
+            }
+            return AiPrompt(KnowledgePrompt.system(BID_SYSTEM, knowledge), user, 1_600)
+        }
+
+
         const val DAY = 24 * 60 * 60 * 1000L
         private val BID_SYSTEM = """
             You help an Iranian freelancer bid on a project on a Persian freelance marketplace.

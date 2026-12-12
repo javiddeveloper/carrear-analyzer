@@ -4,6 +4,10 @@ import android.util.Log
 import com.careear.analyzer.data.JobSite
 import com.careear.analyzer.data.ai.AiClient
 import com.careear.analyzer.data.ai.AiException
+import com.careear.analyzer.data.ai.AiPrompt
+import com.careear.analyzer.data.ai.ask
+import com.careear.analyzer.data.knowledge.KnowledgePrompt
+import com.careear.analyzer.data.profiles.ProfileCategory
 import com.careear.analyzer.data.cache.JsonCache
 import com.careear.analyzer.data.remote.WebPageLoader
 import com.careear.analyzer.data.reviews.HttpClient
@@ -83,6 +87,8 @@ class RecordsRepository(
     private val cache: JsonCache,
     private val loader: WebPageLoader,
     private val ai: AiClient,
+    /** The user's knowledge base for a category's ads, as prompt text. */
+    private val knowledge: (ProfileCategory) -> KnowledgePrompt.Block = { KnowledgePrompt.Block.EMPTY },
 ) {
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; explicitNulls = false }
 
@@ -168,17 +174,11 @@ class RecordsRepository(
 
     /** The entries in plain words, for someone who has never read a financial filing. */
     suspend fun explain(list: RecordList, company: String): RecordExplanation {
-        val key = "records-ai:${list.kind.name}:${PersianText.normalizeName(company)}:${list.items.firstOrNull()?.title.hashCode()}"
+        // Registers are about employers; the user's criteria for jobs (and the general ones) apply.
+        val kb = knowledge(ProfileCategory.Employment)
+        val key = "records-ai:${list.kind.name}:${PersianText.normalizeName(company)}:${list.items.firstOrNull()?.title.hashCode()}:${kb.text.hashCode()}"
         cache.get(key, RecordExplanation.serializer())?.let { return it.value }
-        val user = buildString {
-            appendLine("REGISTER: ${list.kind.title} — ${list.kind.about}")
-            appendLine("COMPANY (as the user searched it): $company")
-            list.matchedName?.let { appendLine("Name in the register: $it") }
-            list.symbol?.let { appendLine("Stock symbol: $it") }
-            appendLine("ENTRIES (${list.total} in total, latest first):")
-            list.items.take(25).forEach { appendLine("- ${it.date.orEmpty()} | ${it.title} | ${it.detail.take(300)}") }
-        }
-        val answer = ai.chatJson(EXPLAIN_SYSTEM, user, maxTokens = 1_200)
+        val answer = ai.ask(explainPrompt(list, company, kb))
         val r = runCatching { json.decodeFromString(RecordExplanation.serializer(), answer.json) }
             .getOrElse { throw AiException("پاسخ مدل با قالب خواسته‌شده جور نبود.") }
             .copy(promptTokens = answer.promptTokens, completionTokens = answer.completionTokens)
@@ -187,6 +187,19 @@ class RecordsRepository(
     }
 
     companion object {
+        /** The plain-words reading of a register; the knowledge base after the system prompt. */
+        fun explainPrompt(list: RecordList, company: String, knowledge: KnowledgePrompt.Block): AiPrompt {
+            val user = buildString {
+                appendLine("REGISTER: ${list.kind.title} — ${list.kind.about}")
+                appendLine("COMPANY (as the user searched it): $company")
+                list.matchedName?.let { appendLine("Name in the register: $it") }
+                list.symbol?.let { appendLine("Stock symbol: $it") }
+                appendLine("ENTRIES (${list.total} in total, latest first):")
+                list.items.take(25).forEach { appendLine("- ${it.date.orEmpty()} | ${it.title} | ${it.detail.take(300)}") }
+            }
+            return AiPrompt(KnowledgePrompt.system(EXPLAIN_SYSTEM, knowledge), user, 1_200)
+        }
+
         private const val TAG = "Records"
         private const val DAY = 24 * 60 * 60 * 1000L
         val RRK = JobSite("rrk", "روزنامهٔ رسمی", "rrk.ir", "https://rrk.ir/")

@@ -26,13 +26,16 @@ object AppViewModels {
             AlertsViewModel(c.watchStore, c.searchHistory, c::setWatched, c::setAlertInterval)
         }
         initializer {
-            val app = this[APPLICATION_KEY] as CareearApp
-            val c = app.container
-            ResumeViewModel(app, c.resumeStore, c.analysisRepository, c.aiSettings)
+            val c = (this[APPLICATION_KEY] as CareearApp).container
+            ResumeViewModel(c.resumeStore, c.resumeImporter, c.analysisRepository, c.aiSettings)
         }
         initializer {
             val c = (this[APPLICATION_KEY] as CareearApp).container
             AiSettingsViewModel(c.aiSettings, c.aiClient)
+        }
+        initializer {
+            val c = (this[APPLICATION_KEY] as CareearApp).container
+            com.careear.analyzer.ui.ai.KnowledgeViewModel(c.knowledge, c.knowledgeInterview, c.resumeStore, c.aiSettings)
         }
         initializer { AnalysesViewModel((this[APPLICATION_KEY] as CareearApp).container.analysisStore) }
         initializer {

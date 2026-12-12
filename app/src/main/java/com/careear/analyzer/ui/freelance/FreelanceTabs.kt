@@ -216,7 +216,9 @@ fun BidTab(job: JobPosting, detail: JobDetail?, listState: LazyListState, genera
     val c = (context.applicationContext as CareearApp).container
     val all by c.freelance.bids.all.collectAsStateWithLifecycle()
     val record = all.firstOrNull { it.key == "${job.siteId}:${job.id}" }
-    val resume by c.resumeStore.resume.collectAsStateWithLifecycle()
+    // The freelance résumé (or the one picked for this project).
+    val picked = com.careear.analyzer.ui.resume.rememberPickedResume(job)
+    val resume = picked?.resume
     val ai by c.aiSettings.config.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -229,7 +231,10 @@ fun BidTab(job: JobPosting, detail: JobDetail?, listState: LazyListState, genera
             scope.launch {
                 runCatching {
                     val employer = detail.project?.employerUrl?.let { runCatching { c.freelance.employer(it) }.getOrNull() }
-                    c.freelance.writeBid(FreelanceRepository.ProfileText(resume!!.text), job, detail, employer)
+                    c.freelance.writeBid(
+                        FreelanceRepository.ProfileText(resume!!.text, com.careear.analyzer.data.knowledge.KnowledgePrompt.resumeLine(picked, com.careear.analyzer.data.profiles.ProfileCategory.Freelance)),
+                        job, detail, employer,
+                    )
                 }.onFailure { error = it.message ?: "پیشنهاد ساخته نشد" }
                 busy = false
             }
@@ -238,6 +243,7 @@ fun BidTab(job: JobPosting, detail: JobDetail?, listState: LazyListState, genera
     LaunchedEffect(generate, detail != null) { if (generate && detail != null) { onGenerated(); if (record == null) write() else askAgain = true } }
 
     LazyColumn(state = listState, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxSize()) {
+        if (resume != null && !busy) item { com.careear.analyzer.ui.resume.ResumePickerChip(job) }
         when {
             busy -> item {
                 AppCard(Modifier.fillMaxWidth()) {

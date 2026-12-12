@@ -1,7 +1,5 @@
 package com.careear.analyzer.ui.resume
 
-import com.careear.analyzer.ui.common.AppCard
-
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -13,27 +11,40 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -50,113 +61,331 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.clickable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.careear.analyzer.data.model.ResumeProfile
+import com.careear.analyzer.data.model.ResumeSource
 import com.careear.analyzer.data.model.StoredResume
+import com.careear.analyzer.data.profiles.ProfileCategory
+import com.careear.analyzer.data.resume.ResumeStore
 import com.careear.analyzer.data.util.PersianText
 import com.careear.analyzer.ui.AppViewModels
 import com.careear.analyzer.ui.ai.AiConsentDialog
+import com.careear.analyzer.ui.common.Accents
+import com.careear.analyzer.ui.common.AppCard
 import com.careear.analyzer.ui.common.AppIcons
 import com.careear.analyzer.ui.common.EmptyState
+import com.careear.analyzer.ui.common.HelpButton
+import com.careear.analyzer.ui.common.HelpTopics
+import com.careear.analyzer.ui.common.IconTile
 import com.careear.analyzer.ui.common.Label
+import com.careear.analyzer.ui.profile.MenuGroup
 
-/** The user's résumé: the saved PDF, the profile built from it, and the target role. */
+/** «رزومه‌های من»: every résumé by category, with the main one of each marked. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ResumeScreen(
+fun ResumesScreen(
     onBack: () -> Unit,
-    onOpenAiSettings: () -> Unit,
+    onOpen: (String) -> Unit,
+    onWriteText: (ProfileCategory) -> Unit,
     vm: ResumeViewModel = viewModel(factory = AppViewModels.Factory),
 ) {
-    val resume by vm.resume.collectAsStateWithLifecycle()
+    val library by vm.library.collectAsStateWithLifecycle()
     val work by vm.work.collectAsStateWithLifecycle()
     val error by vm.error.collectAsStateWithLifecycle()
-    val ai by vm.aiConfig.collectAsStateWithLifecycle()
-    val progress by vm.progress.collectAsStateWithLifecycle()
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::import) }
-    val choose = { pick.launch(arrayOf("application/pdf")) }
-    var askConsent by remember { mutableStateOf(false) }
-    var confirmDelete by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
-
-    LaunchedEffect(error) {
-        error?.let { snackbar.showSnackbar(it, withDismissAction = true); vm.dismissError() }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    var addCategory by rememberSaveable { mutableStateOf(ProfileCategory.Employment) }
+    var addTitle by rememberSaveable { mutableStateOf("") }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { vm.importPdf(it, addCategory, addTitle) { id -> addTitle = ""; onOpen(id) } }
     }
-    val build = { if (ai.consented) vm.buildProfile() else askConsent = true }
+    LaunchedEffect(error) { error?.let { snackbar.showSnackbar(it, withDismissAction = true); vm.dismissError() } }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
-                title = { Text("رزومهٔ من", fontWeight = FontWeight.Bold) },
+                title = { Text("رزومه‌های من", fontWeight = FontWeight.Bold) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") } },
+                actions = { HelpButton(HelpTopics.resumes) },
+            )
+        },
+        floatingActionButton = {
+            if (library.items.isNotEmpty() && work == null) ExtendedFloatingActionButton(
+                onClick = { adding = true },
+                icon = { Icon(Icons.Outlined.Add, null) },
+                text = { Text("افزودن رزومه") },
+            )
+        },
+    ) { padding ->
+        val modifier = Modifier.padding(padding).fillMaxSize()
+        when {
+            work?.first == ResumeWork.Importing -> Busy("در حال خواندن رزومه…", modifier)
+            library.items.isEmpty() -> EmptyState(
+                icon = AppIcons.Resume,
+                title = "رزومه‌تان را اضافه کنید",
+                body = "می‌توانید چند رزومه داشته باشید: مثلاً یکی برای استخدام و یکی برای کارهای فریلنسری. برای هر آگهی، رزومهٔ همان دسته خودکار به کار می‌رود.",
+                actionLabel = "افزودن رزومه",
+                onAction = { adding = true },
+                modifier = modifier,
+            )
+            else -> Column(
+                modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = 88.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                ProfileCategory.entries.forEach { c ->
+                    val items = library.of(c)
+                    MenuGroup("برای ${c.label}") {
+                        if (items.isEmpty()) Text(
+                            "هنوز رزومه‌ای برای ${c.label} ندارید؛ تا وقتی نسازید، رزومهٔ دستهٔ دیگر به کار می‌رود.",
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(16.dp),
+                        )
+                        items.forEachIndexed { i, r ->
+                            if (i > 0) HorizontalDivider()
+                            ResumeRow(r, primary = library.primary[c] == r.id, onClick = { onOpen(r.id) })
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (adding) AddResumeSheet(
+        category = addCategory,
+        onCategory = { addCategory = it },
+        title = addTitle,
+        onTitle = { addTitle = it },
+        onPdf = { adding = false; pick.launch(arrayOf("application/pdf")) },
+        onText = { adding = false; onWriteText(addCategory) },
+        onDismiss = { adding = false },
+    )
+}
+
+@Composable
+private fun ResumeRow(r: StoredResume, primary: Boolean, onClick: () -> Unit) = ListItem(
+    headlineContent = { Text(r.displayTitle, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+    supportingContent = {
+        Text(
+            listOf(
+                if (r.source == ResumeSource.Pdf) "PDF، ${fa(r.pages)} صفحه" else "متنی، ${fa(r.text.length)} نویسه",
+                if (r.profile != null) "پروفایل آماده" else "بدون پروفایل",
+            ).joinToString(" · "),
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+    },
+    leadingContent = { IconTile(if (r.source == ResumeSource.Pdf) Icons.Outlined.PictureAsPdf else Icons.Outlined.EditNote, if (primary) Accents.blue else Accents.teal) },
+    trailingContent = { if (primary) Label("اصلی") },
+    colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+    modifier = Modifier.clickable(onClick = onClick),
+)
+
+/** Which category, an optional name, then PDF or text. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AddResumeSheet(
+    category: ProfileCategory, onCategory: (ProfileCategory) -> Unit,
+    title: String, onTitle: (String) -> Unit,
+    onPdf: () -> Unit, onText: () -> Unit, onDismiss: () -> Unit,
+) = ModalBottomSheet(onDismissRequest = onDismiss) {
+    Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("رزومهٔ تازه", style = MaterialTheme.typography.titleLarge)
+        Text("این رزومه برای کدام آگهی‌هاست؟", style = MaterialTheme.typography.bodyMedium)
+        CategoryPicker(category, onCategory)
+        OutlinedTextField(
+            title, onTitle, label = { Text("اسم رزومه (اختیاری)") }, placeholder = { Text("مثلاً «اندروید» یا «طراحی سایت»") },
+            singleLine = true, modifier = Modifier.fillMaxWidth(),
+        )
+        Button(onClick = onPdf, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Icon(Icons.Outlined.PictureAsPdf, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("انتخاب فایل PDF")
+        }
+        OutlinedButton(onClick = onText, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Icon(Icons.Outlined.EditNote, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("نوشتن یا چسباندن متن")
+        }
+    }
+}
+
+/** استخدام / فریلنسی as two segments. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun CategoryPicker(selected: ProfileCategory, onSelect: (ProfileCategory) -> Unit, modifier: Modifier = Modifier) {
+    SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth()) {
+        ProfileCategory.entries.forEachIndexed { i, c ->
+            SegmentedButton(
+                selected = c == selected, onClick = { onSelect(c) },
+                shape = SegmentedButtonDefaults.itemShape(i, ProfileCategory.entries.size),
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text(c.label, maxLines = 1) }
+        }
+    }
+}
+
+/** One résumé: its name and category, whether it is the main one, its file or text, and its profile. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ResumeScreen(
+    id: String,
+    onBack: () -> Unit,
+    onOpenAiSettings: () -> Unit,
+    onEditText: (String) -> Unit,
+    vm: ResumeViewModel = viewModel(factory = AppViewModels.Factory),
+) {
+    val library by vm.library.collectAsStateWithLifecycle()
+    val work by vm.work.collectAsStateWithLifecycle()
+    val error by vm.error.collectAsStateWithLifecycle()
+    val ai by vm.aiConfig.collectAsStateWithLifecycle()
+    val progress by vm.progress.collectAsStateWithLifecycle()
+    val r = library.get(id)
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { vm.replacePdf(id, it) } }
+    var askConsent by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(error) { error?.let { snackbar.showSnackbar(it, withDismissAction = true); vm.dismissError() } }
+    // Deleted (here or elsewhere): nothing left to show.
+    LaunchedEffect(r == null) { if (r == null) onBack() }
+    if (r == null) return
+    val build = { if (ai.consented) vm.buildProfile(id) else askConsent = true }
+    val primary = library.primary[r.category] == id
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {
+            TopAppBar(
+                title = { Text(r.displayTitle, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") } },
                 actions = {
-                    com.careear.analyzer.ui.common.HelpButton(com.careear.analyzer.ui.common.HelpTopics.resume)
-                    if (resume != null) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Outlined.Delete, "حذف رزومه") }
+                    HelpButton(HelpTopics.resume)
+                    IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Outlined.Delete, "حذف رزومه") }
                 },
             )
         },
     ) { padding ->
         val modifier = Modifier.padding(padding).fillMaxSize()
-        val r = resume
-        when {
-            work == ResumeWork.Importing -> Busy("در حال خواندن رزومه…", modifier)
-            r == null -> EmptyState(
-                icon = AppIcons.Resume,
-                title = "رزومه‌تان را اضافه کنید",
-                body = "فایل PDF رزومه روی همین گوشی ذخیره و خوانده می‌شود. بعد از روی آن پروفایلی ساخته می‌شود که با آگهی‌ها مقایسه می‌شود.",
-                actionLabel = "انتخاب فایل PDF",
-                onAction = choose,
-                modifier = modifier,
-            )
-            else -> Column(modifier.imePadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                FileCard(r, onReplace = choose)
-                if (work == null && r.profile != null) TailorHint()
-                when {
-                    work == ResumeWork.Profiling -> Busy(
-                        progress?.takeIf { it > 0 }?.let { "در حال دریافت پاسخ… ${fa(it)} نویسه" } ?: "در انتظار پاسخ هوش مصنوعی…",
-                        Modifier.fillMaxWidth().padding(vertical = 24.dp),
+        if (work?.first == ResumeWork.Importing) { Busy("در حال خواندن رزومه…", modifier); return@Scaffold }
+        Column(modifier.imePadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            AppCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    var title by rememberSaveable(r.title) { mutableStateOf(r.title) }
+                    OutlinedTextField(
+                        title, { title = it }, label = { Text("اسم رزومه") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text(r.displayTitle) },
+                        trailingIcon = { if (title.trim() != r.title) TextButton(onClick = { vm.rename(id, title) }) { Text("ذخیره") } },
                     )
-                    !ai.hasKey -> AppCard(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("برای ساختن پروفایل، اول کلید سرویس هوش مصنوعی را وارد کنید.")
-                            Button(onClick = onOpenAiSettings) { Text("تنظیمات هوش مصنوعی") }
-                        }
+                    Text("برای آگهی‌های", style = MaterialTheme.typography.labelLarge)
+                    CategoryPicker(r.category, { vm.setCategory(id, it) })
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.Star, null, tint = if (primary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
+                        Text(
+                            if (primary) "رزومهٔ اصلی ${r.category.label}؛ برای همهٔ آگهی‌های ${r.category.label} به کار می‌رود."
+                            else "برای آگهی‌های ${r.category.label} رزومهٔ دیگری اصلی است.",
+                            style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                        )
+                        if (!primary) TextButton(onClick = { vm.setPrimary(id) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("اصلی کن", maxLines = 1) }
                     }
-                    r.profile == null -> Button(onClick = build, modifier = Modifier.fillMaxWidth()) { Text("ساخت پروفایل با هوش مصنوعی") }
-                    else -> ProfileEditor(r.profile, onSave = vm::saveProfile, onRebuild = build)
                 }
-                RawText(r.text)
             }
+            SourceCard(r, onReplacePdf = { pick.launch(arrayOf("application/pdf")) }, onEditText = { onEditText(id) })
+            when {
+                work?.first == ResumeWork.Profiling -> Busy(
+                    progress?.takeIf { it > 0 }?.let { "در حال دریافت پاسخ… ${fa(it)} نویسه" } ?: "در انتظار پاسخ هوش مصنوعی…",
+                    Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                )
+                !ai.hasKey -> AppCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("برای ساختن پروفایل، اول کلید سرویس هوش مصنوعی را وارد کنید.")
+                        Button(onClick = onOpenAiSettings) { Text("اتصال هوش مصنوعی") }
+                    }
+                }
+                r.profile == null -> Button(onClick = build, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("ساخت پروفایل با هوش مصنوعی") }
+                else -> ProfileEditor(r.profile, onSave = { vm.saveProfile(id, it) }, onRebuild = build)
+            }
+            RawText(r.text)
         }
     }
 
-    if (askConsent) AiConsentDialog(ai.host, onAgree = { askConsent = false; vm.agreeToAi(); vm.buildProfile() }, onDismiss = { askConsent = false })
+    if (askConsent) AiConsentDialog(ai.host, onAgree = { askConsent = false; vm.agreeToAi(); vm.buildProfile(id) }, onDismiss = { askConsent = false })
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },
         title = { Text("حذف رزومه") },
-        text = { Text("فایل رزومه و پروفایل از گوشی پاک می‌شوند. تحلیل‌های قبلی می‌مانند.") },
-        confirmButton = { TextButton(onClick = { confirmDelete = false; vm.delete() }) { Text("حذف") } },
+        text = { Text("«${r.displayTitle}» و پروفایلش از گوشی پاک می‌شوند. تحلیل‌های قبلی می‌مانند.") },
+        confirmButton = { TextButton(onClick = { confirmDelete = false; vm.delete(id) }) { Text("حذف") } },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("انصراف") } },
     )
 }
 
-/** Where résumé advice lives now: inside each ad, fitted to it. */
 @Composable
-private fun TailorHint() = Card(
-    modifier = Modifier.fillMaxWidth(),
-    colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+private fun SourceCard(r: StoredResume, onReplacePdf: () -> Unit, onEditText: () -> Unit) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Icon(if (r.source == ResumeSource.Pdf) Icons.Outlined.PictureAsPdf else Icons.Outlined.EditNote, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary)
+    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+        Text(if (r.source == ResumeSource.Pdf) r.fileName else "رزومهٔ متنی", style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            if (r.source == ResumeSource.Pdf) "${fa(r.pages)} صفحه، ${fa(r.text.length)} نویسه" else "${fa(r.text.length)} نویسه",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    if (r.source == ResumeSource.Pdf) OutlinedButton(onClick = onReplacePdf) { Text("فایل دیگر", maxLines = 1) }
+    else OutlinedButton(onClick = onEditText) { Text("ویرایش متن", maxLines = 1) }
+}
+
+/** A résumé written or pasted as text: a new one, or the text of [id]. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ResumeTextScreen(
+    id: String?,
+    category: ProfileCategory,
+    onBack: () -> Unit,
+    onSaved: (String) -> Unit,
+    vm: ResumeViewModel = viewModel(factory = AppViewModels.Factory),
 ) {
-    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(AppIcons.Analytics, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
-        Column(Modifier.weight(1f).padding(start = 14.dp)) {
-            Text("رزومه برای هر آگهی", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-            Text(
-                "در صفحهٔ هر آگهی، تب «رزومه» می‌گوید چه چیزی را در کدام بخش رزومه بگذارید تا با همان آگهی جور شود.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
+    val library by vm.library.collectAsStateWithLifecycle()
+    val work by vm.work.collectAsStateWithLifecycle()
+    val error by vm.error.collectAsStateWithLifecycle()
+    val existing = library.get(id)
+    var text by rememberSaveable { mutableStateOf(existing?.text.orEmpty()) }
+    var title by rememberSaveable { mutableStateOf("") }
+    var cat by rememberSaveable { mutableStateOf(category) }
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(error) { error?.let { snackbar.showSnackbar(it, withDismissAction = true); vm.dismissError() } }
+    val enough = text.trim().length >= ResumeStore.MIN_TEXT
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {
+            TopAppBar(
+                title = { Text(if (id == null) "رزومهٔ متنی" else "ویرایش متن رزومه", fontWeight = FontWeight.Bold) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") } },
+                actions = { HelpButton(HelpTopics.resumeText) },
+            )
+        },
+        bottomBar = {
+            Button(
+                onClick = { vm.saveText(id, text, cat, title, onSaved) },
+                enabled = enough && work == null,
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(16.dp).heightIn(min = 48.dp),
+            ) { Text(if (work != null) "در حال ذخیره…" else "ذخیره") }
+        },
+    ) { padding ->
+        Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (id == null) {
+                Text("برای آگهی‌های", style = MaterialTheme.typography.labelLarge)
+                CategoryPicker(cat, { cat = it })
+                OutlinedTextField(title, { title = it }, label = { Text("اسم رزومه (اختیاری)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            } else Text(
+                "با ذخیرهٔ متن تازه، پروفایل قبلی این رزومه پاک می‌شود و باید دوباره ساخته شود.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedTextField(
+                text, { text = it },
+                label = { Text("متن رزومه") },
+                placeholder = { Text("سوابق کاری، پروژه‌ها، مهارت‌ها و تحصیلات را بنویسید یا از جایی کپی کنید.") },
+                textStyle = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content),
+                supportingText = { Text(if (enough) "${fa(text.length)} نویسه" else "دست‌کم چند خط بنویسید.") },
+                minLines = 10,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
     }
@@ -169,24 +398,10 @@ private fun Busy(text: String, modifier: Modifier) = Column(modifier, Arrangemen
     Text(text)
 }
 
-@Composable
-private fun FileCard(r: StoredResume, onReplace: () -> Unit) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-    Icon(AppIcons.Resume, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary)
-    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-        Text(r.fileName, style = MaterialTheme.typography.titleSmall)
-        Text(
-            "${fa(r.pages)} صفحه، ${fa(r.text.length)} نویسه",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-    OutlinedButton(onClick = onReplace) { Text("فایل دیگر") }
-}
-
 /** The editable parts of the profile; the target role matters most, the analysis reads ads for it. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ProfileEditor(profile: ResumeProfile, onSave: (ResumeProfile) -> Unit, onRebuild: () -> Unit) {
+internal fun ProfileEditor(profile: ResumeProfile, onSave: (ResumeProfile) -> Unit, onRebuild: () -> Unit) {
     var target by rememberSaveable(profile) { mutableStateOf(profile.targetRole) }
     var title by rememberSaveable(profile) { mutableStateOf(profile.title.orEmpty()) }
     var seniority by rememberSaveable(profile) { mutableStateOf(profile.seniority.orEmpty()) }
@@ -241,7 +456,7 @@ private fun ProfileEditor(profile: ResumeProfile, onSave: (ResumeProfile) -> Uni
 }
 
 @Composable
-private fun RawText(text: String) {
+internal fun RawText(text: String) {
     var open by rememberSaveable { mutableStateOf(false) }
     Column {
         HorizontalDivider()

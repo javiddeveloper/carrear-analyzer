@@ -45,7 +45,8 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 - [[modules/ci-cd]] — GitHub Actions، امضای release، انتشار با تگ
 - [[modules/applications]] — وضعیت رزومه‌های فرستاده‌شده، تب «درخواست‌ها» و اعلان تغییر وضعیت
 - [[modules/ai-analysis]] — تحلیل آگهی با AI، امتیاز کلی، تب «تحلیل‌ها»، اعتبار سرویس
-- [[modules/resume]] — رزومه، پروفایل و پیشنهاد بهبود رزومه
+- [[modules/resume]] — چند رزومه با دسته (استخدام/فریلنسی)، پروفایل، انتخاب خودکار برای هر آگهی
+- [[modules/knowledge-base]] — پایگاه دانش AI (قانون، معیار، لحن) و «از من بپرس»
 - [[modules/util]] — `PersianText` (تاریخ جلالی، ارقام، نرمال‌سازی نام شرکت) و تست‌ها
 
 معماری: [[architecture]] · وضعیت فعلی: [CURRENT](../hand-off/CURRENT.md)

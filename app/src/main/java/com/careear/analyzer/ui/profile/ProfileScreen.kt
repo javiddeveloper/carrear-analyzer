@@ -130,10 +130,23 @@ fun ProfileScreen(
                 )
             }
             MenuGroup("رزومه و تحلیل") {
-                MenuRow(AppIcons.Resume, Accents.blue, "رزومهٔ من", "رزومه، پروفایل و موقعیت هدف", onOpenResume)
+                val library by remember { ai.resumeStore }.library.collectAsStateWithLifecycle()
+                val kb by remember { ai.knowledge }.entries.collectAsStateWithLifecycle()
+                MenuRow(
+                    AppIcons.Resume, Accents.blue, "رزومه‌های من",
+                    if (library.items.isEmpty()) "رزومه برای استخدام و برای کارهای فریلنسری"
+                    else com.careear.analyzer.data.profiles.ProfileCategory.entries.mapNotNull { c ->
+                        library.of(c).size.takeIf { it > 0 }?.let { "${c.label}: ${PersianText.toPersianDigits(it.toString())}" }
+                    }.joinToString("، "),
+                    onOpenResume,
+                )
                 MenuRow(
                     Icons.Outlined.Settings, Accents.pink, "هوش مصنوعی",
-                    balance?.let { if (it.unlimited) "مصرف این کلید: ${com.careear.analyzer.ui.ai.usdt(it.used)}" else "اعتبار باقی‌مانده: ${com.careear.analyzer.ui.ai.formatBalance(it)}" } ?: "سرویس، مدل و کلید API برای تحلیل",
+                    listOfNotNull(
+                        balance?.let { if (it.unlimited) "مصرف: ${com.careear.analyzer.ui.ai.usdt(it.used)}" else "اعتبار: ${com.careear.analyzer.ui.ai.formatBalance(it)}" }
+                            ?: "اتصال به سرویس".takeIf { !ai.aiSettings.config.value.hasKey },
+                        "پایگاه دانش: ${PersianText.toPersianDigits(kb.count { it.enabled }.toString())} مورد",
+                    ).joinToString(" · "),
                     onOpenAi,
                 )
             }
@@ -168,7 +181,7 @@ fun ProfileScreen(
 
 /** A titled group of menu rows in one card, the rows split by thin lines. */
 @Composable
-private fun MenuGroup(title: String, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+internal fun MenuGroup(title: String, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
@@ -181,7 +194,7 @@ private fun MenuGroup(title: String, content: @Composable androidx.compose.found
 }
 
 @Composable
-private fun MenuRow(icon: ImageVector, tint: androidx.compose.ui.graphics.Color, title: String, subtitle: String?, onClick: () -> Unit) {
+internal fun MenuRow(icon: ImageVector, tint: androidx.compose.ui.graphics.Color, title: String, subtitle: String?, onClick: () -> Unit) {
     ListItem(
         headlineContent = { Text(title, style = MaterialTheme.typography.titleMedium) },
         supportingContent = subtitle?.let { { Text(it, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },

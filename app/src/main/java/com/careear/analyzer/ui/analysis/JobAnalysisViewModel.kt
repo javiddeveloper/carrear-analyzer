@@ -45,7 +45,9 @@ class JobAnalysisViewModel(
 
     val saved: StateFlow<SavedAnalysis?> = store.all.map { all -> all.firstOrNull { it.key == "${job.siteId}:${job.id}" } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, store.get(job.siteId, job.id))
-    val resume: StateFlow<StoredResume?> = resumes.resume
+    /** The résumé this ad is analysed with (picked for it, or its category's main one). */
+    val resume: StateFlow<StoredResume?> = resumes.library.map { runner.resumeFor(job)?.resume }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, runner.resumeFor(job)?.resume)
     val aiConfig: StateFlow<AiSettings.Config> = ai.config
     val progress: StateFlow<Int?> = analysis.progress
 
@@ -65,7 +67,7 @@ class JobAnalysisViewModel(
         // Opened from the ad's «تحلیل» button: start right away the first time; «تحلیل مجدد» asked
         // for a fresh one (only once, not again after the phone turns).
         val rerunAsked = route.rerun && savedStateHandle.get<Boolean>(RERUN_DONE) != true
-        if ((saved.value == null || rerunAsked) && runner.ready) { savedStateHandle[RERUN_DONE] = true; run() }
+        if ((saved.value == null || rerunAsked) && runner.ready(job)) { savedStateHandle[RERUN_DONE] = true; run() }
         if (saved.value?.reviews?.any { it.body.isBlank() && it.url != null } == true) viewModelScope.launch {
             _fullTexts.value = runner.readReviews(job).mapNotNull { r -> r.url?.let { it to r.body.trim() } }.toMap()
         }

@@ -4,6 +4,7 @@ import com.careear.analyzer.data.JobRepository
 import com.careear.analyzer.data.ai.AiSettings
 import com.careear.analyzer.data.model.CompanyReview
 import com.careear.analyzer.data.model.JobPosting
+import com.careear.analyzer.data.profiles.ProfileCategory
 import com.careear.analyzer.data.resume.ResumeStore
 import com.careear.analyzer.data.reviews.ReviewRepository
 import kotlinx.coroutines.CancellationException
@@ -41,8 +42,14 @@ class AnalysisRunner(
     /** Employer numbers, ad history and the user's applications for an ad; null if unavailable. */
     private val insights: suspend (JobPosting) -> com.careear.analyzer.data.insights.JobInsight? = { null },
 ) {
-    /** Whether an analysis can run now (résumé profile, AI key and consent). */
-    val ready get() = resumes.resume.value?.profile != null && ai.config.value.hasKey && ai.config.value.consented
+    /** The résumé an analysis of [job] uses: the one picked for it, else its category's main one. */
+    fun resumeFor(job: JobPosting) = resumes.pick(ProfileCategory.forSite(job.siteId), "${job.siteId}:${job.id}")
+
+    /** Whether analyses can start at all: some résumé has a profile, and the AI is set up. Each ad may still fail on its own. */
+    val ready get() = resumes.all.any { it.profile != null } && ai.config.value.hasKey && ai.config.value.consented
+
+    /** Whether an analysis of [job] can run now (a résumé with a profile, AI key and consent). */
+    fun ready(job: JobPosting) = resumeFor(job)?.resume?.profile != null && ai.config.value.hasKey && ai.config.value.consented
 
     /** A queue of ads being analysed in the background. */
     data class Batch(
@@ -104,7 +111,8 @@ class AnalysisRunner(
 
     /** Analyses [job] now and keeps the result; [onStep] tells which part is running. */
     suspend fun run(job: JobPosting, onStep: (AnalysisStep) -> Unit) {
-        val profile = resumes.resume.value?.profile ?: throw AnalysisFailure("از روی رزومه هنوز پروفایل ساخته نشده.")
+        val picked = resumeFor(job) ?: throw AnalysisFailure("برای تحلیل، اول یک رزومه اضافه کنید.")
+        val profile = picked.resume.profile ?: throw AnalysisFailure("از روی رزومهٔ «${picked.resume.displayTitle}» هنوز پروفایل ساخته نشده.")
         if (!ai.config.value.hasKey) throw AnalysisFailure("کلید سرویس هوش مصنوعی وارد نشده.")
         onStep(AnalysisStep.ReadingAd)
         val detail = try {
@@ -118,7 +126,7 @@ class AnalysisRunner(
         val companyReviews = readReviews(job)
         val context = runCatching { withTimeoutOrNull(REVIEWS_TIMEOUT_MS) { insights(job) } }.getOrNull()
         onStep(AnalysisStep.Thinking)
-        analysis.analyze(profile, job, detail, companyReviews, context)
+        analysis.analyze(profile, job, detail, companyReviews, context, picked)
     }
 
     /** Every review site's reviews of the company, cached copies first; a site that fails is skipped. */

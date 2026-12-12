@@ -2,19 +2,35 @@ package com.careear.analyzer.data.model
 
 import kotlinx.serialization.Serializable
 
-/** The user's résumé as the app keeps it. */
+/** Where a résumé's text came from. */
+@Serializable
+enum class ResumeSource { Pdf, Text }
+
+/** One of the user's résumés as the app keeps it. */
 @Serializable
 data class StoredResume(
+    /** The PDF's name; empty for a pasted résumé. */
     val fileName: String,
     val pages: Int,
-    /** Text read from the PDF. */
+    /** Text read from the PDF, or pasted by the user. */
     val text: String,
     val savedAt: Long,
     /** Built from [text] by the AI, then editable by the user; null until built. */
     val profile: ResumeProfile? = null,
     /** The last improvement review of this résumé; a new file starts without one. */
     val review: ResumeReview? = null,
-)
+    /** Stable id inside the library; empty only in the old single-résumé file. */
+    val id: String = "",
+    /** The user's own name for it, e.g. «رزومهٔ اندروید». */
+    val title: String = "",
+    /** Which ads it is for. */
+    val category: com.careear.analyzer.data.profiles.ProfileCategory = com.careear.analyzer.data.profiles.ProfileCategory.Employment,
+    val source: ResumeSource = ResumeSource.Pdf,
+) {
+    /** What to call it in lists: the user's title, else the target role, else the file. */
+    val displayTitle: String
+        get() = title.ifBlank { profile?.targetRole?.takeIf { it.isNotBlank() } ?: fileName.substringBeforeLast('.').ifBlank { "رزومهٔ متنی" } }
+}
 
 /** How the résumé could be improved, as the AI judged it. */
 @Serializable
