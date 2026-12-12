@@ -101,6 +101,15 @@ fun CompanyScreen(hit: CompanyHit, onBack: () -> Unit, onOpenJob: (JobPosting) -
         value = runCatching { repo.jobs(hit) }.onFailure { failed = true }.getOrDefault(emptyList())
     }
     val siteName = com.careear.analyzer.data.JobSites.all.firstOrNull { it.id == hit.siteId }?.name ?: hit.siteId
+    // Reviews are looked up by both names: review sites often know a company by its English one.
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val reviewsLoader = remember(hit) {
+        val app = context.applicationContext as CareearApp
+        com.careear.analyzer.ui.detail.CompanyReviewsLoader(app.container.reviewRepository, listOfNotNull(hit.name, hit.nameEn).joinToString(" | "), scope)
+    }
+    val reviews by reviewsLoader.reviews.collectAsStateWithLifecycle()
+    var page by com.careear.analyzer.ui.common.rememberChoice("company.tab", CompanyPage.Jobs)
+    val reviewsList = androidx.compose.foundation.lazy.rememberLazyListState()
     Scaffold(topBar = {
         TopAppBar(
             title = { Text(hit.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -108,12 +117,8 @@ fun CompanyScreen(hit: CompanyHit, onBack: () -> Unit, onOpenJob: (JobPosting) -
             actions = { IconButton(onClick = { openInCustomTab(context, hit.pageUrl) }) { Icon(Icons.Outlined.OpenInNew, "دیدن در $siteName") } },
         )
     }) { padding ->
-        LazyColumn(
-            Modifier.padding(padding).fillMaxSize(),
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            item(key = "head") {
+      Column(Modifier.padding(padding).fillMaxSize()) {
+        Box(Modifier.padding(horizontal = 12.dp)) {
                 Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     CompanyLogo(hit.logoUrl, hit.name, size = 56.dp)
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -126,6 +131,24 @@ fun CompanyScreen(hit: CompanyHit, onBack: () -> Unit, onOpenJob: (JobPosting) -
                     }
                 }
             }
+        com.careear.analyzer.ui.common.PillTabs(
+            tabs = CompanyPage.entries.map { p ->
+                when (p) {
+                    CompanyPage.Jobs -> com.careear.analyzer.ui.common.PillTab(p.label, count = jobs?.size?.takeIf { it > 0 }, loading = jobs == null)
+                    CompanyPage.Reviews -> com.careear.analyzer.ui.common.PillTab(p.label, count = reviews.totalCount.takeIf { it > 0 }, loading = reviews.loading && reviews.found.isEmpty())
+                }
+            },
+            selected = page.ordinal,
+            onSelect = { page = CompanyPage.entries[it] },
+            modifier = Modifier.padding(vertical = 8.dp),
+        )
+        if (page == CompanyPage.Reviews) com.careear.analyzer.ui.detail.ReviewsTab(
+            reviews, onRetry = reviewsLoader::load, onRefresh = reviewsLoader::refresh, listState = reviewsList,
+        ) else LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             val list = jobs
             when {
                 list == null -> items(4, key = { "skeleton$it" }) { JobCardPlaceholder() }
@@ -138,9 +161,6 @@ fun CompanyScreen(hit: CompanyHit, onBack: () -> Unit, onOpenJob: (JobPosting) -
                     )
                 }
                 else -> {
-                    item(key = "count") {
-                        Text("${PersianText.toPersianDigits(list.size.toString())} آگهی باز", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp))
-                    }
                     items(list, key = { it.key }) { job ->
                         Box(Modifier.animateItem(fadeInSpec = ListMotion.fadeIn, placementSpec = ListMotion.place, fadeOutSpec = ListMotion.fadeOut)) {
                             JobCard(job, isNew = false, saved = saved.any { it.key == job.key }, onToggleSave = { shelf.toggleSaved(job) }) { onOpenJob(job) }
@@ -149,5 +169,9 @@ fun CompanyScreen(hit: CompanyHit, onBack: () -> Unit, onOpenJob: (JobPosting) -
                 }
             }
         }
+      }
     }
 }
+
+/** The company page's tabs. */
+enum class CompanyPage(val label: String) { Jobs("آگهی‌های باز"), Reviews("تجربهٔ کارکنان") }

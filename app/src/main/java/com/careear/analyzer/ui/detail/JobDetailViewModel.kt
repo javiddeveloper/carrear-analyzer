@@ -85,17 +85,13 @@ class JobDetailViewModel(
         d.copy(needsVerification = d.loading && job.siteId in verifying)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DetailState())
 
-    private val _reviews = MutableStateFlow(
-        ReviewsState(reviewRepo.sources.map { SourceReviews(it, ReviewStatus.Loading) })
-    )
-    val reviews: StateFlow<ReviewsState> = _reviews
+    private val reviewsLoader = CompanyReviewsLoader(reviewRepo, job.company, viewModelScope)
+    val reviews: StateFlow<ReviewsState> = reviewsLoader.reviews
 
     private var detailJob: Job? = null
-    private val reviewJobs = mutableMapOf<String, Job>()
 
     init {
         loadDetail()
-        reviewRepo.sources.forEach { loadReviews(it.id) }
     }
 
     fun loadDetail() {
@@ -114,22 +110,44 @@ class JobDetailViewModel(
         }
     }
 
-    fun refreshReviews() = reviewRepo.sources.forEach { loadReviews(it.id) }
+    fun refreshReviews() = reviewsLoader.refresh()
 
     fun cancelDetail() {
         detailJob?.cancel()
         _detail.update { it.copy(loading = false, error = "بارگذاری لغو شد") }
     }
 
-    fun loadReviews(sourceId: String) {
-        val company = job.company?.takeIf { it.isNotBlank() }
+    fun loadReviews(sourceId: String) = reviewsLoader.load(sourceId)
+}
+
+/**
+ * Employee reviews of one company from every review site, loaded side by side: the ad page and
+ * the company page show the same thing. [company] may be "نام فارسی | English Name"; each part is tried.
+ */
+class CompanyReviewsLoader(
+    private val reviewRepo: ReviewRepository,
+    private val company: String?,
+    private val scope: kotlinx.coroutines.CoroutineScope,
+) {
+    private val _reviews = MutableStateFlow(
+        ReviewsState(reviewRepo.sources.map { SourceReviews(it, ReviewStatus.Loading) })
+    )
+    val reviews: StateFlow<ReviewsState> = _reviews
+    private val jobs = mutableMapOf<String, Job>()
+
+    init { refresh() }
+
+    fun refresh() = reviewRepo.sources.forEach { load(it.id) }
+
+    fun load(sourceId: String) {
+        val company = company?.takeIf { it.isNotBlank() }
         if (company == null) {
             setSource(sourceId) { it.copy(status = ReviewStatus.NoCompany) }
             return
         }
-        reviewJobs.remove(sourceId)?.cancel()
+        jobs.remove(sourceId)?.cancel()
         setSource(sourceId) { it.copy(status = if (it.data != null) it.status else ReviewStatus.Loading, error = null, refreshing = it.data != null) }
-        reviewJobs[sourceId] = viewModelScope.launch {
+        jobs[sourceId] = scope.launch {
             try {
                 reviewRepo.reviews(sourceId, company).collect { loaded ->
                     setSource(sourceId) {

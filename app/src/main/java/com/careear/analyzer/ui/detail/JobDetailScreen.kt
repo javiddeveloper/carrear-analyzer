@@ -361,7 +361,7 @@ private fun FactsCard(facts: List<JobDetail.Fact>) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ReviewsTab(state: ReviewsState, onRetry: (String) -> Unit, onRefresh: () -> Unit, listState: LazyListState) {
+internal fun ReviewsTab(state: ReviewsState, onRetry: (String) -> Unit, onRefresh: () -> Unit, listState: LazyListState) {
     val context = LocalContext.current
     // null = every site.
     var sourceFilter by rememberSaveable { mutableStateOf<String?>(null) }
