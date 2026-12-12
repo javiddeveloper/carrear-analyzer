@@ -46,6 +46,13 @@ data class JobAnalysisRoute(val jobJson: String, val rerun: Boolean = false) {
 @Serializable
 object AiSettingsRoute
 
+/** A company found by name, with its open ads. */
+@Serializable
+data class CompanyRoute(val hitJson: String) {
+    constructor(hit: com.careear.analyzer.data.company.CompanyHit) : this(kotlinx.serialization.json.Json.encodeToString(com.careear.analyzer.data.company.CompanyHit.serializer(), hit))
+    val hit get() = kotlinx.serialization.json.Json.decodeFromString(com.careear.analyzer.data.company.CompanyHit.serializer(), hitJson)
+}
+
 /** Ads the user hid with a swipe, opened from the profile. */
 @Serializable
 object HiddenJobsRoute

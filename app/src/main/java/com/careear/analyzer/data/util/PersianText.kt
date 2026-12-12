@@ -124,6 +124,7 @@ object PersianText {
 
     /** Lower-cased, Arabic letters unified, no spaces/ZWNJ/punctuation and no "شرکت"; for name matching. */
     fun normalizeName(s: String): String = s.lowercase()
+        .replace(Regex("[\u064B-\u0652\u0670]"), "") // harakat: «رُهام» = «رهام»
         .replace('ي', 'ی').replace('ك', 'ک').replace('ة', 'ه')
         .replace(Regex("""شرکت|گروه|company|co\.|ltd|inc"""), "")
         .replace(Regex("""[\s‌‏\-_.,،|()\[\]"'«»]+"""), "")

@@ -1,5 +1,6 @@
 package com.careear.analyzer
 
+import androidx.navigation.toRoute
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Intent
@@ -162,7 +163,12 @@ class MainActivity : ComponentActivity() {
                                 SearchScreen(
                                     onOpenJob = { nav.navigate(JobDetailRoute(it)) },
                                     onOpenAlerts = { nav.navigate(AlertsRoute) },
+                                    onOpenCompany = { nav.navigate(com.careear.analyzer.ui.CompanyRoute(it)) },
                                 )
+                            }
+                            composable<com.careear.analyzer.ui.CompanyRoute> { entry ->
+                                val route = entry.toRoute<com.careear.analyzer.ui.CompanyRoute>()
+                                com.careear.analyzer.ui.search.CompanyScreen(route.hit, onBack = { nav.popBackStack() }, onOpenJob = { nav.navigate(JobDetailRoute(it)) })
                             }
                             composable<ApplicationsRoute> { com.careear.analyzer.ui.applications.ApplicationsScreen(onOpenJob = { nav.navigate(JobDetailRoute(it)) }) }
                             composable<AnalysisRoute> { AnalysesScreen(onOpen = { nav.navigate(JobAnalysisRoute(it)) }, onOpenJob = { nav.navigate(JobDetailRoute(it)) }) }

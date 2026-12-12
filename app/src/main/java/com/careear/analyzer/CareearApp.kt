@@ -74,6 +74,7 @@ class AppContainer(private val app: Application) {
             .cache()
     )
     private val http = HttpClient()
+    val companies = com.careear.analyzer.data.company.CompanyRepository(http)
 
     /** One off-screen WebView per site, shared by search and the application reader. */
     private val loader = WebPageLoader(app)

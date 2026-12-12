@@ -1,0 +1,151 @@
+package com.careear.analyzer.ui.search
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Apartment
+import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.careear.analyzer.CareearApp
+import com.careear.analyzer.data.company.CompanyHit
+import com.careear.analyzer.data.model.JobPosting
+import com.careear.analyzer.data.shelf.key
+import com.careear.analyzer.data.util.PersianText
+import com.careear.analyzer.ui.common.AppCard
+import com.careear.analyzer.ui.common.CompanyLogo
+import com.careear.analyzer.ui.common.EmptyState
+import com.careear.analyzer.ui.common.MetaPill
+import com.careear.analyzer.ui.common.rememberShelf
+import com.careear.analyzer.ui.common.siteColor
+import com.careear.analyzer.ui.openInCustomTab
+
+/**
+ * Companies whose name matches the search, above the ads: a company is found by name even when
+ * none of its ad titles contains it. Nothing is drawn when no company matches.
+ */
+@Composable
+internal fun CompaniesRow(query: String, onOpen: (CompanyHit) -> Unit) {
+    val repo = (LocalContext.current.applicationContext as CareearApp).container.companies
+    val hits by produceState(emptyList<CompanyHit>(), query) {
+        value = emptyList()
+        value = runCatching { repo.search(query) }.getOrDefault(emptyList()).take(8)
+    }
+    if (hits.isEmpty()) return
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+    ) {
+        items(hits, key = { it.siteId + it.id }) { h ->
+            AppCard(Modifier.widthIn(max = 240.dp), onClick = { onOpen(h) }) {
+                Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CompanyLogo(h.logoUrl, h.name, size = 32.dp)
+                    Column {
+                        Text(h.name, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            if (h.openJobs > 0) "${PersianText.toPersianDigits(h.openJobs.toString())} آگهی باز" else "بدون آگهی باز",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (h.openJobs > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** One company: who it is, its score on the site, and every ad it has open there now. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CompanyScreen(hit: CompanyHit, onBack: () -> Unit, onOpenJob: (JobPosting) -> Unit) {
+    val context = LocalContext.current
+    val repo = remember { (context.applicationContext as CareearApp).container.companies }
+    val shelf = rememberShelf()
+    val saved by shelf.saved.collectAsStateWithLifecycle()
+    var failed by remember { mutableStateOf(false) }
+    val jobs by produceState<List<JobPosting>?>(null, hit) {
+        value = runCatching { repo.jobs(hit) }.onFailure { failed = true }.getOrDefault(emptyList())
+    }
+    val siteName = com.careear.analyzer.data.JobSites.all.firstOrNull { it.id == hit.siteId }?.name ?: hit.siteId
+    Scaffold(topBar = {
+        TopAppBar(
+            title = { Text(hit.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") } },
+            actions = { IconButton(onClick = { openInCustomTab(context, hit.pageUrl) }) { Icon(Icons.Outlined.OpenInNew, "دیدن در $siteName") } },
+        )
+    }) { padding ->
+        LazyColumn(
+            Modifier.padding(padding).fillMaxSize(),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item(key = "head") {
+                Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CompanyLogo(hit.logoUrl, hit.name, size = 56.dp)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(hit.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        hit.nameEn?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            MetaPill(siteName, siteColor(hit.siteId))
+                            hit.score?.let { MetaPill("★ ${PersianText.toPersianDigits("%.1f".format(it))}", androidx.compose.ui.graphics.Color(0xFFF5B425)) }
+                        }
+                    }
+                }
+            }
+            val list = jobs
+            when {
+                list == null -> items(4, key = { "skeleton$it" }) { JobCardPlaceholder() }
+                list.isEmpty() -> item(key = "empty") {
+                    EmptyState(
+                        Icons.Outlined.Apartment,
+                        if (failed) "آگهی‌های شرکت خوانده نشد" else "این شرکت الان آگهی باز ندارد",
+                        if (failed) "اینترنت را بررسی کنید و دوباره باز کنید." else "صفحهٔ شرکت در $siteName از دکمهٔ بالا باز می‌شود.",
+                        modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
+                    )
+                }
+                else -> {
+                    item(key = "count") {
+                        Text("${PersianText.toPersianDigits(list.size.toString())} آگهی باز", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp))
+                    }
+                    items(list, key = { it.key }) { job ->
+                        JobCard(job, isNew = false, saved = saved.any { it.key == job.key }, onToggleSave = { shelf.toggleSaved(job) }) { onOpenJob(job) }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -155,6 +155,7 @@ fun SearchScreen(
     onOpenJob: (JobPosting) -> Unit,
     /** Opens the notifications settings (used when the watched-search limit is reached). */
     onOpenAlerts: () -> Unit,
+    onOpenCompany: (com.careear.analyzer.data.company.CompanyHit) -> Unit,
     vm: SearchViewModel = viewModel(factory = AppViewModels.Factory),
     accountsVm: AccountsViewModel = viewModel(factory = AppViewModels.Factory),
 ) {
@@ -365,6 +366,7 @@ fun SearchScreen(
                 onSort = { jobSort = it },
                 onFilter = shelf::setFilter,
             )
+            state.submittedQuery?.let { CompaniesRow(it, onOpenCompany) }
             }
             SiteTabContent(
                 filter = filter,
@@ -465,8 +467,9 @@ private fun SiteTabContent(
                 val dismiss = rememberSwipeToDismissBoxState()
                 // Back to rest before the card leaves: the list keeps this state by key, and a card
                 // brought back with «برگردان» would otherwise come back already dismissed and vanish again.
-                LaunchedEffect(dismiss.currentValue) {
-                    if (dismiss.currentValue != SwipeToDismissBoxValue.Settled) {
+                // settledValue, not currentValue: the latter flips mid-drag, which snapped the card back half-swiped.
+                LaunchedEffect(dismiss.settledValue) {
+                    if (dismiss.settledValue != SwipeToDismissBoxValue.Settled) {
                         dismiss.snapTo(SwipeToDismissBoxValue.Settled)
                         onHide(job)
                     }
@@ -591,7 +594,7 @@ private val LOGIN_NOTE = Regex("""\(?\s*برای مشاهده[^)]*وارد شو�
 
 /** A card-shaped placeholder of the same size as [JobCard], while a site's first page loads. */
 @Composable
-private fun JobCardPlaceholder() {
+internal fun JobCardPlaceholder() {
     val shade = MaterialTheme.colorScheme.surfaceContainerHigh
     AppCard(Modifier.fillMaxWidth().semantics { contentDescription = "در حال بارگذاری آگهی" }) {
         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
