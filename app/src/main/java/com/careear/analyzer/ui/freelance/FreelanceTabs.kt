@@ -163,7 +163,7 @@ fun EmployerTab(project: ProjectInfo?, loading: Boolean, listState: LazyListStat
                                     busy -> "در حال خواندن نمایهٔ کارفرما…"
                                     e == null && project.employerNote != null -> project.employerNote
                                     e == null -> "این سایت نمایهٔ عمومی کارفرما ندارد"
-                                    e.reviewCount == 0 -> "هنوز فریلنسری به او امتیاز نداده"
+                                    e.reviewCount == 0 -> "هنوز فریلنسر به او امتیاز نداده"
                                     else -> "از ${fa(e.reviewCount)} نظر فریلنسرها"
                                 },
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

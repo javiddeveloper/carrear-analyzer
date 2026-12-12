@@ -81,7 +81,7 @@ data class ResumeDetailRoute(val id: String)
 
 /** A pasted résumé: a new one ([id] null) for [category], or the text of an existing one. */
 @Serializable
-data class ResumeTextRoute(val id: String? = null, val category: String = "Employment")
+data class ResumeTextRoute(val id: String? = null, val category: String = "Employment", val title: String = "")
 
 /** «هوش مصنوعی»: connections and the knowledge base. */
 @Serializable

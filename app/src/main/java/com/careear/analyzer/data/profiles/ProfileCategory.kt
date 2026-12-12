@@ -8,7 +8,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 enum class ProfileCategory(val label: String, val english: String) {
     Employment("استخدام", "employment (a regular job at a company)"),
-    Freelance("فریلنسی", "freelance (project work for a client)");
+    Freelance("فریلنسر", "freelance (project work for a client)");
 
     companion object {
         /** Freelance marketplaces' ads are projects; every other source's ads are jobs. */

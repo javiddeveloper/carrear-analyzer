@@ -253,7 +253,7 @@ class MainActivity : ComponentActivity() {
                                 com.careear.analyzer.ui.resume.ResumesScreen(
                                     onBack = { nav.popBackStack() },
                                     onOpen = { nav.navigate(com.careear.analyzer.ui.ResumeDetailRoute(it)) },
-                                    onWriteText = { nav.navigate(com.careear.analyzer.ui.ResumeTextRoute(category = it.name)) },
+                                    onWriteText = { c, t -> nav.navigate(com.careear.analyzer.ui.ResumeTextRoute(category = c.name, title = t)) },
                                 )
                             }
                             composable<com.careear.analyzer.ui.ResumeDetailRoute> { entry ->
@@ -268,6 +268,7 @@ class MainActivity : ComponentActivity() {
                                 val route = entry.toRoute<com.careear.analyzer.ui.ResumeTextRoute>()
                                 com.careear.analyzer.ui.resume.ResumeTextScreen(
                                     id = route.id,
+                                    initialTitle = route.title,
                                     category = runCatching { com.careear.analyzer.data.profiles.ProfileCategory.valueOf(route.category) }.getOrDefault(com.careear.analyzer.data.profiles.ProfileCategory.Employment),
                                     onBack = { nav.popBackStack() },
                                     onSaved = { id ->

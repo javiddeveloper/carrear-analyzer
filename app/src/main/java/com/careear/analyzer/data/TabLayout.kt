@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 /** The two halves of the app: job ads (boards and public sources) and freelance projects. */
 enum class Section(val label: String, val about: String) {
     Jobs("آگهی‌های استخدام", "جابینجا، جاب‌ویژن، دیوار، تلگرام و بقیهٔ سایت‌های کاریابی"),
-    Freelance("پروژه‌های فریلنسری", "پونیشا و کارلنسر؛ اگر فریلنسر نیستید خاموشش کنید"),
+    Freelance("پروژه‌های فریلنسر", "پونیشا و کارلنسر؛ اگر فریلنسر نیستید خاموشش کنید"),
     ;
 
     companion object {

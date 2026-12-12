@@ -32,7 +32,7 @@ object BidAlerts {
 
     fun createChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val channel = NotificationChannel(CHANNEL_ID, "پیشنهادهای فریلنسری", NotificationManager.IMPORTANCE_DEFAULT).apply {
+        val channel = NotificationChannel(CHANNEL_ID, "پیشنهادهای فریلنسر", NotificationManager.IMPORTANCE_DEFAULT).apply {
             description = "تغییر وضعیت پروژه‌هایی که برایشان پیشنهاد داده‌اید و مهلت پیش‌نویس‌ها"
         }
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
