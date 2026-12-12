@@ -1,5 +1,6 @@
 package com.careear.analyzer
 
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Intent
 import android.os.Bundle
@@ -164,7 +165,7 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                             composable<ApplicationsRoute> { com.careear.analyzer.ui.applications.ApplicationsScreen(onOpenJob = { nav.navigate(JobDetailRoute(it)) }) }
-                            composable<AnalysisRoute> { AnalysesScreen(onOpen = { nav.navigate(JobAnalysisRoute(it)) }) }
+                            composable<AnalysisRoute> { AnalysesScreen(onOpen = { nav.navigate(JobAnalysisRoute(it)) }, onOpenJob = { nav.navigate(JobDetailRoute(it)) }) }
                             composable<ProfileRoute> {
                                 ProfileScreen(
                                     onOpenAlerts = { nav.navigate(AlertsRoute) },
@@ -188,6 +189,11 @@ class MainActivity : ComponentActivity() {
                                     onBack = { nav.popBackStack() },
                                     onOpenResume = { nav.navigate(ResumeRoute) },
                                     onOpenAiSettings = { nav.navigate(AiSettingsRoute) },
+                                    // Came from the ad: go back to it instead of stacking a second copy.
+                                    onOpenJob = { job ->
+                                        if (nav.previousBackStackEntry?.destination?.hasRoute(JobDetailRoute::class) == true) nav.popBackStack()
+                                        else nav.navigate(JobDetailRoute(job))
+                                    },
                                 )
                             }
                             composable<AiSettingsRoute> { AiSettingsScreen(onBack = { nav.popBackStack() }) }

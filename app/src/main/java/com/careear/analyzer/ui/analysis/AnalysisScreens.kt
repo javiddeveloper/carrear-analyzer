@@ -1,5 +1,9 @@
 package com.careear.analyzer.ui.analysis
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.animation.animateContentSize
 import androidx.compose.material3.LinearProgressIndicator
 import com.careear.analyzer.data.analysis.AnalysisRunner
 import com.careear.analyzer.data.analysis.AnalysisStep
@@ -82,7 +86,7 @@ private val contentDir = TextDirection.Content
 /** Analyses tab: every ad the user analysed, newest first. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AnalysesScreen(onOpen: (JobPosting) -> Unit, vm: AnalysesViewModel = viewModel(factory = AppViewModels.Factory)) {
+fun AnalysesScreen(onOpen: (JobPosting) -> Unit, onOpenJob: (JobPosting) -> Unit, vm: AnalysesViewModel = viewModel(factory = AppViewModels.Factory)) {
     val all by vm.all.collectAsStateWithLifecycle()
     var sort by rememberChoice("analyses.sort", AnalysisSort.Newest)
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -114,13 +118,13 @@ fun AnalysesScreen(onOpen: (JobPosting) -> Unit, vm: AnalysesViewModel = viewMod
                     )
                 }
             }
-            items(sort.apply(all), key = { it.key }) { a -> AnalysisRow(a) { onOpen(a.job) } }
+            items(sort.apply(all), key = { it.key }) { a -> AnalysisRow(a, onOpenJob = { onOpenJob(a.job) }) { onOpen(a.job) } }
         }
     }
 }
 
 @Composable
-private fun AnalysisRow(a: SavedAnalysis, onClick: () -> Unit) = AppCard(Modifier.fillMaxWidth(), onClick = onClick) {
+private fun AnalysisRow(a: SavedAnalysis, onOpenJob: () -> Unit, onClick: () -> Unit) = AppCard(Modifier.fillMaxWidth(), onClick = onClick) {
     val b = a.analysis.breakdown
     val parts = b?.let {
         listOf(
@@ -135,8 +139,11 @@ private fun AnalysisRow(a: SavedAnalysis, onClick: () -> Unit) = AppCard(Modifie
     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
         CompanyLogo(a.job.logoUrl, a.job.company, size = 44.dp)
         Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(a.job.title, style = MaterialTheme.typography.titleSmall.copy(textDirection = contentDir), maxLines = 2)
-            a.job.company?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            // The title and company open the ad itself; the rest of the card opens the analysis.
+            Column(Modifier.clickable(onClickLabel = "باز کردن آگهی", onClick = onOpenJob)) {
+                Text(a.job.title, style = MaterialTheme.typography.titleSmall.copy(textDirection = contentDir), maxLines = 2)
+                a.job.company?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
             Text(
                 "برای «\u2068${a.targetRole}\u2069»، ${PersianText.formatJalali(a.createdAt)}",
                 style = MaterialTheme.typography.labelSmall.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Rtl),
@@ -173,6 +180,7 @@ fun JobAnalysisScreen(
     onBack: () -> Unit,
     onOpenResume: () -> Unit,
     onOpenAiSettings: () -> Unit,
+    onOpenJob: (JobPosting) -> Unit,
     vm: JobAnalysisViewModel = viewModel(factory = AppViewModels.Factory),
 ) {
     val saved by vm.saved.collectAsStateWithLifecycle()
@@ -200,7 +208,7 @@ fun JobAnalysisScreen(
         if (report != null) Column(Modifier.padding(padding).fillMaxSize()) {
             Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 CompanyLogo(vm.job.logoUrl, vm.job.company, size = 40.dp)
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f).clickable(onClickLabel = "باز کردن آگهی") { onOpenJob(vm.job) }) {
                     Text(vm.job.title, style = MaterialTheme.typography.titleSmall.copy(textDirection = contentDir), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     vm.job.company?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
                 }
@@ -210,7 +218,7 @@ fun JobAnalysisScreen(
         } else Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 CompanyLogo(vm.job.logoUrl, vm.job.company, size = 44.dp)
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f).clickable(onClickLabel = "باز کردن آگهی") { onOpenJob(vm.job) }) {
                     Text(vm.job.title, style = MaterialTheme.typography.titleMedium.copy(textDirection = contentDir))
                     vm.job.company?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
@@ -445,8 +453,11 @@ private fun CompanyTab(saved: SavedAnalysis) {
 private fun ReviewRefRow(r: com.careear.analyzer.data.model.ReviewRef, text: String) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val source = when (r.sourceId) { "tajrobewiki" -> "ویکی‌تجربه"; "tajrobe-github" -> "تجربه‌های کاری"; else -> r.sourceId }
+    // Long reviews start folded to a few lines; a tap opens or folds the text, the link goes to the source.
+    var expanded by rememberSaveable(r.url, text) { mutableStateOf(false) }
+    var overflows by remember(text) { mutableStateOf(false) }
     Column(
-        Modifier.fillMaxWidth().clickable(enabled = r.url != null) { r.url?.let { com.careear.analyzer.ui.openInCustomTab(context, it) } },
+        Modifier.fillMaxWidth().animateContentSize().clickable(enabled = overflows || expanded) { expanded = !expanded },
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -463,8 +474,22 @@ private fun ReviewRefRow(r: com.careear.analyzer.data.model.ReviewRef, text: Str
             r.dateText?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         (r.title ?: r.position)?.let { Text(it, style = MaterialTheme.typography.titleSmall.copy(textDirection = contentDir), maxLines = 1) }
-        Text(text, style = MaterialTheme.typography.bodySmall.copy(textDirection = contentDir), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (r.url != null) Text("دیدن در $source ←", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
+        Text(
+            text, style = MaterialTheme.typography.bodySmall.copy(textDirection = contentDir), color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = if (expanded) Int.MAX_VALUE else 4, overflow = TextOverflow.Ellipsis,
+            onTextLayout = { if (!expanded) overflows = it.hasVisualOverflow },
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (overflows || expanded) Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (expanded) "کمتر" else "ادامهٔ متن", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Icon(if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+            }
+            Spacer(Modifier.weight(1f))
+            if (r.url != null) Text(
+                "دیدن در $source ←", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp)).clickable { com.careear.analyzer.ui.openInCustomTab(context, r.url) }.padding(horizontal = 4.dp, vertical = 6.dp),
+            )
+        }
     }
 }
 
