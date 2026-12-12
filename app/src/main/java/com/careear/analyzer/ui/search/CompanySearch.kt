@@ -260,26 +260,10 @@ private fun CompanyHeader(
         ),
         modifier = modifier,
     ) {
-        FollowButton(following, Modifier.weight(1f), onFollow)
+        com.careear.analyzer.ui.common.FollowButton(following, Modifier.weight(1f), onClick = onFollow)
         if (hit.pageUrl.isNotBlank()) androidx.compose.material3.OutlinedIconButton(onClick = onOpenSite, modifier = Modifier.size(48.dp)) {
             Icon(Icons.Outlined.OpenInNew, "صفحهٔ شرکت در $siteName")
         }
     }
 }
 
-/** «دنبال کردن» filled, as the page's main action; once following, a quiet outlined «دنبال می‌کنید». */
-@Composable
-private fun FollowButton(following: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    androidx.compose.animation.AnimatedContent(following, modifier = modifier, label = "follow") { on ->
-        val m = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-        if (on) androidx.compose.material3.OutlinedButton(onClick = onClick, modifier = m) {
-            Icon(Icons.Outlined.NotificationsActive, null, Modifier.size(18.dp))
-            androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
-            Text("دنبال می‌کنید")
-        } else androidx.compose.material3.Button(onClick = onClick, modifier = m) {
-            Icon(Icons.Outlined.Add, null, Modifier.size(18.dp))
-            androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
-            Text("دنبال کردن")
-        }
-    }
-}

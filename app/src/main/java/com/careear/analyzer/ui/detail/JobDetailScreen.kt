@@ -1,5 +1,7 @@
 package com.careear.analyzer.ui.detail
 
+import androidx.compose.material.icons.outlined.Apartment
+import com.careear.analyzer.ui.common.FollowButton
 import com.careear.analyzer.ui.common.freshnessColor
 import com.careear.analyzer.ui.common.CollapsedTitle
 import com.careear.analyzer.ui.common.HeaderStat
@@ -148,6 +150,7 @@ fun JobDetailScreen(
     onBack: () -> Unit,
     /** Opens the analysis; with `rerun` it asks for a fresh one. */
     onAnalyze: (JobPosting, Boolean) -> Unit,
+    onOpenCompany: (com.careear.analyzer.data.company.CompanyHit) -> Unit = {},
     vm: JobDetailViewModel = viewModel(factory = AppViewModels.Factory),
 ) {
     val detail by vm.detail.collectAsStateWithLifecycle()
@@ -251,14 +254,13 @@ fun JobDetailScreen(
             val d = detail.detail
             val days = vm.job.postedAgo?.let { PersianText.postedAgeDays(it) }
             val rating = reviews.overallRating
-            val score = savedAnalysis?.analysis?.overallScore
             EntityHeader(
                 logoUrl = d?.logoUrl ?: vm.job.logoUrl,
                 title = d?.title ?: vm.job.title,
                 subtitle = d?.company ?: vm.job.company,
                 source = "از ${vm.site.name}",
                 sourceColor = siteColor(vm.site.id),
-                stats = listOf(
+                stats = listOf<HeaderStat?>(
                     HeaderStat(vm.job.postedAgo ?: "–", "زمان انتشار", freshnessColor(days)),
                     HeaderStat(
                         rating?.let { "★ " + PersianText.toPersianDigits("%.1f".format(java.util.Locale.US, it)) }
@@ -267,13 +269,26 @@ fun JobDetailScreen(
                         rating?.let { AppTheme.rating.forRating(it) },
                         onClick = { chosen = DetailPage.Reviews },
                     ),
-                    // Analysing has its button below; this tile follows the company instead.
-                    if (companyHit == null) HeaderStat("…", "دنبال کردن شرکت")
-                    else if (follow.following) HeaderStat("دنبال می‌کنید", "لغو با یک ضربه", MaterialTheme.colorScheme.primary, onClick = follow.toggle)
-                    else HeaderStat("+ دنبال کردن", "آگهی و تجربهٔ تازه", MaterialTheme.colorScheme.primary, onClick = follow.toggle),
-                ),
+                    // Once analysed, the fit is a fact worth a tile; analysing itself is the button below.
+                    savedAnalysis?.analysis?.overallScore?.let { score ->
+                        HeaderStat(
+                            "${PersianText.toPersianDigits(score.toString())}٪", "تطابق با رزومه",
+                            when { score >= 70 -> Color(0xFF34C46A); score >= 50 -> MaterialTheme.colorScheme.primary; else -> Color(0xFFF5B425) },
+                            onClick = { chosen = DetailPage.Analysis },
+                        )
+                    },
+                ).filterNotNull(),
                 modifier = Modifier.collapsingHeader(header),
-            )
+            ) {
+                // As on the company page, but tonal: «ارسال رزومه» below stays the one main action.
+                val hit = companyHit
+                FollowButton(follow.following, Modifier.weight(1f), primary = false, onClick = follow.toggle)
+                if (hit != null && hit.siteId != com.careear.analyzer.data.company.CompanyRepository.NAME_ONLY) {
+                    androidx.compose.material3.OutlinedIconButton(onClick = { onOpenCompany(hit) }, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Outlined.Apartment, "صفحهٔ شرکت در برنامه")
+                    }
+                }
+            }
             val n = reviews.totalCount
             com.careear.analyzer.ui.common.PillTabs(
                 tabs = pages.map { p ->

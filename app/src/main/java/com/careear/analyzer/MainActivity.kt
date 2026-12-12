@@ -210,6 +210,7 @@ class MainActivity : ComponentActivity() {
                                 JobDetailScreen(
                                     onBack = { nav.popBackStack() },
                                     onAnalyze = { job, rerun -> nav.navigate(JobAnalysisRoute(job, rerun)) },
+                                    onOpenCompany = { nav.navigate(com.careear.analyzer.ui.CompanyRoute(it)) },
                                 )
                             }
                             composable<JobAnalysisRoute> {

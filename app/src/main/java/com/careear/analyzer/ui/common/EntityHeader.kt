@@ -1,5 +1,13 @@
 package com.careear.analyzer.ui.common
 
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Button
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -115,4 +123,29 @@ fun freshnessColor(days: Int?): Color = when {
     days <= 1 -> Color(0xFF34C46A)
     days <= 7 -> MaterialTheme.colorScheme.primary
     else -> Color(0xFFF5B425)
+}
+
+/** «دنبال کردن» filled, as the page's main action; once following, a quiet outlined «دنبال می‌کنید». */
+@Composable
+/**
+ * Same shape everywhere. [primary] fills it, for a page whose main action it is (the company);
+ * where another button is the main one (the ad's «ارسال رزومه»), it's tonal so only one stands out.
+ */
+fun FollowButton(following: Boolean, modifier: Modifier = Modifier, primary: Boolean = true, onClick: () -> Unit) {
+    AnimatedContent(following, modifier = modifier, label = "follow") { on ->
+        val m = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        if (on) OutlinedButton(onClick = onClick, modifier = m) {
+            Icon(androidx.compose.material.icons.Icons.Outlined.NotificationsActive, null, Modifier.size(18.dp))
+            Spacer(Modifier.size(8.dp))
+            Text("دنبال می‌کنید")
+        } else if (!primary) FilledTonalButton(onClick = onClick, modifier = m) {
+            Icon(androidx.compose.material.icons.Icons.Outlined.Add, null, Modifier.size(18.dp))
+            Spacer(Modifier.size(8.dp))
+            Text("دنبال کردن شرکت")
+        } else Button(onClick = onClick, modifier = m) {
+            Icon(androidx.compose.material.icons.Icons.Outlined.Add, null, Modifier.size(18.dp))
+            Spacer(Modifier.size(8.dp))
+            Text("دنبال کردن")
+        }
+    }
 }
