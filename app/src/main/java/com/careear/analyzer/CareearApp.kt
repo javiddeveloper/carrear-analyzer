@@ -61,9 +61,9 @@ class AppContainer(private val app: Application) {
         syncAlerts(intervalChanged = true)
     }
 
-    /** The background check runs while a search is watched or a site is signed in for status tracking. */
-    fun syncAlerts(intervalChanged: Boolean = false) = JobAlerts.sync(
-        app, watchStore.watched.value.isNotEmpty() || applications.signedIn().isNotEmpty(),
+    /** The background check runs while a search is watched, a company followed or a site signed in for status tracking. */
+    fun syncAlerts(intervalChanged: Boolean = false): Unit = JobAlerts.sync(
+        app, watchStore.watched.value.isNotEmpty() || applications.signedIn().isNotEmpty() || follows.follows.value.any { it.wantsAnything },
         watchStore.intervalMinutes.value, intervalChanged,
     )
 
@@ -75,6 +75,10 @@ class AppContainer(private val app: Application) {
     )
     private val http = HttpClient()
     val companies = com.careear.analyzer.data.company.CompanyRepository(http)
+    /** Followed companies; following the first one starts the background check. */
+    val follows: com.careear.analyzer.data.company.FollowStore = com.careear.analyzer.data.company.FollowStore(app) { syncAlerts() }
+    /** A company to open from a notification (on its reviews). */
+    val openCompany = MutableStateFlow<com.careear.analyzer.data.company.CompanyHit?>(null)
 
     /** One off-screen WebView per site, shared by search and the application reader. */
     private val loader = WebPageLoader(app)
@@ -120,6 +124,7 @@ class CareearApp : Application(), ImageLoaderFactory {
         container = AppContainer(this)
         JobAlerts.createChannel(this)
         com.careear.analyzer.work.ApplicationAlerts.createChannel(this)
+        com.careear.analyzer.work.CompanyAlerts.createChannel(this)
         // Re-register in case the schedule was lost (e.g. app data restored); KEEP leaves a running one alone.
         container.syncAlerts()
     }

@@ -21,4 +21,12 @@ class ReviewRepository(
         val key = "reviews2:$sourceId:${PersianText.normalizeName(companyName)}"
         return cache.cachedThenFresh(key, CompanyReviews.serializer().nullable) { adapter.reviewsFor(companyName) }
     }
+
+    /** Reads the site now (for the background check) and refreshes the cache; null = no page for the company. */
+    suspend fun fresh(sourceId: String, companyName: String): CompanyReviews? {
+        val adapter = adapters.first { it.source.id == sourceId }
+        val value = adapter.reviewsFor(companyName)
+        cache.put("reviews2:$sourceId:${PersianText.normalizeName(companyName)}", CompanyReviews.serializer().nullable, value)
+        return value
+    }
 }

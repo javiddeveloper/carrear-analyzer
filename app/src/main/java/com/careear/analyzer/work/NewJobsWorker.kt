@@ -29,6 +29,13 @@ class NewJobsWorker(context: Context, params: WorkerParameters) : CoroutineWorke
     override suspend fun doWork(): Result {
         val c = (applicationContext as CareearApp).container
         checkApplications(c)
+        try {
+            CompanyAlerts.check(applicationContext, c)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "companies: ${e.message}")
+        }
         val queries = c.watchStore.watched.value
         if (queries.isEmpty()) return Result.success()
         val sites = JobSites.all.filter { it.id in c.accountStore.connected.value && c.jobRepository.isSupported(it.id) }

@@ -106,7 +106,7 @@ fun ProfileScreen(
                 if (hidden.isEmpty()) "آگهی‌هایی که با کشیدن کنار گذاشته‌اید" else "${PersianText.toPersianDigits(hidden.size.toString())} آگهی؛ برگرداندن از این‌جا",
                 onOpenHidden,
             )
-            Row(Icons.Outlined.Notifications, Accents.amber, "اعلان‌ها", "جستجوهای تحت نظر و فاصلهٔ بررسی", onOpenAlerts)
+            Row(Icons.Outlined.Notifications, Accents.amber, "اعلان‌ها", "جستجوهای تحت نظر، شرکت‌های دنبال‌شده و فاصلهٔ بررسی", onOpenAlerts)
             Row(AppIcons.Resume, Accents.blue, "رزومهٔ من", "رزومه، پروفایل و موقعیت هدف", onOpenResume)
             Row(
                 Icons.Outlined.Settings, Accents.pink, "هوش مصنوعی",

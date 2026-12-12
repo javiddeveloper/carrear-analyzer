@@ -81,6 +81,14 @@ class MainActivity : ComponentActivity() {
             intent.removeExtra(com.careear.analyzer.work.ApplicationAlerts.EXTRA_OPEN)
             container.openApplications.value = true
         }
+        intent.getStringExtra(com.careear.analyzer.work.CompanyAlerts.EXTRA_COMPANY)?.let { json ->
+            intent.removeExtra(com.careear.analyzer.work.CompanyAlerts.EXTRA_COMPANY)
+            runCatching { com.careear.analyzer.ui.CompanyRoute(json).hit }.getOrNull()?.let { hit ->
+                // A review notification opens the company on its reviews.
+                container.shelf.setChoice("company.tab", com.careear.analyzer.ui.search.CompanyPage.Reviews.name)
+                container.openCompany.value = hit
+            }
+        }
         intent.getStringExtra(JobAlerts.EXTRA_JOB)?.let { json ->
             intent.removeExtra(JobAlerts.EXTRA_JOB)
             runCatching { JobDetailRoute(json).job }.getOrNull()?.let { job ->
@@ -130,6 +138,12 @@ class MainActivity : ComponentActivity() {
                         if (!openApplications) return@LaunchedEffect
                         goTo(ApplicationsRoute)
                         container.openApplications.value = false
+                    }
+                    val openCompany by container.openCompany.collectAsState()
+                    LaunchedEffect(openCompany) {
+                        val hit = openCompany ?: return@LaunchedEffect
+                        nav.navigate(com.careear.analyzer.ui.CompanyRoute(hit))
+                        container.openCompany.value = null
                     }
                     val openJob by container.openJob.collectAsState()
                     LaunchedEffect(openJob) {
@@ -207,7 +221,7 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                             composable<AiSettingsRoute> { AiSettingsScreen(onBack = { nav.popBackStack() }) }
-                            composable<AlertsRoute> { AlertsScreen(onBack = { nav.popBackStack() }) }
+                            composable<AlertsRoute> { AlertsScreen(onBack = { nav.popBackStack() }, onOpenCompany = { nav.navigate(com.careear.analyzer.ui.CompanyRoute(it)) }) }
                             composable<ResumeRoute> {
                                 ResumeScreen(
                                     onBack = { nav.popBackStack() },

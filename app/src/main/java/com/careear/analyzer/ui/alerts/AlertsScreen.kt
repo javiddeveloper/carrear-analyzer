@@ -1,5 +1,12 @@
 package com.careear.analyzer.ui.alerts
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material.icons.outlined.RateReview
+import androidx.compose.material.icons.outlined.WorkOutline
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -52,12 +59,14 @@ import kotlinx.coroutines.launch
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AlertsScreen(onBack: () -> Unit, vm: AlertsViewModel = viewModel(factory = AppViewModels.Factory)) {
+fun AlertsScreen(onBack: () -> Unit, onOpenCompany: (com.careear.analyzer.data.company.CompanyHit) -> Unit, vm: AlertsViewModel = viewModel(factory = AppViewModels.Factory)) {
     val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var pending by remember { mutableStateOf<String?>(null) }
+    val follows = remember { (context.applicationContext as com.careear.analyzer.CareearApp).container.follows }
+    val followed by follows.follows.collectAsStateWithLifecycle()
 
     fun turnOn(q: String) {
         if (!vm.toggle(q, true)) scope.launch {
@@ -111,6 +120,39 @@ fun AlertsScreen(onBack: () -> Unit, vm: AlertsViewModel = viewModel(factory = A
                 )
                 HorizontalDivider(Modifier.padding(top = 16.dp))
                 Text(
+                    "شرکت‌های دنبال‌شده",
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+                )
+                if (followed.isEmpty()) Text(
+                    "نام شرکتی را جستجو کنید، از ردیف «شرکت‌ها» بازش کنید و «دنبال کردن» را بزنید تا آگهی و تجربهٔ کاری تازه‌اش خبر داده شود.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
+            items(followed, key = { "company:" + it.hit.siteId + it.hit.id }) { f ->
+                FollowedRow(
+                    f,
+                    onOpen = { onOpenCompany(f.hit) },
+                    onJobs = { follows.setNotify(f.hit, jobs = it) },
+                    onReviews = { follows.setNotify(f.hit, reviews = it) },
+                    onUnfollow = {
+                        follows.unfollow(f.hit)
+                        scope.launch {
+                            val r = snackbar.showSnackbar("دیگر ${f.hit.name} را دنبال نمی‌کنید", actionLabel = "برگردان", withDismissAction = true)
+                            if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) {
+                                follows.follow(f.hit, f.knownJobs, f.knownReviews)
+                                follows.setNotify(f.hit, jobs = f.notifyJobs, reviews = f.notifyReviews)
+                            }
+                        }
+                    },
+                    modifier = Modifier.animateItem(),
+                )
+            }
+            item {
+                HorizontalDivider(Modifier.padding(top = 16.dp))
+                Text(
                     "جستجوهای تحت نظر (${fa(state.watched.size)} از ${fa(WatchStore.MAX_WATCHED)})",
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
@@ -156,3 +198,48 @@ private fun fa(n: Int) = PersianText.toPersianDigits(n.toString())
 private fun intervalLabel(minutes: Long) =
     if (minutes % 60 == 0L) "${PersianText.toPersianDigits((minutes / 60).toString())} ساعت"
     else "${PersianText.toPersianDigits(minutes.toString())} دقیقه"
+
+/** One followed company: what to hear about it (new ads, new reviews), and unfollow. */
+@Composable
+private fun FollowedRow(
+    f: com.careear.analyzer.data.company.FollowedCompany,
+    onOpen: () -> Unit,
+    onJobs: (Boolean) -> Unit,
+    onReviews: (Boolean) -> Unit,
+    onUnfollow: () -> Unit,
+    modifier: Modifier = Modifier,
+) = com.careear.analyzer.ui.common.AppCard(modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), onClick = onOpen) {
+    Column(Modifier.padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = 4.dp)) {
+        androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            com.careear.analyzer.ui.common.CompanyLogo(f.hit.logoUrl, f.hit.name, size = 36.dp)
+            Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                Text(f.hit.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(
+                    when {
+                        f.notifyJobs && f.notifyReviews -> "آگهی و تجربهٔ تازه اعلان می‌شود"
+                        f.notifyJobs -> "فقط آگهی تازه اعلان می‌شود"
+                        f.notifyReviews -> "فقط تجربهٔ تازه اعلان می‌شود"
+                        else -> "اعلان خاموش؛ فقط دنبال می‌کنید"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            androidx.compose.material3.IconButton(onClick = onUnfollow) {
+                androidx.compose.material3.Icon(Icons.Outlined.Close, "لغو دنبال کردن ${f.hit.name}")
+            }
+        }
+        androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+            FilterChip(
+                selected = f.notifyJobs, onClick = { onJobs(!f.notifyJobs) },
+                label = { Text("آگهی تازه") },
+                leadingIcon = { androidx.compose.material3.Icon(if (f.notifyJobs) Icons.Outlined.Check else Icons.Outlined.WorkOutline, null, Modifier.size(18.dp)) },
+            )
+            FilterChip(
+                selected = f.notifyReviews, onClick = { onReviews(!f.notifyReviews) },
+                label = { Text("تجربهٔ تازه") },
+                leadingIcon = { androidx.compose.material3.Icon(if (f.notifyReviews) Icons.Outlined.Check else Icons.Outlined.RateReview, null, Modifier.size(18.dp)) },
+            )
+        }
+    }
+}

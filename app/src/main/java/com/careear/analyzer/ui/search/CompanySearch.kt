@@ -1,5 +1,8 @@
 package com.careear.analyzer.ui.search
 
+import kotlinx.coroutines.launch
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -109,8 +112,25 @@ fun CompanyScreen(hit: CompanyHit, onBack: () -> Unit, onOpenJob: (JobPosting) -
     }
     val reviews by reviewsLoader.reviews.collectAsStateWithLifecycle()
     var page by com.careear.analyzer.ui.common.rememberChoice("company.tab", CompanyPage.Jobs)
+    val follows = remember { (context.applicationContext as CareearApp).container.follows }
+    val followed by follows.follows.collectAsStateWithLifecycle()
+    val following = followed.any { it.hit.siteId == hit.siteId && it.hit.id == hit.id }
+    val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
+    // What is on screen now counts as seen: only what comes after is announced.
+    val follow = {
+        follows.follow(
+            hit,
+            jobIds = jobs?.map { it.id },
+            reviewIds = reviews.merged.map { "${it.sourceId}:${it.id}" }.takeIf { !reviews.loading },
+        )
+        scope.launch { snackbar.showSnackbar("${hit.name} را دنبال می‌کنید؛ آگهی و تجربهٔ تازه اعلان می‌شود. تنظیم در پروفایل ← اعلان‌ها.", withDismissAction = true) }
+        Unit
+    }
+    val permission = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) follow() else scope.launch { snackbar.showSnackbar("بدون اجازهٔ اعلان، خبر آگهی و تجربهٔ تازه نمی‌رسد.", withDismissAction = true) }
+    }
     val reviewsList = androidx.compose.foundation.lazy.rememberLazyListState()
-    Scaffold(topBar = {
+    Scaffold(snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar) }, topBar = {
         TopAppBar(
             title = { Text(hit.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") } },
@@ -121,12 +141,20 @@ fun CompanyScreen(hit: CompanyHit, onBack: () -> Unit, onOpenJob: (JobPosting) -
         Box(Modifier.padding(horizontal = 12.dp)) {
                 Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     CompanyLogo(hit.logoUrl, hit.name, size = 56.dp)
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(hit.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         hit.nameEn?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             MetaPill(siteName, siteColor(hit.siteId))
                             hit.score?.let { MetaPill("★ ${PersianText.toPersianDigits("%.1f".format(it))}", androidx.compose.ui.graphics.Color(0xFFF5B425)) }
+                        }
+                    }
+                    FollowButton(following) {
+                        when {
+                            following -> { follows.unfollow(hit); scope.launch { snackbar.showSnackbar("دیگر ${hit.name} را دنبال نمی‌کنید") } }
+                            com.careear.analyzer.work.JobAlerts.canNotify(context) -> follow()
+                            android.os.Build.VERSION.SDK_INT >= 33 -> permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                            else -> follow()
                         }
                     }
                 }
@@ -175,3 +203,19 @@ fun CompanyScreen(hit: CompanyHit, onBack: () -> Unit, onOpenJob: (JobPosting) -
 
 /** The company page's tabs. */
 enum class CompanyPage(val label: String) { Jobs("آگهی‌های باز"), Reviews("تجربهٔ کارکنان") }
+
+/** «دنبال کردن» as a filled button; once following, a quiet outlined one with a bell. */
+@Composable
+private fun FollowButton(following: Boolean, onClick: () -> Unit) {
+    androidx.compose.animation.AnimatedContent(following, label = "follow") { on ->
+        if (on) androidx.compose.material3.OutlinedButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 12.dp)) {
+            Icon(Icons.Outlined.NotificationsActive, null, Modifier.size(18.dp))
+            androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
+            Text("دنبال می‌کنید")
+        } else androidx.compose.material3.Button(onClick = onClick, contentPadding = PaddingValues(horizontal = 14.dp)) {
+            Icon(Icons.Outlined.Add, null, Modifier.size(18.dp))
+            androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
+            Text("دنبال کردن")
+        }
+    }
+}
