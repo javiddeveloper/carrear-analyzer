@@ -59,7 +59,7 @@ class JobRepository(
     fun detail(job: JobPosting): Flow<Loaded<JobDetail>> {
         val adapter = adapters[job.siteId] ?: error("No adapter for ${job.siteId}")
         return cache.cachedThenFresh("detail:${job.siteId}:${job.id}", JobDetail.serializer()) {
-            if (adapter is com.careear.analyzer.data.adapter.DirectSiteAdapter) adapter.detailDirect(job) else adapter.adaptDetail(loader.extract(adapter.site, job.url, withCompanyAbout(adapter.detailScript)), job)
+            if (adapter is com.careear.analyzer.data.adapter.DirectDetailAdapter) adapter.detailDirect(job) else adapter.adaptDetail(loader.extract(adapter.site, job.url, withCompanyAbout(adapter.detailScript)), job)
         }
     }
 
@@ -69,7 +69,7 @@ class JobRepository(
      */
     suspend fun fetchDetail(job: JobPosting): JobDetail {
         val adapter = adapters[job.siteId] ?: error("No adapter for ${job.siteId}")
-        val detail = if (adapter is com.careear.analyzer.data.adapter.DirectSiteAdapter) adapter.detailDirect(job)
+        val detail = if (adapter is com.careear.analyzer.data.adapter.DirectDetailAdapter) adapter.detailDirect(job)
         else adapter.adaptDetail(loader.extract(adapter.site, job.url, withCompanyAbout(adapter.detailScript), interactive = false), job)
         return detail.also { cache.put("detail:${job.siteId}:${job.id}", JobDetail.serializer(), it) }
     }

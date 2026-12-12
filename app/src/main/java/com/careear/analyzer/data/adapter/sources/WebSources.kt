@@ -172,9 +172,77 @@ class PonishaAdapter : CardSourceAdapter() {
 }
 
 /** Karlancer's open projects. A card's lines: title, age, «بودجه», amount, «زمان پیشنهادی», days, …, province. */
-class KarlancerAdapter : CardSourceAdapter() {
+/**
+ * Karlancer: the list from its search page, a project's details from the site's public API
+ * (the page cuts the description short on phones and its layout changes).
+ */
+class KarlancerAdapter(private val http: com.careear.analyzer.data.reviews.HttpClient) : CardSourceAdapter(), com.careear.analyzer.data.adapter.DirectDetailAdapter {
     override val site = JobSites.KARLANCER
     override val detailScript = com.careear.analyzer.data.freelance.FreelanceScripts.KARLANCER_DETAIL
+
+    override suspend fun detailDirect(job: JobPosting): com.careear.analyzer.data.model.JobDetail =
+        parseApi(http.get("https://www.karlancer.com/api/publics/projects/${Uri.encode(job.id)}"), job)
+
+    companion object {
+        /** Lines the site appends to every project; not the employer's words. */
+        private val BOILERPLATE = Regex("^داشتن نمونه کار.*$", RegexOption.MULTILINE)
+
+        fun parseApi(raw: String, job: JobPosting, now: Long = System.currentTimeMillis()): com.careear.analyzer.data.model.JobDetail {
+            val root = JSONObject(raw)
+            val d = root.optJSONObject("data") ?: throw java.io.IOException(root.optString("error").ifBlank { "پروژه پیدا نشد" })
+            fun str(k: String) = d.optString(k).takeIf { it.isNotBlank() && it != "null" }
+            val title = str("title") ?: job.title
+            val min = d.optLong("min_budget"); val max = d.optLong("max_budget")
+            fun t(n: Long) = com.careear.analyzer.data.util.PersianText.toPersianDigits("%,d".format(java.util.Locale.US, n)).replace(',', '٬')
+            val budget = when {
+                min > 0 && max > 0 && min != max -> "از ${t(min)} تا ${t(max)} تومان"
+                max > 0 -> "${t(max)} تومان"
+                min > 0 -> "${t(min)} تومان"
+                else -> null
+            }
+            val days = d.optInt("job_duration").takeIf { it > 0 }
+            val deadline = str("hire_deadline")?.let { runCatching { java.time.OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull() }
+            val expired = d.optBoolean("is_expired") || (deadline != null && deadline < now)
+            val status = when {
+                expired -> "بسته"
+                str("status")?.lowercase() in setOf("closed", "done", "finished", "canceled", "cancelled", "hired") -> "بسته"
+                else -> "باز"
+            }
+            val timeLeft = deadline?.takeIf { !expired }?.let {
+                val h = ((it - now) / 3_600_000L).toInt()
+                val text = if (h >= 24) "${h / 24} روز" + (if (h % 24 > 0) " و ${h % 24} ساعت" else "") else "$h ساعت"
+                com.careear.analyzer.data.util.PersianText.toPersianDigits(text)
+            }
+            val rate = d.optDouble("rate_num").takeIf { !it.isNaN() && it > 0 }
+            val employerNote = if (rate != null) "امتیاز کارفرما ${com.careear.analyzer.data.util.PersianText.toPersianDigits("%.1f".format(java.util.Locale.US, rate))} از ۵" else "کارفرمای جدید"
+            val category = d.optJSONArray("breadcrumbs")?.let { b -> (0 until b.length()).mapNotNull { b.optJSONObject(it)?.optString("name") }.lastOrNull() }
+                ?.removePrefix("پروژه های ")?.removePrefix("پروژه‌های ")
+            val skills = d.optJSONArray("skills")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optString("display")?.takeIf(String::isNotBlank) } }.orEmpty()
+            val kinds = listOfNotNull("فوری".takeIf { d.optBoolean("is_urgent") }, "تمام‌وقت".takeIf { d.optBoolean("is_fulltime") }, "حضوری".takeIf { d.optBoolean("is_onsite") })
+            val desc = str("description").orEmpty().replace(BOILERPLATE, "").replace(Regex("[ \t]{2,}"), " ").replace(Regex("\n{3,}"), "\n\n").trim()
+            val facts = listOfNotNull(
+                budget?.let { com.careear.analyzer.data.model.JobDetail.Fact("بودجه", it) },
+                days?.let { com.careear.analyzer.data.model.JobDetail.Fact("زمان پیشنهادی کارفرما", com.careear.analyzer.data.util.PersianText.toPersianDigits("$it روز")) },
+                timeLeft?.let { com.careear.analyzer.data.model.JobDetail.Fact("مهلت پیشنهاد", it) },
+                com.careear.analyzer.data.model.JobDetail.Fact("وضعیت", status),
+                category?.let { com.careear.analyzer.data.model.JobDetail.Fact("دسته", it) },
+                str("country")?.let { com.careear.analyzer.data.model.JobDetail.Fact("شهر", it) },
+                com.careear.analyzer.data.model.JobDetail.Fact("کارفرما", employerNote),
+                kinds.takeIf { it.isNotEmpty() }?.let { com.careear.analyzer.data.model.JobDetail.Fact("نوع", it.joinToString("، ")) },
+            )
+            val sections = listOfNotNull(
+                desc.takeIf { it.isNotBlank() }?.let { com.careear.analyzer.data.model.JobDetail.Section("شرح پروژه", it) },
+                skills.takeIf { it.isNotEmpty() }?.let { com.careear.analyzer.data.model.JobDetail.Section("مهارت‌های لازم", it.joinToString(" · ")) },
+            )
+            return com.careear.analyzer.data.model.JobDetail(
+                title = title, company = null, logoUrl = null, facts = facts, sections = sections,
+                project = com.careear.analyzer.data.freelance.ProjectInfo(
+                    status = status, budget = budget, timeLeft = timeLeft, duration = days?.let { com.careear.analyzer.data.util.PersianText.toPersianDigits("$it روز") },
+                    category = category, skills = skills, employerNote = employerNote,
+                ),
+            )
+        }
+    }
     override fun searchUrl(query: String, page: Int) = "https://www.karlancer.com/search?q=${Uri.encode(query.trim())}&page=$page"
     override val extractionScript = """
         (function () {

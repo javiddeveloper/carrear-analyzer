@@ -100,7 +100,7 @@ fun AnalysesScreen(onOpen: (JobPosting) -> Unit, onOpenJob: (JobPosting) -> Unit
     Scaffold(topBar = {
         TopAppBar(
             title = { Text("تحلیل‌ها", fontWeight = FontWeight.Bold) },
-            actions = { if (kind == 0 && all.size > 1) SortButton(AnalysisSort.entries.map { it to it.label }, sort, { sort = it }) },
+            actions = { com.careear.analyzer.ui.common.HelpButton(com.careear.analyzer.ui.common.HelpTopics.analyses(kind == 1)); if (kind == 0 && all.size > 1) SortButton(AnalysisSort.entries.map { it to it.label }, sort, { sort = it }) },
         )
     }) { outer ->
       Column(Modifier.padding(outer).fillMaxSize()) {
@@ -232,6 +232,7 @@ fun JobAnalysisScreen(
             },
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") } },
             actions = {
+                com.careear.analyzer.ui.common.HelpButton(com.careear.analyzer.ui.common.HelpTopics.analysisReport)
                 if (saved != null && step == null && resume?.profile != null) IconButton(onClick = { askRerun = true }) { Icon(Icons.Outlined.Refresh, "تحلیل دوباره") }
             },
         )

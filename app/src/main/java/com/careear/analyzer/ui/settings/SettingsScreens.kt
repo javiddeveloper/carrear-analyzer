@@ -61,13 +61,14 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SubScreen(title: String, onBack: () -> Unit, snackbar: SnackbarHostState? = null, content: @Composable () -> Unit) {
+private fun SubScreen(title: String, onBack: () -> Unit, snackbar: SnackbarHostState? = null, help: com.careear.analyzer.ui.common.HelpTopic? = null, content: @Composable () -> Unit) {
     Scaffold(
         snackbarHost = { snackbar?.let { SnackbarHost(it) } },
         topBar = {
             TopAppBar(
                 title = { Text(title, fontWeight = FontWeight.Bold) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") } },
+                actions = { help?.let { com.careear.analyzer.ui.common.HelpButton(it) } },
             )
         },
     ) { padding ->
@@ -96,7 +97,7 @@ fun SettingsScreen(onBack: () -> Unit) {
     var historySize by remember { mutableIntStateOf(-1) }
     androidx.compose.runtime.LaunchedEffect(Unit) { historySize = c.adHistory.size() }
     var confirm by remember { mutableStateOf(false) }
-    SubScreen("تنظیمات", onBack, snackbar) {
+    SubScreen("تنظیمات", onBack, snackbar, com.careear.analyzer.ui.common.HelpTopics.settings) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("ظاهر", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 8.dp))
             com.careear.analyzer.ui.profile.ThemePicker()
@@ -141,7 +142,7 @@ fun SourcesScreen(onBack: () -> Unit) {
     val channels by c.sourceSettings.channels.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    SubScreen("منابع جستجو", onBack, snackbar) {
+    SubScreen("منابع جستجو", onBack, snackbar, com.careear.analyzer.ui.common.HelpTopics.sources) {
         listOf(SiteKind.Public, SiteKind.Freelance).forEach { kind ->
             Group(kind.label, note = if (kind == SiteKind.Freelance) "پروژه‌ها هم مثل آگهی‌ها در تب خودشان می‌آیند و برای جستجوهای تحت نظر اعلان می‌شوند." else null) {
                 JobSites.publicSources.filter { it.kind == kind }.forEachIndexed { i, site ->

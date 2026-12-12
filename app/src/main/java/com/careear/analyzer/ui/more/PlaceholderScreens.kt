@@ -30,6 +30,7 @@ private fun ComingSoon(title: String, icon: ImageVector, body: String, onBack: (
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "بازگشت")
                 }
             },
+            actions = { com.careear.analyzer.ui.common.HelpButton(com.careear.analyzer.ui.common.HelpTopics.about) },
         )
     }) { padding ->
         EmptyState(icon = icon, title = "به‌زودی", body = body, modifier = Modifier.padding(padding).fillMaxSize())

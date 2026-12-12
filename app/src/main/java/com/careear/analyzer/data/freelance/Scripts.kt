@@ -19,6 +19,14 @@ object FreelanceScripts {
           if (!h1 || !main) return JSON.stringify({ challenge: false, pending: true });
           var ls = lines(main);
           var p = { skills: [], competitors: [] };
+          // Avatars by user name (their alt text): the original file, not Next's resized copy.
+          var photos = {};
+          main.ownerDocument.querySelectorAll('main img[alt]').forEach(function (im) {
+            var s = im.getAttribute('src') || im.currentSrc || '';
+            var m = s.match(/[?&]url=([^&]+)/);
+            var u = m ? decodeURIComponent(m[1]) : s;
+            if (u && u.indexOf('http') === 0 && im.alt) photos[im.alt.trim()] = u;
+          });
           if (ls[0] && ls[0].length < 14) p.status = ls[0];
           var tl = idx(ls, /زمان باقی‌?مانده برای ارسال پیشنهاد/);
           if (tl > 0) { p.timeLeft = ls[tl - 1]; p.category = ls[tl - 2]; }
@@ -32,6 +40,7 @@ object FreelanceScripts {
           if (ei >= 0) p.employer = ls[ei].replace(/\s*کارفرما(ی)? این پروژه است\.?/, '').trim();
           var a = main.querySelector('a[href^="/profile/"]');
           if (a) p.employerUrl = 'https://ponisha.ir' + a.getAttribute('href');
+          if (p.employer && photos[p.employer]) p.employerPhoto = photos[p.employer];
           var ci = idx(ls, /پیشنهاد ارسال کرده‌?اند/);
           if (ci >= 0) {
             var end = idx(ls, /^موارد بیشتر|^آخرین پروژه/, ci + 1); if (end < 0) end = ls.length;
@@ -40,7 +49,8 @@ object FreelanceScripts {
               var j = i - 1, rc = null, r = null;
               if (/امتیاز/.test(ls[j])) { rc = num(ls[j]); j--; }
               if (/^\d+(\.\d+)?$/.test(ls[j])) { r = parseFloat(ls[j]); j--; }
-              p.competitors.push({ name: ls[j], rating: r, ratingCount: rc, days: num(ls[i]), ago: /پیش/.test(ls[i + 2] || '') ? ls[i + 2] : null });
+              p.competitors.push({ name: ls[j], rating: r, ratingCount: rc, days: num(ls[i]), ago: /پیش/.test(ls[i + 2] || '') ? ls[i + 2] : null,
+                photo: photos[ls[j]] || null, profileUrl: 'https://ponisha.ir/profile/' + encodeURIComponent(ls[j]) });
             }
           }
           var facts = [];

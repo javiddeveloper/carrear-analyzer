@@ -37,8 +37,12 @@ interface JobSiteAdapter {
  * A source read over plain HTTP instead of a page in the WebView (e.g. Telegram's public
  * channel pages, which need several requests per search).
  */
-interface DirectSiteAdapter {
+interface DirectSiteAdapter : DirectDetailAdapter {
     suspend fun searchDirect(query: String, page: Int): JobPage
+}
+
+/** Reads an ad's details from the site's own API instead of its page. */
+interface DirectDetailAdapter {
     suspend fun detailDirect(job: JobPosting): JobDetail
 }
 

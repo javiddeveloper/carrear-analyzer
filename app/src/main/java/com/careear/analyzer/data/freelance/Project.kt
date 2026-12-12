@@ -26,6 +26,7 @@ data class ProjectInfo(
     val skills: List<String> = emptyList(),
     val employer: String? = null,
     val employerUrl: String? = null,
+    val employerPhoto: String? = null,
     /** e.g. «کارفرمای جدید». */
     val employerNote: String? = null,
     val bids: Int? = null,
@@ -44,7 +45,15 @@ data class ProjectInfo(
 
 /** Another freelancer's bid on the same project. */
 @Serializable
-data class Competitor(val name: String, val rating: Float? = null, val ratingCount: Int? = null, val days: Int? = null, val ago: String? = null)
+data class Competitor(
+    val name: String,
+    val rating: Float? = null,
+    val ratingCount: Int? = null,
+    val days: Int? = null,
+    val ago: String? = null,
+    val photo: String? = null,
+    val profileUrl: String? = null,
+)
 
 /** What freelancers say about an employer. */
 @Serializable

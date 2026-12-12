@@ -84,6 +84,8 @@ dependencies {
     implementation(libs.jsoup)
     implementation(libs.pdfbox.android)
     testImplementation(libs.junit)
+    // org.json is part of Android; plain unit tests need a real copy.
+    testImplementation("org.json:json:20240303")
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))

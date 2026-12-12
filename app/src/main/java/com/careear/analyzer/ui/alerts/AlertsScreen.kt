@@ -90,6 +90,7 @@ fun AlertsScreen(onBack: () -> Unit, onOpenCompany: (com.careear.analyzer.data.c
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "بازگشت") }
                 },
+                actions = { com.careear.analyzer.ui.common.HelpButton(com.careear.analyzer.ui.common.HelpTopics.alerts) },
             )
         },
     ) { padding ->
@@ -259,6 +260,7 @@ fun FollowedCompaniesScreen(onBack: () -> Unit, onOpenCompany: (com.careear.anal
             TopAppBar(
                 title = { Text("شرکت‌های دنبال‌شده", fontWeight = FontWeight.Bold) },
                 navigationIcon = { androidx.compose.material3.IconButton(onClick = onBack) { androidx.compose.material3.Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") } },
+                actions = { com.careear.analyzer.ui.common.HelpButton(com.careear.analyzer.ui.common.HelpTopics.followed) },
             )
         },
     ) { padding ->

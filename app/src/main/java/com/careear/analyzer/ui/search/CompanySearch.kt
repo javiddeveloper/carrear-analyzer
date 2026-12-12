@@ -150,6 +150,7 @@ fun CompanyScreen(hit: CompanyHit, onBack: () -> Unit, onOpenJob: (JobPosting) -
             title = { com.careear.analyzer.ui.common.CollapsedTitle(header.collapsed, hit.name) },
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") } },
             actions = {
+                com.careear.analyzer.ui.common.HelpButton(com.careear.analyzer.ui.common.HelpTopics.company(page.name))
                 // Collapsed: following stays one tap away.
                 androidx.compose.animation.AnimatedVisibility(header.collapsed, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
                     IconButton(onClick = toggleFollow) {

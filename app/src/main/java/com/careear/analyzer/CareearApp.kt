@@ -99,7 +99,7 @@ class AppContainer(private val app: Application) {
             com.careear.analyzer.data.adapter.sources.DivarAdapter(),
             telegram,
             com.careear.analyzer.data.adapter.sources.PonishaAdapter(),
-            com.careear.analyzer.data.adapter.sources.KarlancerAdapter(),
+            com.careear.analyzer.data.adapter.sources.KarlancerAdapter(http),
         ),
         onSeen = { adHistory.record(it) },
     )
@@ -122,6 +122,7 @@ class AppContainer(private val app: Application) {
     val freelance by lazy {
         com.careear.analyzer.data.freelance.FreelanceRepository(loader, cache, jobRepository, aiClient, com.careear.analyzer.data.freelance.BidStore(app))
     }
+    val records by lazy { com.careear.analyzer.data.records.RecordsRepository(http, cache, loader, aiClient) }
     val resumeTailor by lazy { com.careear.analyzer.data.resume.ResumeTailor(app, aiClient) }
     val analysisRunner = com.careear.analyzer.data.analysis.AnalysisRunner(
         jobRepository, reviewRepository, resumeStore, analysisRepository, aiSettings,

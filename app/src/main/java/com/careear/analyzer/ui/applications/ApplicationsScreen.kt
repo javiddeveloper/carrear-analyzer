@@ -124,6 +124,7 @@ fun ApplicationsScreen(
                 }
             },
             actions = {
+                com.careear.analyzer.ui.common.HelpButton(com.careear.analyzer.ui.common.HelpTopics.applications(kind == 1))
                 if (kind == 0 && shown.isNotEmpty()) SortButton(ApplicationSort.entries.map { it to it.label }, sort, { sort = it })
                 if (refreshing) CircularProgressIndicator(Modifier.padding(end = 16.dp).size(22.dp), strokeWidth = 2.dp)
                 else if (signedIn.isNotEmpty()) IconButton(onClick = vm::refresh) { Icon(Icons.Outlined.Refresh, "بررسی دوباره") }

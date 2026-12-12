@@ -209,6 +209,7 @@ fun JobDetailScreen(
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "بازگشت") }
                 },
                 actions = {
+                    com.careear.analyzer.ui.common.HelpButton(com.careear.analyzer.ui.common.HelpTopics.jobDetail(page.name, freelance))
                     // Same as pull-to-refresh, for people who don't swipe.
                     val isSaved = savedJobs.any { it.key == vm.job.key }
                     IconToggleButton(checked = isSaved, onCheckedChange = { shelf.toggleSaved(vm.job) }) {

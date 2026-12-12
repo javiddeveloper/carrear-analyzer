@@ -93,6 +93,7 @@ fun ResumeScreen(
                 title = { Text("رزومهٔ من", fontWeight = FontWeight.Bold) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") } },
                 actions = {
+                    com.careear.analyzer.ui.common.HelpButton(com.careear.analyzer.ui.common.HelpTopics.resume)
                     if (resume != null) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Outlined.Delete, "حذف رزومه") }
                 },
             )

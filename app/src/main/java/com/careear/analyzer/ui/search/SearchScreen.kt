@@ -322,6 +322,7 @@ fun SearchScreen(
                         )
                     }
                 }
+                com.careear.analyzer.ui.common.HelpButton(com.careear.analyzer.ui.common.HelpTopics.search(state.submittedQuery != null))
             }
 
             Spacer(Modifier.height(6.dp))
@@ -647,6 +648,7 @@ fun SavedJobsScreen(onBack: () -> Unit, onOpenJob: (JobPosting) -> Unit) {
             TopAppBar(
                 title = { Text("آگهی‌های نشان‌شده", fontWeight = FontWeight.Bold) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") } },
+                actions = { com.careear.analyzer.ui.common.HelpButton(com.careear.analyzer.ui.common.HelpTopics.saved) },
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -692,7 +694,7 @@ fun RecentJobsScreen(onBack: () -> Unit, onOpenJob: (JobPosting) -> Unit) {
             TopAppBar(
                 title = { Text("اخیراً دیده‌شده", fontWeight = FontWeight.Bold) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") } },
-                actions = { if (jobs.isNotEmpty()) androidx.compose.material3.TextButton(onClick = { askClear = true }) { Text("پاک کردن") } },
+                actions = { com.careear.analyzer.ui.common.HelpButton(com.careear.analyzer.ui.common.HelpTopics.recent); if (jobs.isNotEmpty()) androidx.compose.material3.TextButton(onClick = { askClear = true }) { Text("پاک کردن") } },
             )
         },
     ) { padding ->
@@ -738,7 +740,7 @@ fun HiddenJobsScreen(onBack: () -> Unit, onOpenJob: (JobPosting) -> Unit) {
             TopAppBar(
                 title = { Text("آگهی‌های پنهان", fontWeight = FontWeight.Bold) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") } },
-                actions = { if (keys.isNotEmpty()) androidx.compose.material3.TextButton(onClick = { askAll = true }) { Text("برگرداندن همه") } },
+                actions = { com.careear.analyzer.ui.common.HelpButton(com.careear.analyzer.ui.common.HelpTopics.hidden); if (keys.isNotEmpty()) androidx.compose.material3.TextButton(onClick = { askAll = true }) { Text("برگرداندن همه") } },
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },

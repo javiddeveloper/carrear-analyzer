@@ -16,10 +16,11 @@ class HttpClient(
         .readTimeout(30, TimeUnit.SECONDS)
         .build(),
 ) {
-    suspend fun get(url: String): String = withContext(Dispatchers.IO) {
+    suspend fun get(url: String, headers: Map<String, String> = emptyMap()): String = withContext(Dispatchers.IO) {
         val request = Request.Builder().url(url)
             .header("User-Agent", "Mozilla/5.0 (Linux; Android) CareearAnalyzer")
             .header("Accept-Language", "fa-IR,fa;q=0.9")
+            .apply { headers.forEach { (k, v) -> header(k, v) } }
             .build()
         client.newCall(request).execute().use { res ->
             if (!res.isSuccessful) throw IOException("HTTP ${res.code}")

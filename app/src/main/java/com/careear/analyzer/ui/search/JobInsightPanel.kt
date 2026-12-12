@@ -1,5 +1,8 @@
 package com.careear.analyzer.ui.search
 
+import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.outlined.AccountBalance
+import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
@@ -359,7 +362,8 @@ internal fun EmployerCard(
                     }
                 }
             }
-            // Where to check it yourself. Official registers need a search by name: it's copied first.
+            // Official registers open in a sheet inside the app, read from their own APIs.
+            var records by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<com.careear.analyzer.data.records.RecordKind?>(null) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (c != null && onOpenCompany != null) AssistChip(
                     onClick = { onOpenCompany(c.hit) }, label = { Text("صفحهٔ شرکت") },
@@ -373,9 +377,12 @@ internal fun EmployerCard(
                     AssistChip(onClick = { openInCustomTab(context, url) }, label = { Text("سایت شرکت") },
                         leadingIcon = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(AssistChipDefaults.IconSize)) })
                 }
-                AssistChip(onClick = { lookUp(context, companyName, "https://www.rrk.ir/") }, label = { Text("روزنامهٔ رسمی") })
-                AssistChip(onClick = { lookUp(context, companyName, "https://www.codal.ir/") }, label = { Text("کدال") })
+                AssistChip(onClick = { records = com.careear.analyzer.data.records.RecordKind.Gazette }, label = { Text("روزنامهٔ رسمی") },
+                    leadingIcon = { Icon(Icons.Outlined.Gavel, null, Modifier.size(AssistChipDefaults.IconSize)) })
+                AssistChip(onClick = { records = com.careear.analyzer.data.records.RecordKind.Codal }, label = { Text("کدال") },
+                    leadingIcon = { Icon(Icons.Outlined.AccountBalance, null, Modifier.size(AssistChipDefaults.IconSize)) })
             }
+            records?.let { k -> com.careear.analyzer.ui.records.RecordsSheet(k, companyName, onDismiss = { records = null }) }
         }
     }
 }
@@ -385,13 +392,6 @@ private fun responseHint(score: Float) = when {
     score >= 3.4f -> "بیشتر رزومه‌ها را بررسی می‌کند"
     score >= 2.5f -> "خیلی از رزومه‌ها بی‌جواب می‌مانند"
     else -> "بیشتر رزومه‌ها بی‌جواب می‌مانند"
-}
-
-private fun lookUp(context: android.content.Context, name: String, url: String) {
-    val clip = context.getSystemService(android.content.ClipboardManager::class.java)
-    clip?.setPrimaryClip(android.content.ClipData.newPlainText("نام شرکت", name.substringBefore('|').trim()))
-    android.widget.Toast.makeText(context, "نام شرکت کپی شد؛ در جستجوی سایت بچسبانید", android.widget.Toast.LENGTH_SHORT).show()
-    openInCustomTab(context, url)
 }
 
 @Composable

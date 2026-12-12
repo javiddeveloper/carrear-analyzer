@@ -1,5 +1,6 @@
 package com.careear.analyzer.ui.freelance
 
+import androidx.compose.foundation.clickable
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.webkit.CookieManager
@@ -144,6 +145,7 @@ fun EmployerTab(project: ProjectInfo?, loading: Boolean, listState: LazyListStat
                     val (e, busy) = employer
                     Title("کارفرما", e?.lastActive?.let { "آخرین فعالیت $it" })
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        com.careear.analyzer.ui.common.CompanyLogo(project.employerPhoto, e?.name ?: project.employer, size = 48.dp)
                         Text(
                             e?.score?.let(::fa1) ?: "–", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
                             color = e?.score?.let { AppTheme.rating.forRating(it) } ?: MaterialTheme.colorScheme.onSurfaceVariant,
@@ -195,13 +197,7 @@ fun EmployerTab(project: ProjectInfo?, loading: Boolean, listState: LazyListStat
                         if (days.isNotEmpty()) Dot(ChartColors.info, "زمان تحویل: ${fa(days.first())} تا ${fa(days.last())} روز؛ میانه ${fa(days[days.size / 2])} روز")
                         if (rated.isNotEmpty()) Dot(ChartColors.info, "${fa(rated.size)} نفر امتیاز دارند؛ میانگین ★ ${fa1(rated.average().toFloat())}")
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                        comp.take(10).forEach { x ->
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(x.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                x.rating?.let { Text("★ ${fa1(it)}" + (x.ratingCount?.let { n -> " (${fa(n)})" } ?: ""), style = MaterialTheme.typography.labelMedium, color = AppTheme.rating.forRating(it)) }
-                                x.days?.let { Text("${fa(it)} روز", style = MaterialTheme.typography.labelMedium) }
-                            }
-                        }
+                        comp.take(15).forEach { x -> CompetitorRow(x) }
                     }
                 }
             }
@@ -371,6 +367,34 @@ private fun StatusRow(r: BidRecord) {
                 }
             }
             Text("وضعیت پروژه در پس‌زمینه بررسی می‌شود و اگر بسته شد یا مهلتش رو به پایان بود خبر می‌دهیم.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** One competing bid: photo, name, rating and delivery time; opens the freelancer's profile. */
+@Composable
+private fun CompetitorRow(x: com.careear.analyzer.data.freelance.Competitor) {
+    val context = LocalContext.current
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(MaterialTheme.shapes.small)
+            .then(if (x.profileUrl != null) Modifier.clickable(onClickLabel = "دیدن نمایهٔ ${x.name}") { com.careear.analyzer.ui.openInCustomTab(context, x.profileUrl) } else Modifier)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        com.careear.analyzer.ui.common.CompanyLogo(x.photo, x.name, size = 40.dp)
+        Column(Modifier.weight(1f)) {
+            Text(x.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                x.rating?.let { "★ ${fa1(it)}" + (x.ratingCount?.let { n -> " از ${fa(n)} نظر" } ?: "") } ?: "هنوز امتیازی ندارد",
+                style = MaterialTheme.typography.labelSmall,
+                color = x.rating?.let { AppTheme.rating.forRating(it) } ?: MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        x.days?.let {
+            Column(horizontalAlignment = Alignment.End) {
+                Text("${fa(it)} روز", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                x.ago?.let { a -> Text(PersianText.toPersianDigits(a), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
+            }
         }
     }
 }
