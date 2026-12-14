@@ -22,5 +22,9 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- «پنهان کن» / «نشان کن» on an ad's notification. -->
+        <receiver
+            android:name=".work.JobActionReceiver"
+            android:exported="false" />
     </application>
 </manifest>

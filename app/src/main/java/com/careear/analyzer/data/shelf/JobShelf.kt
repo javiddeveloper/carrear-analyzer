@@ -103,6 +103,11 @@ class JobShelf(context: Context) {
         write("saved", jobsSerializer, _saved.value)
     }
 
+    /** Saves [job] if it isn't saved yet; never takes a mark away (a notification button can be tapped twice). */
+    fun save(job: JobPosting) {
+        if (!isSaved(job)) toggleSaved(job)
+    }
+
     fun hide(job: JobPosting) {
         setHidden(_hidden.value + job.key)
         setHiddenJobs((listOf(job) + _hiddenJobs.value.filterNot { it.key == job.key }).take(MAX_HIDDEN_JOBS))

@@ -104,6 +104,7 @@ object CompanyAlerts {
             title = "آگهی تازه از ${company.name}",
             text = listOfNotNull(job.title, job.details.firstOrNull()).joinToString("، "),
             intent = open,
+            job = job,
         )
     }
 
@@ -121,7 +122,7 @@ object CompanyAlerts {
         )
     }
 
-    private fun post(context: Context, key: String, title: String, text: String, intent: Intent) {
+    private fun post(context: Context, key: String, title: String, text: String, intent: Intent, job: JobPosting? = null) {
         val n = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_job)
             .setContentTitle(title)
@@ -130,6 +131,7 @@ object CompanyAlerts {
             .setContentIntent(PendingIntent.getActivity(context, key.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
             .setAutoCancel(true)
             .setGroup(CHANNEL_ID)
+            .apply { if (job != null) JobActionReceiver.actions(context, job, key.hashCode(), null).forEach(::addAction) }
             .build()
         runCatching { NotificationManagerCompat.from(context).notify(key.hashCode(), n) }
     }

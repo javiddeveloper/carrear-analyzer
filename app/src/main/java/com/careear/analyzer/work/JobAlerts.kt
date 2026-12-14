@@ -107,6 +107,7 @@ object JobAlerts {
                 .setGroup(group)
                 .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_SUMMARY)
                 .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
+                .apply { JobActionReceiver.actions(context, j, key.hashCode(), group).forEach(::addAction) }
                 .build()
             @Suppress("MissingPermission") // checked by canNotify
             nm.notify(key.hashCode(), n)
