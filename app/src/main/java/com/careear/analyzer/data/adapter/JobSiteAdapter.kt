@@ -25,6 +25,9 @@ interface JobSiteAdapter {
 
     val extractionScript: String
 
+    /** The script for results page [page]; the same script for every page unless a site needs to know. */
+    fun extractionScript(page: Int): String = extractionScript
+
     fun adapt(rawJson: String): JobPage
 
     /** Script run on an ad's page ([JobPosting.url]). */

@@ -34,7 +34,7 @@ class JobRepository(
         val adapter = adapters[siteId] ?: error("No adapter for $siteId")
         return cache.cachedThenFresh(searchKey(siteId, query, page), JobPage.serializer()) {
             (if (adapter is com.careear.analyzer.data.adapter.DirectSiteAdapter) adapter.searchDirect(query, page)
-            else adapter.adapt(loader.extract(adapter.site, adapter.searchUrl(query, page), adapter.extractionScript)))
+            else adapter.adapt(loader.extract(adapter.site, adapter.searchUrl(query, page), adapter.extractionScript(page))))
                 .also { runCatching { onSeen(it.jobs) } }
         }
     }
@@ -46,7 +46,7 @@ class JobRepository(
     suspend fun fetchFirstPage(siteId: String, query: String): JobPage {
         val adapter = adapters[siteId] ?: error("No adapter for $siteId")
         val page = if (adapter is com.careear.analyzer.data.adapter.DirectSiteAdapter) adapter.searchDirect(query, 1)
-        else adapter.adapt(loader.extract(adapter.site, adapter.searchUrl(query, 1), adapter.extractionScript, interactive = false))
+        else adapter.adapt(loader.extract(adapter.site, adapter.searchUrl(query, 1), adapter.extractionScript(1), interactive = false))
         return page.also { cache.put(searchKey(siteId, query, 1), JobPage.serializer(), it); runCatching { onSeen(it.jobs) } }
     }
 

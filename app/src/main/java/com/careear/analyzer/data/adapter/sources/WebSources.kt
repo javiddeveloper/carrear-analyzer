@@ -65,30 +65,50 @@ private val PROJECT_JSON = kotlinx.serialization.json.Json { ignoreUnknownKeys =
 
 private const val TXT = "function txt(el) { return el ? el.textContent.replace(/\\s+/g, ' ').trim() : ''; }"
 
-/** Divar's job category, nationwide; the city is in each card's last line. One page (it scrolls endlessly). */
+/**
+ * Divar's job category, nationwide; the city is in each card's last line. The page shows 10 ads and
+ * loads more as it is scrolled: the script scrolls it until it holds the requested page (of
+ * [PAGE_SIZE]) or nothing more comes, keeping the cards it saw (the list drops far-off ones).
+ */
 class DivarAdapter : CardSourceAdapter() {
     override val site = JobSites.DIVAR
     override fun searchUrl(query: String, page: Int) = "https://divar.ir/s/iran/jobs?q=${Uri.encode(query.trim())}"
-    override val extractionScript = """
+    override val extractionScript get() = extractionScript(1)
+    override fun extractionScript(page: Int) = """
         (function () {
           $TXT
-          var cards = document.querySelectorAll('a.kt-post-card__action'), items = [];
+          var PAGE = $page, SIZE = $PAGE_SIZE;
+          var st = window.__careearDivar || (window.__careearDivar = { seen: {}, list: [], last: 0, still: 0 });
+          var cards = document.querySelectorAll('a.kt-post-card__action');
           for (var i = 0; i < cards.length; i++) {
             var a = cards[i], href = a.getAttribute('href') || '';
-            var id = href.split('/').pop();
+            var id = href.split('?')[0].split('/').pop();
+            if (!id || st.seen[id]) continue;
+            st.seen[id] = true;
             var bottom = txt(a.querySelector('.kt-post-card__bottom-description'));
             var parts = bottom.split(' در ');
             var details = [];
             a.querySelectorAll('.kt-post-card__description').forEach(function (d) { details.push(txt(d)); });
             if (parts[1]) details.unshift(parts.slice(1).join(' در '));
-            items.push({ id: id, title: txt(a.querySelector('.kt-post-card__title')), company: '',
-              details: details, posted: parts[0], url: 'https://divar.ir' + href,
+            st.list.push({ id: id, title: txt(a.querySelector('.kt-post-card__title')), company: '',
+              details: details, posted: parts[0], url: 'https://divar.ir' + href.split('?')[0],
               logo: (a.querySelector('img') || {}).src || '' });
           }
           var empty = /نتیجه‌ای|یافت نشد/.test(document.body.innerText.slice(0, 4000));
-          return JSON.stringify({ challenge: false, pending: !items.length && !empty, hasNext: false, items: items });
+          var want = PAGE * SIZE;
+          st.still = st.list.length > st.last ? 0 : st.still + 1;
+          st.last = st.list.length;
+          // Done: the page is full, the search found nothing, or scrolling brought nothing for ~5 s.
+          var done = st.list.length >= want || empty || (st.list.length > 0 && st.still >= 8);
+          if (!done && st.list.length > 0) window.scrollTo(0, document.documentElement.scrollHeight);
+          return JSON.stringify({ challenge: false, pending: !done, hasNext: st.list.length >= want,
+            items: st.list.slice((PAGE - 1) * SIZE, want) });
         })()
     """.trimIndent()
+
+    companion object {
+        const val PAGE_SIZE = 20
+    }
 
     /** Divar ad pages: a facts table, label/value rows and the description. */
     override val detailScript = """
