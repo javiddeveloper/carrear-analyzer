@@ -53,6 +53,8 @@ class TelegramAdapter(private val http: HttpClient, private val channels: () -> 
         if (list.isNotEmpty() && results.all { it.isFailure }) throw java.io.IOException("تلگرام در دسترس نیست؛ اگر فیلترشکن خاموش است روشنش کنید و دوباره امتحان کنید.")
         val posts = results.flatMap { it.getOrDefault(emptyList()) }
             .filter { now - it.time < MAX_AGE_DAYS * DAY }
+            // Telegram's search also matches the channel's own footer («…با شماره موبایل زیر تماس…»).
+            .filter { matches(it.text, query) }
             .sortedByDescending { it.time }
         posts.forEach { texts[it.id] = it.text to it.time }
         JobPage(posts.map { it.toJob(now) }, hasNextPage = false)
@@ -119,6 +121,25 @@ class TelegramAdapter(private val http: HttpClient, private val channels: () -> 
     }
 
     companion object {
+        /** A channel's footer under every post: how to apply, how to join. */
+        private val FOOTER = Regex("""تماس حاصل|رزومه خود را|عضو کانال|به کانال|واتس[‌ ]?اپ زیر|شماره[‌ ]?(?:های)? زیر""")
+        /** Phrases and handles that name a way to get in touch, not the job. */
+        private val CONTACT = Regex("""شماره(?:\s+(?:موبایل|تماس|همراه|تلفن))?|تلفن\s+همراه|موبایل\s*:|https?://\S+|@\w+|[0۰]?[9۹][0-9۰-۹]{9}""")
+
+        private fun norm(t: String) = t.replace('ي', 'ی').replace('ك', 'ک').replace('\u200c', ' ').lowercase()
+
+        /**
+         * Whether every word of [query] is in the post itself: its footer lines and contact phrases
+         * («شماره موبایل», phone numbers, links) don't count.
+         */
+        fun matches(text: String, query: String): Boolean {
+            val words = norm(query).split(Regex("\\s+")).filter { it.isNotBlank() }
+            if (words.isEmpty()) return true
+            val body = text.lines().filterNot { FOOTER.containsMatchIn(it) }.joinToString("\n").replace(CONTACT, " ")
+            val b = norm(body)
+            return words.all { b.contains(it) }
+        }
+
         private val JOBBY = Regex("""استخدام|همکاری|رزومه|حقوق|موقعیت شغلی|نیازمند|hiring|job""", RegexOption.IGNORE_CASE)
         const val MAX_AGE_DAYS = 45
         const val DAY = 24 * 60 * 60 * 1000L
