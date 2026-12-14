@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-11
+updated: 2026-12-14
 tags: [gf]
 ---
 # alerts
@@ -27,3 +27,7 @@ tags: [gf]
 - اجرای دستی با `run -f` را WorkManager برای کار دوره‌ای قبل از موعد رد می‌کند («being executed before schedule»)؛ برای تست منتظر موعد بمانید.
 - اجرای دستی: `adb shell cmd jobscheduler run -f -n androidx.work.systemjobscheduler com.careear.analyzer <jobId>` (آی‌دی از `dumpsys jobscheduler`).
 - در تست ۲۰۲۶-۱۲-۱۱ در حالت kill سر موعد اجرا شد و اعلان «۳ آگهی جدید» آمد.
+
+## تغییرات 2026-12-14
+- `work/JobActionReceiver.kt` — دکمه‌های «پنهان کن» / «نشان کن» روی اعلان هر آگهی تازه (و «آگهی تازه از …» شرکت دنبال‌شده). `JobShelf.hide` / `JobShelf.save`، `WatchStore.markOpened`، بستن اعلان و خلاصهٔ گروه وقتی خالی شد. receiver در manifest با `exported=false`.
+- اجرای دستی بررسی: `adb shell cmd jobscheduler run -f -n androidx.work.systemjobscheduler com.careear.analyzer <id>`؛ بعد از نصب تازه اول اپ را یک بار باز کنید.

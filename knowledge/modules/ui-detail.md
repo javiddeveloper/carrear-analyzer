@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-12
+updated: 2026-12-14
 tags: [gf]
 ---
 # ui-detail
@@ -20,3 +20,7 @@ tags: [gf]
 ## تغییرات 2026-12-12
 - `DetailPage`: آگهی، دربارهٔ شرکت (`AboutRow`)، تحلیل (اگر ذخیره شده؛ `ReportTabs`)، تجربه‌ها؛ تب انتخابی ماندگار.
 - سربرگ جمع‌شونده مشترک، MetaPill سایت و زمان، نشانک در نوار بالا، «تحلیل مجدد» با تأیید.
+
+## تغییرات 2026-12-14
+- تب «ارسال‌ها» (`DetailPage.History`، `ui/detail/SendHistoryTab.kt`) فقط وقتی چیزی فرستاده شده: وضعیت سایت، مبلغ/روز/متن پیشنهاد، و رزومهٔ همان لحظه (عنوان، دسته، پروفایل، متن کامل).
+- داده: `data/sent/SendLog.kt` (فایل `files/sent/sends.json`، حداکثر ۳۰۰، رزومه بدون review) و `SendHistory.of` که لاگ، درخواست سایت (`JobInsightsRepository.applicationsFor`) و `BidRecord` را یکی می‌کند. `AppContainer.recordSend` در `onSent` پیشنهاد و در `ApplicationRepository.onNew` صدا می‌شود.

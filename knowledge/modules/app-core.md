@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-11
+updated: 2026-12-14
 tags: [gf]
 ---
 # app-core
@@ -29,3 +29,8 @@ tags: [gf]
 - `adb bugreport` اجرا نشود: zip ده‌مگابایتی در ریشهٔ پروژه می‌سازد.
 - اجرای اول بعد از نصب روی امولاتور پر ممکن است ANR «failed to complete startup» بدهد (کندی امولاتور، نه کد).
 - `am kill` پروسه را نمی‌کشد؛ برای تست حالت kill از `adb shell run-as com.careear.analyzer kill <pid>` استفاده کن.
+
+## تغییرات 2026-12-14
+- `MainActivity` فقط عمودی (`android:screenOrientation="portrait"`).
+- `AppContainer`: `sendLog`، `recordSend(job, kind, …)`؛ `applications` با `onNew` برای ثبت درخواست‌های تازه.
+- versionCode دستی برای نصب محلی: این شاخه ۱۶۰+ (۱۶۵ آخرین)؛ جلسهٔ دیگر بازهٔ خودش را دارد.

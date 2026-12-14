@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-12
+updated: 2026-12-14
 tags: [gf]
 ---
 # ai-analysis
@@ -29,3 +29,8 @@ tags: [gf]
 ## تغییرات 2026-12-12
 - `data/analysis/AnalysisRunner.kt`: اجرای مشترک تحلیل (`run`, `readReviews`) و صف گروهی (`batch`, `enqueue`, `cancelBatch`).
 - گزارش به‌صورت تب (`ReportTabs`, `ReportTab`)؛ `BatchCard` بالای تب تحلیل‌ها؛ `JobAnalysisRoute(rerun)`.
+
+## تغییرات 2026-12-14
+- `data/analysis/AnalysisText.kt` — گزارش به متن ساده: `of` (کل) و `part(Part)` برای هر زبانه (خلاصه، نیازمندی‌ها، قوت و کمبود، شرکت، تجربه‌ها، مصاحبه)؛ بخش خالی حذف می‌شود.
+- صفحهٔ گزارش: دکمهٔ کپی، «⋮ ← حذف تحلیل»، «اشتراک «…»» بالای هر زبانه (share sheet). فهرست تحلیل‌ها: نگه داشتن انگشت ← کپی / حذف. حذف با `AnalysisStore.remove`.
+- پرامپت‌ها پایگاه دانش کاربر را دارند؛ نگاه کنید به [knowledge-base](knowledge-base.md).
