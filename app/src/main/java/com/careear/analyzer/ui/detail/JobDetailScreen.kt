@@ -173,9 +173,12 @@ fun JobDetailScreen(
     // better than a résumé, and there is no company to look up.
     val divar = vm.site.id == com.careear.analyzer.data.JobSites.DIVAR.id
     val bidding = freelance || divar
-    val pages = if (freelance) listOf(DetailPage.Ad, DetailPage.Employer, DetailPage.Bid)
-    else if (divar) listOfNotNull(DetailPage.Ad, DetailPage.Bid, DetailPage.Resume, DetailPage.Analysis.takeIf { savedAnalysis != null })
-    else listOfNotNull(DetailPage.Ad, DetailPage.Resume, DetailPage.Company, DetailPage.Analysis.takeIf { savedAnalysis != null }, DetailPage.Reviews)
+    // What was sent for this ad and with which résumé; the tab shows once something was sent.
+    val sends = rememberSendHistory(vm.job)
+    val history = DetailPage.History.takeIf { sends.isNotEmpty() }
+    val pages = if (freelance) listOfNotNull(DetailPage.Ad, DetailPage.Employer, DetailPage.Bid, history)
+    else if (divar) listOfNotNull(DetailPage.Ad, DetailPage.Bid, history, DetailPage.Resume, DetailPage.Analysis.takeIf { savedAnalysis != null })
+    else listOfNotNull(DetailPage.Ad, history, DetailPage.Resume, DetailPage.Company, DetailPage.Analysis.takeIf { savedAnalysis != null }, DetailPage.Reviews)
     val container = (context.applicationContext as com.careear.analyzer.CareearApp).container
     val bids by container.freelance.bids.all.collectAsStateWithLifecycle()
     val bid = bids.firstOrNull { it.key == "${vm.job.siteId}:${vm.job.id}" }
@@ -191,6 +194,7 @@ fun JobDetailScreen(
     val adList = rememberLazyListState()
     val companyList = rememberLazyListState()
     val reviewsList = rememberLazyListState()
+    val historyList = rememberLazyListState()
 
     // The header slides away while reading; the title then moves into the top bar, never shown twice.
     val header = rememberCollapsingHeader(resetKey = page)
@@ -343,6 +347,7 @@ fun JobDetailScreen(
                         DetailPage.Analysis -> com.careear.analyzer.ui.common.PillTab(p.label, count = savedAnalysis?.analysis?.overallScore)
                         DetailPage.Reviews -> com.careear.analyzer.ui.common.PillTab(p.label, count = n.takeIf { it > 0 })
                         DetailPage.Bid -> com.careear.analyzer.ui.common.PillTab(p.label, count = bid?.draft?.fit)
+                        DetailPage.History -> com.careear.analyzer.ui.common.PillTab(p.label, count = sends.size)
                         DetailPage.Ad -> com.careear.analyzer.ui.common.PillTab(if (freelance) "پروژه" else if (divar) "آگهی" else p.label)
                         else -> com.careear.analyzer.ui.common.PillTab(p.label)
                     }
@@ -358,6 +363,7 @@ fun JobDetailScreen(
                 DetailPage.Analysis -> savedAnalysis?.let { com.careear.analyzer.ui.analysis.ReportTabs(it, emptyMap(), Modifier.fillMaxSize()) }
                 DetailPage.Reviews -> ReviewsTab(reviews, onRetry = vm::loadReviews, onRefresh = vm::refreshReviews, listState = reviewsList)
                 DetailPage.Resume -> com.careear.analyzer.ui.freelance.ResumeTailorTab(vm.job, detail.detail, resumeList)
+                DetailPage.History -> SendHistoryTab(sends, vm.site.name, historyList)
                 DetailPage.Employer -> com.careear.analyzer.ui.freelance.EmployerTab(detail.detail?.project, detail.loading, employerList)
                 DetailPage.Bid -> com.careear.analyzer.ui.freelance.BidTab(
                     vm.job, detail.detail, bidList, generate = writeBid, onGenerated = { writeBid = false }, onSend = { sending = true },
@@ -380,6 +386,7 @@ fun JobDetailScreen(
             sending = false
             bidScope.launch {
                 container.freelance.bids.update(bid.key) { it.copy(status = com.careear.analyzer.data.freelance.BidStatus.Sent, sentAt = System.currentTimeMillis(), projectStatus = detail.detail?.project?.status) }
+                container.recordSend(vm.job, com.careear.analyzer.data.sent.SendKind.Bid, bid.draft.text, bid.draft.amount, bid.draft.days)
                 container.syncAlerts()
                 snackbar.showSnackbar("پیشنهاد ثبت شد؛ وضعیت پروژه را پیگیری می‌کنیم و خبر می‌دهیم.", withDismissAction = true)
             }
@@ -854,5 +861,5 @@ private fun AboutRow(icon: ImageVector, label: String, value: String?, missing: 
 /** The ad screen's tabs; «تحلیل» only for an ad that has one. */
 enum class DetailPage(val label: String) {
     Ad("جزئیات آگهی"), Resume("رزومه"), Company("دربارهٔ شرکت"), Analysis("تحلیل"), Reviews("تجربهٔ کارکنان"),
-    Employer("کارفرما و رقبا"), Bid("پیشنهاد من"),
+    Employer("کارفرما و رقبا"), Bid("پیشنهاد من"), History("ارسال‌ها"),
 }

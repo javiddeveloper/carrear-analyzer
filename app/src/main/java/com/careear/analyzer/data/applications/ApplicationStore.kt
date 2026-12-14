@@ -33,6 +33,9 @@ class ApplicationStore(private val file: File) {
     private val _all = MutableStateFlow(sorted(saved.items))
     val all: StateFlow<List<TrackedApplication>> = _all.asStateFlow()
 
+    /** Whether [siteId] was read before: its first read only sets a baseline. */
+    fun isSynced(siteId: String) = siteId in saved.synced
+
     private val _checkedAt = MutableStateFlow(saved.checkedAt)
     /** When each site was last read successfully. */
     val checkedAt: StateFlow<Map<String, Long>> = _checkedAt.asStateFlow()

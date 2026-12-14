@@ -17,6 +17,8 @@ class ApplicationRepository(
     private val accounts: AccountStore,
     val store: ApplicationStore,
     private val sources: List<ApplicationSource> = listOf(JobinjaApplications(), JobvisionApplications()),
+    /** Told of each application that appeared since the last read (not on a site's first read). */
+    private val onNew: suspend (TrackedApplication) -> Unit = {},
 ) {
     /** Sites whose status can be tracked at all. */
     val supported: Set<String> = sources.map { it.site.id }.toSet()
@@ -51,7 +53,10 @@ class ApplicationRepository(
             }
             Log.d(TAG, "${source.site.id}: ${if (result is SiteResult.Ok) "${result.items.size} applications" else result}")
             if (result is SiteResult.Ok) {
+                val baseline = !store.isSynced(source.site.id)
+                val known = store.all.value.filter { it.siteId == source.site.id }.map { it.id }.toSet()
                 changes += store.merge(source.site.id, result.items)
+                if (!baseline) result.items.filter { it.id !in known }.forEach { runCatching { onNew(it) } }
                 _problems.update { it - source.site.id }
                 accounts.setTracking(source.site.id, true)
             } else {

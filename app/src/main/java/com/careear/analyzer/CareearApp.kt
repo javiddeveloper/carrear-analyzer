@@ -107,7 +107,32 @@ class AppContainer(private val app: Application) {
     )
 
     val applicationStore = com.careear.analyzer.data.applications.ApplicationStore(app)
-    val applications = com.careear.analyzer.data.applications.ApplicationRepository(loader, accountStore, applicationStore)
+    /** What was sent for each ad, with a copy of the résumé used. */
+    val sendLog = com.careear.analyzer.data.sent.SendLog(java.io.File(app.filesDir, "sent/sends.json"))
+
+    /** Records a send for [job] with the résumé picked for it now. */
+    suspend fun recordSend(
+        job: com.careear.analyzer.data.model.JobPosting, kind: com.careear.analyzer.data.sent.SendKind,
+        message: String = "", amount: Long = 0, days: Int = 0,
+    ) {
+        val picked = analysisRunner.resumeFor(job)
+        sendLog.record(
+            com.careear.analyzer.data.sent.SendEntry(
+                job = job, kind = kind, at = System.currentTimeMillis(), resume = picked?.resume,
+                resumeChosen = picked?.chosenForAd == true, message = message, amount = amount, days = days,
+            )
+        )
+    }
+
+    val applications = com.careear.analyzer.data.applications.ApplicationRepository(
+        loader, accountStore, applicationStore,
+        onNew = { a ->
+            val job = a.toJob()
+            if (job != null && !sendLog.has("${job.siteId}:${job.id}", com.careear.analyzer.data.sent.SendKind.Application)) {
+                recordSend(job, com.careear.analyzer.data.sent.SendKind.Application)
+            }
+        },
+    )
 
     val aiSettings = AiSettings(app)
     val resumeStore = ResumeStore(java.io.File(app.filesDir, "resume"))
