@@ -46,6 +46,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -97,6 +100,8 @@ fun AnalysesScreen(onOpen: (JobPosting) -> Unit, onOpenJob: (JobPosting) -> Unit
     // Ads are judged against the résumé; freelance projects by the bid written for them.
     var kind by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(0) }
     val bids by runner.let { (context.applicationContext as com.careear.analyzer.CareearApp).container.freelance.bids.all }.collectAsStateWithLifecycle()
+    var deleting by remember { mutableStateOf<SavedAnalysis?>(null) }
+    deleting?.let { a -> DeleteAnalysisDialog(a, onConfirm = { vm.delete(a); deleting = null }, onDismiss = { deleting = null }) }
     Scaffold(topBar = {
         TopAppBar(
             title = { Text("تحلیل‌ها", fontWeight = FontWeight.Bold) },
@@ -134,15 +139,59 @@ fun AnalysesScreen(onOpen: (JobPosting) -> Unit, onOpenJob: (JobPosting) -> Unit
                     )
                 }
             }
-            items(sort.apply(all), key = { it.key }) { a -> AnalysisRow(a, onOpenJob = { onOpenJob(a.job) }) { onOpen(a.job) } }
+            items(sort.apply(all), key = { it.key }) { a ->
+                AnalysisRow(
+                    a, onOpenJob = { onOpenJob(a.job) },
+                    onCopy = { copyAnalysis(context, a) }, onDelete = { deleting = a },
+                ) { onOpen(a.job) }
+            }
         }
         }
       }
     }
 }
 
+/** Copies [a] as plain text and says so. */
+internal fun copyAnalysis(context: android.content.Context, a: SavedAnalysis) {
+    val site = com.careear.analyzer.data.JobSites.all.firstOrNull { it.id == a.job.siteId }?.name
+    val text = com.careear.analyzer.data.analysis.AnalysisText.of(a, site)
+    context.getSystemService(android.content.ClipboardManager::class.java)
+        ?.setPrimaryClip(android.content.ClipData.newPlainText("تحلیل آگهی", text))
+    // Android 13+ shows its own clipboard notice.
+    if (android.os.Build.VERSION.SDK_INT < 33) android.widget.Toast.makeText(context, "متن تحلیل کپی شد", android.widget.Toast.LENGTH_SHORT).show()
+}
+
 @Composable
-private fun AnalysisRow(a: SavedAnalysis, onOpenJob: () -> Unit, onClick: () -> Unit) = AppCard(Modifier.fillMaxWidth(), onClick = onClick) {
+internal fun DeleteAnalysisDialog(a: SavedAnalysis, onConfirm: () -> Unit, onDismiss: () -> Unit) = AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text("تحلیل حذف شود؟") },
+    text = { Text("تحلیل «${a.job.title}» از گوشی پاک می‌شود. خود آگهی می‌ماند و هر وقت خواستید دوباره تحلیلش کنید.") },
+    confirmButton = { TextButton(onClick = onConfirm) { Text("حذف", color = MaterialTheme.colorScheme.error, maxLines = 1) } },
+    dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف", maxLines = 1) } },
+)
+
+/** Long press: copy or delete. */
+@Composable
+private fun AnalysisRow(a: SavedAnalysis, onOpenJob: () -> Unit, onCopy: () -> Unit, onDelete: () -> Unit, onClick: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        AnalysisCard(a, onOpenJob, onClick, onLongClick = { menu = true })
+        androidx.compose.material3.DropdownMenu(menu, { menu = false }) {
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Text("کپی متن تحلیل") }, leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) },
+                onClick = { menu = false; onCopy() },
+            )
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Text("حذف تحلیل", color = MaterialTheme.colorScheme.error) },
+                leadingIcon = { Icon(Icons.Outlined.Delete, null, tint = MaterialTheme.colorScheme.error) },
+                onClick = { menu = false; onDelete() },
+            )
+        }
+    }
+}
+
+@Composable
+private fun AnalysisCard(a: SavedAnalysis, onOpenJob: () -> Unit, onClick: () -> Unit, onLongClick: () -> Unit) = AppCard(Modifier.fillMaxWidth(), onClick = onClick, onLongClick = onLongClick) {
     val b = a.analysis.breakdown
     val parts = b?.let {
         listOf(
@@ -219,6 +268,8 @@ fun JobAnalysisScreen(
     val fullTexts by vm.fullTexts.collectAsStateWithLifecycle()
     var askConsent by remember { mutableStateOf(false) }
     var askRerun by remember { mutableStateOf(false) }
+    var askDelete by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
     val start = { if (ai.consented) vm.run() else askConsent = true }
 
     // The report's header slides away while reading; the ad's title then shows in the top bar.
@@ -234,6 +285,20 @@ fun JobAnalysisScreen(
             actions = {
                 com.careear.analyzer.ui.common.HelpButton(com.careear.analyzer.ui.common.HelpTopics.analysisReport)
                 if (saved != null && step == null && resume?.profile != null) IconButton(onClick = { askRerun = true }) { Icon(Icons.Outlined.Refresh, "تحلیل دوباره") }
+                if (inReport) {
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    IconButton(onClick = { saved?.let { copyAnalysis(ctx, it) } }) { Icon(Icons.Outlined.ContentCopy, "کپی متن تحلیل") }
+                    Box {
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "بیشتر") }
+                        androidx.compose.material3.DropdownMenu(menu, { menu = false }) {
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text("حذف تحلیل", color = MaterialTheme.colorScheme.error) },
+                                leadingIcon = { Icon(Icons.Outlined.Delete, null, tint = MaterialTheme.colorScheme.error) },
+                                onClick = { menu = false; askDelete = true },
+                            )
+                        }
+                    }
+                }
             },
         )
     }) { padding ->
@@ -291,6 +356,8 @@ fun JobAnalysisScreen(
         confirmButton = { TextButton(onClick = { askRerun = false; start() }) { Text("تحلیل دوباره", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
         dismissButton = { TextButton(onClick = { askRerun = false }) { Text("انصراف", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
     )
+
+    if (askDelete) saved?.let { a -> DeleteAnalysisDialog(a, onConfirm = { askDelete = false; vm.delete(onBack) }, onDismiss = { askDelete = false }) }
 
     if (askConsent) AiConsentDialog(ai.host, onAgree = { askConsent = false; vm.agreeToAi(); vm.run() }, onDismiss = { askConsent = false })
 }

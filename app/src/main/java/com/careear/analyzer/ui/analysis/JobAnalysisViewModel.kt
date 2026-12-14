@@ -37,7 +37,7 @@ class JobAnalysisViewModel(
     private val runner: AnalysisRunner,
     private val resumes: ResumeStore,
     analysis: AnalysisRepository,
-    store: AnalysisStore,
+    private val store: AnalysisStore,
     private val ai: AiSettings,
 ) : ViewModel() {
     private val route = savedStateHandle.toRoute<JobAnalysisRoute>()
@@ -58,6 +58,12 @@ class JobAnalysisViewModel(
     val error: StateFlow<String?> = _error.asStateFlow()
 
     private var running: Job? = null
+
+    /** Deletes this ad's saved analysis, then [onDone] (to leave the screen). */
+    fun delete(onDone: () -> Unit) {
+        val key = saved.value?.key ?: return onDone()
+        viewModelScope.launch { store.remove(key); onDone() }
+    }
 
     private val _fullTexts = MutableStateFlow<Map<String, String>>(emptyMap())
     /** Whole review texts by link, for analyses saved when only an excerpt was kept. */
