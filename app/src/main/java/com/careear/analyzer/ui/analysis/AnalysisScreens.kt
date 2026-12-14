@@ -44,12 +44,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -82,6 +85,7 @@ import com.careear.analyzer.data.model.JobPosting
 import com.careear.analyzer.data.model.SavedAnalysis
 import com.careear.analyzer.data.util.PersianText
 import com.careear.analyzer.ui.AppViewModels
+import com.careear.analyzer.data.analysis.AnalysisText
 import com.careear.analyzer.ui.ai.AiConsentDialog
 import com.careear.analyzer.ui.common.AppIcons
 import com.careear.analyzer.ui.common.EmptyState
@@ -425,6 +429,7 @@ internal fun ReportTabs(saved: SavedAnalysis, fullTexts: Map<String, String>, mo
                 Modifier.fillMaxSize().verticalScroll(scrolls.getValue(tab)).padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                ShareTabButton(saved, AnalysisText.Part.valueOf(tab.name), tab.label, fullTexts)
                 when (tab) {
                     ReportTab.Summary -> SummaryTab(saved)
                     ReportTab.Requirements -> RequirementsTab(a)
@@ -446,6 +451,29 @@ internal fun ReportTabs(saved: SavedAnalysis, fullTexts: Map<String, String>, mo
                     ReportTab.Interview -> Panel("سؤال‌های احتمالی مصاحبه") { BulletList(null, a.interviewQuestions, ChartColors.info) }
                 }
             }
+        }
+    }
+}
+
+/** «اشتراک خلاصه» and so on: this tab as plain text, through the share sheet (which also copies). */
+@Composable
+private fun ShareTabButton(saved: SavedAnalysis, part: AnalysisText.Part, label: String, fullTexts: Map<String, String>) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        TextButton(
+            onClick = {
+                val site = com.careear.analyzer.data.JobSites.all.firstOrNull { it.id == saved.job.siteId }?.name
+                val text = AnalysisText.part(saved, part, site, fullTexts)
+                val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(android.content.Intent.EXTRA_SUBJECT, "$label · ${saved.job.title}")
+                    .putExtra(android.content.Intent.EXTRA_TEXT, text)
+                context.startActivity(android.content.Intent.createChooser(send, "اشتراک «$label»"))
+            },
+            modifier = Modifier.heightIn(min = 48.dp),
+        ) {
+            Icon(Icons.Outlined.Share, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("اشتراک «$label»", maxLines = 1)
         }
     }
 }

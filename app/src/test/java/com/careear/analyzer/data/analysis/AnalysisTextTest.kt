@@ -55,4 +55,58 @@ class AnalysisTextTest {
         val first = AnalysisText.of(saved(JobAnalysis())).lines().take(2)
         assertEquals(listOf("تحلیل آگهی: برنامه‌نویس اندروید", "کافه بازار"), first)
     }
+
+    private val rich = JobAnalysis(
+        score = 72, verdict = "مناسب است.",
+        requirements = listOf(JobAnalysis.Requirement("Kotlin", "met")),
+        strengths = listOf("Compose"), gaps = listOf("تست"),
+        company = JobAnalysis.CompanyInsight(summary = "خوب", sentiment = JobAnalysis.Sentiment(3, 0, 1)),
+        interviewQuestions = listOf("Coroutine چیست؟"),
+    )
+
+    @Test fun eachPartHasOnlyItsOwnContent() {
+        val s = saved(rich)
+        val req = AnalysisText.part(s, AnalysisText.Part.Requirements)
+        assertTrue(req.startsWith("نیازمندی‌ها · تحلیل آگهی «برنامه‌نویس اندروید»"))
+        assertTrue(req.contains("✓ Kotlin"))
+        assertFalse(req.contains("Compose"))
+        assertFalse(req.contains("امتیاز کلی"))
+        assertTrue(req.endsWith("آگهی: https://jobinja.ir/42"))
+
+        val fit = AnalysisText.part(s, AnalysisText.Part.Fit)
+        assertTrue(fit.contains("نقاط قوت:\n• Compose") && fit.contains("کمبودها:\n• تست"))
+        assertFalse(fit.contains("Kotlin"))
+
+        val company = AnalysisText.part(s, AnalysisText.Part.Company)
+        assertTrue(company.contains("نظر کارکنان: ۳ مثبت، ۰ بی‌طرف، ۱ منفی"))
+        assertTrue(AnalysisText.part(s, AnalysisText.Part.Interview).contains("• Coroutine چیست؟"))
+    }
+
+    @Test fun reviewsUseFullTextWhenOnlyAnExcerptWasKept() {
+        val s = saved(rich).copy(
+            reviews = listOf(
+                com.careear.analyzer.data.model.ReviewRef(
+                    sourceId = "tajrobe", title = "محیط خوب", position = "اندروید", rating = 4f,
+                    snippet = "کوتاه…", url = "https://x/1",
+                ),
+            ),
+        )
+        val text = AnalysisText.part(s, AnalysisText.Part.Reviews, fullTexts = mapOf("https://x/1" to "متن کامل تجربه"))
+        assertTrue(text.contains("۱. محیط خوب · اندروید · امتیاز ۴ از ۵"))
+        assertTrue(text.contains("متن کامل تجربه"))
+        assertFalse(text.contains("کوتاه…"))
+    }
+
+    @Test fun anEmptyPartSaysSo() {
+        val text = AnalysisText.part(saved(JobAnalysis()), AnalysisText.Part.Interview)
+        assertTrue(text.contains("چیزی در این بخش نیست."))
+    }
+
+    @Test fun everyTabHasAPart() {
+        // The report's tabs map onto the parts by name.
+        assertEquals(
+            listOf("Summary", "Requirements", "Fit", "Company", "Reviews", "Interview"),
+            AnalysisText.Part.entries.map { it.name },
+        )
+    }
 }
