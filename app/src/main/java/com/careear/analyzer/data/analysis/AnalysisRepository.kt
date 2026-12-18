@@ -40,11 +40,16 @@ class AnalysisRepository(
         reviews: List<CompanyReview>,
         context: com.careear.analyzer.data.insights.JobInsight? = null,
         picked: PickedResume? = null,
+        linkedIn: kotlinx.serialization.json.JsonObject? = null,
+        salaryBenchmark: kotlinx.serialization.json.JsonObject? = null,
+        linkedInSnapshot: com.careear.analyzer.data.linkedin.LinkedInSnapshot? = null,
     ): SavedAnalysis {
         val category = ProfileCategory.forSite(job.siteId)
-        val (prompt, payload) = analysisPrompt(profile, job, detail, reviews, context, knowledge(category), KnowledgePrompt.resumeLine(picked, category))
+        val liPayload = linkedInSnapshot?.payloadJson ?: linkedIn
+        val (prompt, payload) = analysisPrompt(profile, job, detail, reviews, context, knowledge(category), KnowledgePrompt.resumeLine(picked, category), liPayload, salaryBenchmark)
         val answer = ai.ask(prompt)
         val analysis = decode(answer.json, JobAnalysis.serializer()).let {
+            val mergedLi = linkedInSnapshot?.merge(it.linkedInReport) ?: it.linkedInReport
             it.copy(
                 score = it.score.coerceIn(0, 100),
                 breakdown = it.breakdown?.let { b ->
@@ -57,7 +62,10 @@ class AnalysisRepository(
                 chance = it.chance?.let { c -> c.copy(score = c.score.coerceIn(0, 100)) },
                 signals = it.signals.filter { s -> s.text.isNotBlank() }.take(6),
                 decision = it.decision?.takeIf { d -> d.action in JobAnalysis.Decision.ACTIONS },
+                salaryRange = it.salaryRange?.takeIf { r -> r.valid },
                 usedSignals = context != null && (context.company != null || context.signals != null),
+                usedLinkedIn = liPayload != null,
+                linkedInReport = mergedLi,
             )
         }
         return SavedAnalysis(
@@ -116,9 +124,11 @@ class AnalysisRepository(
         fun analysisPrompt(
             profile: ResumeProfile, job: JobPosting, detail: JobDetail, reviews: List<CompanyReview>,
             context: com.careear.analyzer.data.insights.JobInsight?, knowledge: KnowledgePrompt.Block, resumeNote: String = "",
+            linkedIn: kotlinx.serialization.json.JsonObject? = null,
+            salaryBenchmark: kotlinx.serialization.json.JsonObject? = null,
         ): Pair<AiPrompt, AnalysisPayload.Built> {
-            val payload = AnalysisPayload.build(profile, job, detail, reviews, context, resumeNote)
-            return AiPrompt(KnowledgePrompt.system(ANALYSIS_SYSTEM, knowledge), payload.json, 2_600) to payload
+            val payload = AnalysisPayload.build(profile, job, detail, reviews, context, resumeNote, linkedIn, salaryBenchmark)
+            return AiPrompt(KnowledgePrompt.system(ANALYSIS_SYSTEM, knowledge), payload.json, 3_400) to payload
         }
 
         private const val PROFILE_EMPLOYMENT = "This résumé is for applying to regular jobs at companies: targetRole is the job title they want."
@@ -194,6 +204,14 @@ class AnalysisRepository(
               market median for similar titles (million toman a month) with salaryVsMarketPercent.
             - "myHistory": the candidate's own earlier applications to this ad or company and how far they got.
             - "resumeNote": what the candidate's résumé was written for (a job or freelance work).
+            - "linkedIn": the company's LinkedIn data: companyInsights (companySize, membersOnLinkedIn, employeeGrowth,
+              headcountByMonth, recentHires, employee facets), recentHirePeople, teamStats (exact average total career
+              experience in months, average tenure at this company in months for current and past teammates, commentsReadCount),
+              and sampledTeammates (each peer's headline, career history, education, about, and recent LinkedIn comments).
+              Use it in the company assessment, the decision AND fill "linkedInReport" in detail; say when a point comes from LinkedIn.
+            - "salaryBenchmark": current-year market salary benchmark (in million toman/month) from JobVision's live
+              job listings (with min, p25/suggestedMin, median, p75/suggestedMax, max, sampleAdsCount and solarYear)
+              or the candidate's own manual salary range. Use these concrete numbers when giving salaryRange and salaryAdvice.
 
             Return ONLY a JSON object, all text in Persian (keep technical names as written):
             {
@@ -225,10 +243,31 @@ class AnalysisRepository(
                                                // up to 6 readings of employer/adSignals/myHistory that matter for this candidate,
                                                // e.g. label «پاسخ‌گویی», «تکرار آگهی», «حقوق نسبت به بازار», «سابقهٔ شما»;
                                                // text says what it means and what to do; [] if none of those fields was given
-              "salaryAdvice": string,          // what monthly salary to ask for, using the ad, the market median and the fit;
-                                               // empty if no salary data at all
-              "decision": {"action": "apply_now"|"apply"|"apply_carefully"|"skip", "reason": string}
+              "salaryRange": {"minMillion": int, "maxMillion": int, "marketMedian": int|null, "source": string}|null,
+                                               // concrete monthly salary range in million toman to ask for, based on
+                                               // salaryBenchmark, adSignals or the ad itself, adjusted for the candidate's fit;
+                                               // null ONLY if none of those salary inputs was provided
+              "salaryAdvice": string,          // concrete Persian advice with exact million-toman numbers (e.g. «۷۵ تا ۹۵ میلیون تومان»)
+                                               // explaining why this range fits the market and the candidate; empty only if no salary data at all
+              "decision": {"action": "apply_now"|"apply"|"apply_carefully"|"skip", "reason": string},
                                                // the overall call, weighing fit, company and signals; reason one sentence
+              "linkedInReport": {              // null ONLY if "linkedIn" was not provided
+                "overallVerdict": string,      // 2 sentences summarizing the company & peer team from LinkedIn
+                "professionalismScore": int,   // 0-100: how senior, seasoned and professional the peer team looks
+                "professionalismLevel": string,// short Persian label e.g. «تیم حرفه‌ای و باسابقه» / «متوسط و رو به رشد» / «تیم جوان»
+                "professionalismSummary": string, // 2 sentences on technical depth, previous companies, education & seniority
+                "professionalismSignals": [string], // 3-5 bullets supporting the professionalism judgment
+                "growthTrend": "growing"|"stable"|"shrinking"|"unknown",
+                "growthSummary": string,       // 1-2 sentences on headcount trend and growth %
+                "recentHiresSummary": string,  // 1-2 sentences on recent hires
+                "tenureSummary": string,       // 2 sentences on teammates' years of experience & tenure at this company
+                "turnoverSignal": string,      // 1 sentence on retention/turnover (current vs past teammates)
+                "cultureSummary": string,      // 2 sentences reading teammates' mood, tone & interests from their comments (if commentsReadCount is 0, say so)
+                "cultureTraits": [string],     // 3-5 short Persian tags (2-4 words each)
+                "memberNotes": [{"name": string, "note": string}], // 1 short Persian sentence per sampledTeammate
+                "greenFlags": [string],
+                "redFlags": [string]
+              }
             }
             Length: at most 10 requirements, at most 5 items in every other list, each item one short sentence;
             "summary" and "forTargetRole" at most 3 sentences each. Output compact JSON without extra whitespace.

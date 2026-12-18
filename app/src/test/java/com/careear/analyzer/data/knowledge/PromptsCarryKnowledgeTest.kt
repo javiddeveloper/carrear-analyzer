@@ -48,7 +48,7 @@ class PromptsCarryKnowledgeTest {
         assertEmployment(p.system)
         assertTrue(p.system.startsWith("You are a careful career advisor"))
         assertTrue(p.user.contains("\"resumeNote\":\"NOTE-1\""))
-        assertEquals(2_600, p.maxTokens)
+        assertEquals(3_400, p.maxTokens)
     }
 
     @Test fun analysisOfAProjectUsesTheFreelanceBase() {

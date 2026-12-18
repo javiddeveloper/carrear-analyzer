@@ -1,5 +1,6 @@
 package com.careear.analyzer.ui.records
 
+import com.careear.analyzer.ui.theme.Space
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -89,13 +90,13 @@ fun RecordsSheet(kind: RecordKind, company: String, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         LazyColumn(
             Modifier.fillMaxWidth().navigationBarsPadding(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(start = Space.gutter, end = Space.gutter, bottom = Space.xl),
+            verticalArrangement = Arrangement.spacedBy(Space.cardGap),
         ) {
             item(key = "head") {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
                     Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = CircleShape) {
-                        Icon(if (kind == RecordKind.Codal) Icons.Outlined.AccountBalance else Icons.Outlined.Gavel, null, Modifier.padding(10.dp).size(24.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Icon(if (kind == RecordKind.Codal) Icons.Outlined.AccountBalance else Icons.Outlined.Gavel, null, Modifier.padding(Space.md).size(24.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
                     }
                     Column(Modifier.weight(1f)) {
                         Text("${kind.title} · $name", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -107,14 +108,14 @@ fun RecordsSheet(kind: RecordKind, company: String, onDismiss: () -> Unit) {
             val l = list
             when {
                 loading -> item(key = "loading") {
-                    Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(Space.xxl), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.md)) {
                         CircularProgressIndicator()
                         Text("در حال گرفتن اطلاعات از ${kind.title}…", style = MaterialTheme.typography.bodyMedium)
                     }
                 }
                 error != null -> item(key = "error") {
                     AppCard(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                             Text("${kind.title} جواب نداد", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             Text("ممکن است سایت شلوغ باشد یا اینترنت قطع شده باشد. چند لحظه بعد دوباره امتحان کنید.", style = MaterialTheme.typography.bodySmall)
                             Text(error.orEmpty(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -124,7 +125,7 @@ fun RecordsSheet(kind: RecordKind, company: String, onDismiss: () -> Unit) {
                 }
                 l == null || l.items.isEmpty() -> item(key = "empty") {
                     AppCard(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(Modifier.padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                             Text("چیزی پیدا نشد", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             Text(
                                 if (kind == RecordKind.Codal) "«$name» در کدال نیست. کدال فقط مال شرکت‌های بورسی و چند ناشر ثبت‌شده است؛ بیشتر شرکت‌های فناوری و استارتاپ‌ها آن‌جا نیستند و این بد نیست."
@@ -149,10 +150,10 @@ fun RecordsSheet(kind: RecordKind, company: String, onDismiss: () -> Unit) {
                                     Row(
                                         Modifier.fillMaxWidth().heightIn(min = 56.dp)
                                             .then(if (it.url != null) Modifier.clickable(onClickLabel = "دیدن متن اصلی") { openInCustomTab(context, it.url) } else Modifier)
-                                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            .padding(horizontal = Space.lg, vertical = Space.md),
+                                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md),
                                     ) {
-                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                                             Text(it.title, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
                                             val sub = listOfNotNull(it.date, it.detail.takeIf { d -> d.isNotBlank() && d != l.matchedName }).joinToString(" · ")
                                             if (sub.isNotBlank()) Text(sub, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -167,13 +168,13 @@ fun RecordsSheet(kind: RecordKind, company: String, onDismiss: () -> Unit) {
                         val e = explanation
                         when {
                             explaining -> AppCard(Modifier.fillMaxWidth()) {
-                                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Row(Modifier.padding(Space.lg), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
                                     CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
                                     Text("هوش مصنوعی دارد ساده‌اش می‌کند…")
                                 }
                             }
                             e != null -> Explanation(e)
-                            else -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            else -> Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                                 Button(
                                     onClick = {
                                         explaining = true; aiError = null
@@ -204,15 +205,15 @@ fun RecordsSheet(kind: RecordKind, company: String, onDismiss: () -> Unit) {
 
 @Composable
 private fun Explanation(e: RecordExplanation) = AppCard(Modifier.fillMaxWidth()) {
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.md)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
             Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
             Text("به زبان ساده", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         }
         if (e.summary.isNotBlank()) Text(e.summary, style = MaterialTheme.typography.bodyMedium)
         e.points.forEach { p ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
-                Box(Modifier.padding(top = 6.dp).size(10.dp).background(tone(p.tone), CircleShape))
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.md), verticalAlignment = Alignment.Top) {
+                Box(Modifier.padding(top = Space.sm).size(10.dp).background(tone(p.tone), CircleShape))
                 Column(Modifier.weight(1f)) {
                     if (p.title.isNotBlank()) Text(p.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     Text(p.text, style = MaterialTheme.typography.bodySmall)
@@ -220,7 +221,7 @@ private fun Explanation(e: RecordExplanation) = AppCard(Modifier.fillMaxWidth())
             }
         }
         if (e.verdict.isNotBlank()) Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.medium) {
-            Text(e.verdict, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(12.dp))
+            Text(e.verdict, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(Space.md))
         }
         Text("این توضیح را هوش مصنوعی از روی همین موارد نوشته و ممکن است اشتباه کند.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

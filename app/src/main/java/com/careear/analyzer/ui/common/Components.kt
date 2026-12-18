@@ -1,5 +1,6 @@
 package com.careear.analyzer.ui.common
 
+import com.careear.analyzer.ui.theme.Space
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.unit.sp
@@ -86,8 +87,8 @@ data class PillTab(val label: String, val count: Int? = null, val loading: Boole
 @Composable
 fun PillTabs(tabs: List<PillTab>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     Row(
-        modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = Space.md),
+        horizontalArrangement = Arrangement.spacedBy(Space.xs),
     ) {
         tabs.forEachIndexed { i, tab ->
             val on = i == selected
@@ -102,9 +103,9 @@ fun PillTabs(tabs: List<PillTab>, selected: Int, onSelect: (Int) -> Unit, modifi
                 modifier = Modifier.bringIntoViewRequester(inView).heightIn(min = 40.dp).semantics { this.selected = on },
             ) {
                 Row(
-                    Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    Modifier.padding(horizontal = Space.lg, vertical = Space.sm),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Space.sm),
                 ) {
                     Text(tab.label, style = MaterialTheme.typography.labelLarge, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
                     when {
@@ -122,7 +123,7 @@ fun PillTabs(tabs: List<PillTab>, selected: Int, onSelect: (Int) -> Unit, modifi
                                     if (on) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceContainerHigh,
                                     androidx.compose.foundation.shape.CircleShape,
                                 )
-                                .padding(horizontal = 5.dp),
+                                .padding(horizontal = Space.xs),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
@@ -169,9 +170,9 @@ fun RatingBadge(rating: Float, modifier: Modifier = Modifier) {
         modifier = modifier.semantics(mergeDescendants = true) { contentDescription = "امتیاز $text از ۵" },
     ) {
         Row(
-            Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            Modifier.padding(horizontal = Space.sm, vertical = Space.xs),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.xs),
         ) {
             Text(text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
             Icon(Icons.Filled.Star, contentDescription = null, modifier = Modifier.size(14.dp))
@@ -201,7 +202,7 @@ fun Label(text: String, modifier: Modifier = Modifier, color: Color = MaterialTh
         Text(
             text,
             style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            modifier = Modifier.padding(horizontal = Space.sm, vertical = Space.xs),
         )
     }
 }
@@ -217,9 +218,9 @@ fun EmptyState(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp),
+        modifier.fillMaxWidth().padding(horizontal = Space.xxl, vertical = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.sm),
     ) {
         Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(48.dp))
         Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
@@ -227,7 +228,7 @@ fun EmptyState(
             Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         }
         if (actionLabel != null && onAction != null) {
-            OutlinedButton(onClick = onAction, modifier = Modifier.padding(top = 8.dp)) { Text(actionLabel, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+            OutlinedButton(onClick = onAction, modifier = Modifier.padding(top = Space.sm)) { Text(actionLabel, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
         }
     }
 }
@@ -249,12 +250,12 @@ fun InfoBanner(
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
-            Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            Modifier.padding(start = Space.md, end = Space.xs, top = Space.xs, bottom = Space.xs),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.sm),
         ) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
-            Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(vertical = 8.dp))
+            Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(vertical = Space.sm))
             if (actionLabel != null && onAction != null) TextButton(colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = androidx.compose.material3.LocalContentColor.current), onClick = onAction) { Text(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, text = actionLabel, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
         }
     }
@@ -291,7 +292,7 @@ fun <T> SortButton(options: List<Pair<T, String>>, selected: T, onSelect: (T) ->
             )
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            Text("مرتب‌سازی", Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text("مرتب‌سازی", Modifier.padding(horizontal = Space.lg, vertical = Space.sm), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             options.forEach { (key, text) ->
                 DropdownMenuItem(
                     text = { Text(text, fontWeight = if (key == selected) FontWeight.Bold else null, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
@@ -322,9 +323,9 @@ fun MetaPill(text: String, tone: Color, icon: androidx.compose.ui.graphics.vecto
         modifier
             .heightIn(min = 32.dp)
             .background(color.copy(alpha = 0.15f), androidx.compose.foundation.shape.CircleShape)
-            .padding(horizontal = 12.dp, vertical = 4.dp),
+            .padding(horizontal = Space.md, vertical = Space.xs),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.sm),
     ) {
         if (icon != null) Icon(icon, null, Modifier.size(16.dp), tint = color)
         else androidx.compose.foundation.layout.Box(Modifier.size(8.dp).background(color, androidx.compose.foundation.shape.CircleShape))

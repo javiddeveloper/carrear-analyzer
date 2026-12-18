@@ -1,5 +1,6 @@
 package com.careear.analyzer.ui.profile
 
+import com.careear.analyzer.ui.theme.Space
 import com.careear.analyzer.ui.common.loadWhenLaidOut
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
@@ -49,7 +50,18 @@ import com.careear.analyzer.data.JobSite
 @OptIn(ExperimentalMaterial3Api::class)
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun TrackingLoginDialog(site: JobSite, onDone: () -> Unit, onCancel: () -> Unit) {
+fun TrackingLoginDialog(
+    site: JobSite,
+    onDone: () -> Unit,
+    onCancel: () -> Unit,
+    title: String = "اتصال پیگیری ${site.name}",
+    note: String = "فقط برای پیگیری وضعیت رزومه‌ها: در صفحهٔ خود ${site.name} یک بار وارد شوید و «وارد شدم» را بزنید. رمز فقط به خود سایت می‌رود و اپ آن را نمی‌خواند. بقیهٔ کارها مثل قبل در کروم می‌ماند.",
+    /** The page to open; the site's login page unless another is given (LinkedIn's invite page, say). */
+    url: String = site.loginUrl,
+    doneLabel: String = "وارد شدم",
+    /** Run in each page once it has loaded (e.g. to fill LinkedIn's invite note; never to send). */
+    pageScript: String? = null,
+) {
     var loading by remember { mutableStateOf(true) }
     var onGoogle by remember { mutableStateOf(false) }
     var webView by remember { mutableStateOf<WebView?>(null) }
@@ -66,11 +78,11 @@ fun TrackingLoginDialog(site: JobSite, onDone: () -> Unit, onCancel: () -> Unit)
         Scaffold(
             topBar = {
                 TopAppBar(
-                    title = { Text("اتصال پیگیری ${site.name}", fontWeight = FontWeight.Bold) },
+                    title = { Text(title, fontWeight = FontWeight.Bold) },
                     navigationIcon = { IconButton(onClick = onCancel) { Icon(Icons.Filled.Close, "بستن") } },
                     actions = {
-                        Button(onClick = { CookieManager.getInstance().flush(); onDone() }, modifier = Modifier.padding(end = 8.dp)) {
-                            Text("وارد شدم", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        Button(onClick = { CookieManager.getInstance().flush(); onDone() }, modifier = Modifier.padding(end = Space.sm)) {
+                            Text(doneLabel, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
                     },
                 )
@@ -81,9 +93,9 @@ fun TrackingLoginDialog(site: JobSite, onDone: () -> Unit, onCancel: () -> Unit)
                 Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
                     Text(
                         if (onGoogle) "ورود با گوگل داخل اپ کار نمی‌کند (گوگل اجازه نمی‌دهد). برگردید و با ایمیل یا موبایل و رمز خود ${site.name} وارد شوید."
-                        else "فقط برای پیگیری وضعیت رزومه‌ها: در صفحهٔ خود ${site.name} یک بار وارد شوید و «وارد شدم» را بزنید. رمز فقط به خود سایت می‌رود و اپ آن را نمی‌خواند. بقیهٔ کارها مثل قبل در کروم می‌ماند.",
+                        else note,
                         style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = Space.lg, vertical = Space.sm),
                     )
                 }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -93,6 +105,7 @@ fun TrackingLoginDialog(site: JobSite, onDone: () -> Unit, onCancel: () -> Unit)
                                 layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT) // see loadWhenLaidOut
                                 settings.javaScriptEnabled = true
                                 settings.domStorageEnabled = true
+                                com.careear.analyzer.data.remote.WebPageLoader.userAgentFor(site)?.let { settings.userAgentString = it }
                                 CookieManager.getInstance().setAcceptCookie(true)
                                 CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                                 webViewClient = object : WebViewClient() {
@@ -103,10 +116,11 @@ fun TrackingLoginDialog(site: JobSite, onDone: () -> Unit, onCancel: () -> Unit)
 
                                     override fun onPageFinished(view: WebView, url: String?) {
                                         loading = false
+                                        pageScript?.let { view.evaluateJavascript(it, null) }
                                     }
                                 }
                                 // Load only once laid out, or pages built on vh units get 0 height.
-                                loadWhenLaidOut(site.loginUrl)
+                                loadWhenLaidOut(url)
                                 webView = this
                             }
                         },

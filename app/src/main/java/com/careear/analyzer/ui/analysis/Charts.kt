@@ -1,5 +1,6 @@
 package com.careear.analyzer.ui.analysis
 
+import com.careear.analyzer.ui.theme.Space
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -148,14 +149,14 @@ fun DonutWithLegend(slices: List<Slice>, centerValue: String, centerLabel: Strin
 @Composable
 fun Legend(slices: List<Slice>) {
     val total = slices.sumOf { it.value }.coerceAtLeast(1)
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
         slices.forEach { s ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(10.dp).background(s.color, CircleShape))
                 Text(
                     "${s.label}: ${fa(s.value)} (${fa(s.value * 100 / total)}٪)",
                     style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(start = 8.dp),
+                    modifier = Modifier.padding(start = Space.sm),
                 )
             }
         }

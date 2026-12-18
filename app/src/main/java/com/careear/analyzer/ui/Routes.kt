@@ -59,6 +59,14 @@ object SourcesRoute
 @Serializable
 object FollowedCompaniesRoute
 
+/** A person on LinkedIn, opened from the ad's LinkedIn tab. */
+@Serializable
+data class LinkedInPersonRoute(
+    val url: String, val name: String, val photo: String? = null, val headline: String? = null,
+    /** The ad and why this person: the AI writes the invite note from it. */
+    val jobTitle: String? = null, val company: String? = null, val kind: String? = null,
+)
+
 /** A company found by name, with its open ads. */
 @Serializable
 data class CompanyRoute(val hitJson: String) {

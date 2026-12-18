@@ -1,5 +1,7 @@
 package com.careear.analyzer.ui.search
 
+import com.careear.analyzer.ui.theme.Space
+import androidx.compose.foundation.verticalScroll
 import com.careear.analyzer.data.shelf.JobShelf
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.animation.core.VisibilityThreshold
@@ -172,6 +174,8 @@ fun SearchScreen(
     val hidden by shelf.hidden.collectAsStateWithLifecycle()
     val filter by shelf.filter.collectAsStateWithLifecycle()
     var showFilter by remember { mutableStateOf(false) }
+    val siteFilters = (androidx.compose.ui.platform.LocalContext.current.applicationContext as com.careear.analyzer.CareearApp).container.siteFilters
+    val filterVersion by siteFilters.version.collectAsStateWithLifecycle()
     // The tab open when the app was last closed comes back, saved ads included.
     LaunchedEffect(Unit) {
         when (val last = shelf.choice("search.tab")) {
@@ -273,7 +277,7 @@ fun SearchScreen(
             }
 
             Row(
-                Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 8.dp),
+                Modifier.fillMaxWidth().padding(start = Space.md, end = Space.xs, top = Space.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 androidx.compose.material3.TextField(
@@ -374,12 +378,13 @@ fun SearchScreen(
                     vm.selectTab(state.tabs[i].site.id)
                     shelf.setChoice("search.tab", state.tabs[i].site.id)
                 },
-                modifier = Modifier.weight(1f).padding(vertical = 4.dp),
+                modifier = Modifier.weight(1f).padding(vertical = Space.xs),
             )
             }
             // Filter and sort as labelled chips, with each active filter removable in one tap.
             if (state.submittedQuery != null) ListControls(
                 filter = filter,
+                siteCount = remember(filterVersion, selected.site.id) { siteFilters.of(selected.site.id).size },
                 sort = jobSort,
                 onOpenFilter = { showFilter = true },
                 onSort = { jobSort = it },
@@ -410,7 +415,11 @@ fun SearchScreen(
 
     state.verifyingTab?.let { VerificationOverlay(it.site, onCancel = { vm.cancel(it.site.id) }) }
     if (showProfile) ProfileSheet(accountsVm, onDismiss = { showProfile = false })
-    if (showFilter) FilterSheet(
+    val filterSite = state.selectedTab?.site
+    if (showFilter && filterSite != null) FilterSheet(
+        site = filterSite,
+        siteValues = remember(filterSite.id) { siteFilters.of(filterSite.id) },
+        onSiteOption = { key, value -> siteFilters.set(filterSite.id, key, value); vm.refresh(filterSite.id) },
         filter = filter,
         cities = state.tabs.flatMap { it.jobs }.mapNotNull { JobFacts.city(JobFacts.text(it)) }.groupingBy { it }.eachCount()
             .entries.sortedByDescending { it.value }.map { it.key },
@@ -456,8 +465,8 @@ private fun SiteTabContent(
         modifier = Modifier.fillMaxSize(),
     ) {
         LazyColumn(
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(start = Space.gutter, end = Space.gutter, top = Space.sm, bottom = Space.lg),
+            verticalArrangement = Arrangement.spacedBy(Space.cardGap),
             modifier = Modifier.fillMaxSize(),
         ) {
             when {
@@ -497,7 +506,7 @@ private fun SiteTabContent(
                             Modifier.fillMaxSize().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 20.dp),
                             contentAlignment = if (dismiss.dismissDirection == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart else Alignment.CenterEnd,
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                                 Icon(Icons.Outlined.VisibilityOff, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text("پنهان کردن", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
@@ -523,8 +532,8 @@ private fun SiteTabContent(
 @Composable
 private fun RecentSearches(recent: List<String>, current: String?, onPick: (String) -> Unit, onRemove: (String) -> Unit, onClear: () -> Unit) {
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        contentPadding = PaddingValues(horizontal = Space.md),
+        horizontalArrangement = Arrangement.spacedBy(Space.sm),
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -571,10 +580,10 @@ internal fun JobCard(
         containerColor = if (chosen) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
         onLongClick = selection?.let { s -> { s.toggle(job) } },
     ) {
-        Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = if (selection?.active == true) 12.dp else 2.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.padding(start = Space.md, end = Space.md, top = Space.md, bottom = if (selection?.active == true) 12.dp else 2.dp), horizontalArrangement = Arrangement.spacedBy(Space.md)) {
             CompanyLogo(job.logoUrl, job.company, size = 44.dp)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                     Text(
                         job.title,
                         style = MaterialTheme.typography.titleSmall,
@@ -590,7 +599,7 @@ internal fun JobCard(
                         modifier = Modifier.size(22.dp),
                     ) else SaveToggle(saved, onToggleSave)
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                     Text(
                         job.company.orEmpty(),
                         style = MaterialTheme.typography.bodySmall,
@@ -632,9 +641,9 @@ private val LOGIN_NOTE = Regex("""\(?\s*برای مشاهده[^)]*وارد شو�
 internal fun JobCardPlaceholder() {
     val shade = MaterialTheme.colorScheme.surfaceContainerHigh
     AppCard(Modifier.fillMaxWidth().semantics { contentDescription = "در حال بارگذاری آگهی" }) {
-        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.padding(Space.md), horizontalArrangement = Arrangement.spacedBy(Space.md)) {
             Box(Modifier.size(44.dp).clip(MaterialTheme.shapes.small).background(shade))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                 Box(Modifier.fillMaxWidth(0.7f).height(14.dp).clip(MaterialTheme.shapes.extraSmall).background(shade))
                 Box(Modifier.fillMaxWidth(0.45f).height(10.dp).clip(MaterialTheme.shapes.extraSmall).background(shade))
                 Box(Modifier.fillMaxWidth(0.9f).height(10.dp).clip(MaterialTheme.shapes.extraSmall).background(shade))
@@ -698,8 +707,8 @@ fun SavedJobsScreen(onBack: () -> Unit, onOpenJob: (JobPosting) -> Unit) {
             modifier = Modifier.padding(padding).fillMaxSize(),
         ) else LazyColumn(
             Modifier.padding(padding).fillMaxSize(),
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(start = Space.gutter, end = Space.gutter, top = Space.sm, bottom = Space.lg),
+            verticalArrangement = Arrangement.spacedBy(Space.cardGap),
         ) {
             items(jobs, key = { it.key }) { job ->
                 Box(Modifier.animateItem(fadeInSpec = ListMotion.fadeIn, placementSpec = ListMotion.place, fadeOutSpec = ListMotion.fadeOut)) {
@@ -733,8 +742,8 @@ fun RecentJobsScreen(onBack: () -> Unit, onOpenJob: (JobPosting) -> Unit) {
             modifier = Modifier.padding(padding).fillMaxSize(),
         ) else LazyColumn(
             Modifier.padding(padding).fillMaxSize(),
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(start = Space.gutter, end = Space.gutter, top = Space.sm, bottom = Space.lg),
+            verticalArrangement = Arrangement.spacedBy(Space.cardGap),
         ) {
             items(jobs, key = { it.key }) { job ->
                 Box(Modifier.animateItem(fadeInSpec = ListMotion.fadeIn, placementSpec = ListMotion.place, fadeOutSpec = ListMotion.fadeOut)) {
@@ -780,8 +789,8 @@ fun HiddenJobsScreen(onBack: () -> Unit, onOpenJob: (JobPosting) -> Unit) {
             modifier = Modifier.padding(padding).fillMaxSize(),
         ) else LazyColumn(
             Modifier.padding(padding).fillMaxSize(),
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(start = Space.gutter, end = Space.gutter, top = Space.sm, bottom = Space.lg),
+            verticalArrangement = Arrangement.spacedBy(Space.cardGap),
         ) {
             if (unlisted > 0) item(key = "unlisted") {
                 InfoBanner(Icons.Outlined.VisibilityOff, "${PersianText.toPersianDigits(unlisted.toString())} آگهی قدیمی‌تر هم پنهان است که جزئیاتش نگه داشته نشده", "برگرداندن همه", onAction = { askAll = true })
@@ -798,7 +807,7 @@ fun HiddenJobsScreen(onBack: () -> Unit, onOpenJob: (JobPosting) -> Unit) {
                                 if (r == SnackbarResult.ActionPerformed) shelf.hide(job)
                             }
                         },
-                        modifier = Modifier.align(Alignment.End).padding(top = 4.dp),
+                        modifier = Modifier.align(Alignment.End).padding(top = Space.xs),
                     ) {
                         Icon(Icons.Outlined.Visibility, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
@@ -822,18 +831,19 @@ fun HiddenJobsScreen(onBack: () -> Unit, onOpenJob: (JobPosting) -> Unit) {
  * anyone can find, then each active filter as its own chip that removes it.
  */
 @Composable
-private fun ListControls(filter: JobFilter, sort: JobSort, onOpenFilter: () -> Unit, onSort: (JobSort) -> Unit, onFilter: (JobFilter) -> Unit) {
+private fun ListControls(filter: JobFilter, siteCount: Int, sort: JobSort, onOpenFilter: () -> Unit, onSort: (JobSort) -> Unit, onFilter: (JobFilter) -> Unit) {
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(horizontal = Space.md),
+        horizontalArrangement = Arrangement.spacedBy(Space.sm),
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(bottom = Space.xs),
     ) {
         item(key = "filter") {
+            val n = filter.count + siteCount
             FilterChip(
-                selected = !filter.isEmpty,
+                selected = n > 0,
                 onClick = onOpenFilter,
-                label = { Text(if (filter.isEmpty) "فیلتر" else "فیلتر ${PersianText.toPersianDigits(filter.count.toString())}", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+                label = { Text(if (n == 0) "فیلتر" else "فیلتر ${PersianText.toPersianDigits(n.toString())}", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                 leadingIcon = { Icon(Icons.Outlined.FilterList, null, Modifier.size(18.dp)) },
             )
         }
@@ -874,25 +884,58 @@ private fun RemovableChip(label: String, onRemove: () -> Unit) {
     )
 }
 
-/** City, contract kind and "salary given", read off the result cards; applies to every site. */
+/**
+ * The open tab's filters: first the site's own (sent with its search, so changing one searches
+ * again), then city, contract kind and "salary given", read off the result cards of every tab.
+ */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun FilterSheet(filter: JobFilter, cities: List<String>, onChange: (JobFilter) -> Unit, onDismiss: () -> Unit) {
+private fun FilterSheet(
+    site: com.careear.analyzer.data.JobSite,
+    siteValues: Map<String, String>,
+    onSiteOption: (String, String) -> Unit,
+    filter: JobFilter, cities: List<String>, onChange: (JobFilter) -> Unit, onDismiss: () -> Unit,
+) {
+    val groups = com.careear.analyzer.data.filters.SiteFilterSpecs.of(site.id)
+    var values by remember(siteValues) { mutableStateOf(siteValues) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(
+            Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = Space.lg).padding(bottom = Space.lg),
+            verticalArrangement = Arrangement.spacedBy(Space.lg),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("فیلتر نتایج", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                if (!filter.isEmpty) TextButton(onClick = { onChange(JobFilter()) }) { Text("پاک کردن همه", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+                Text("فیلتر ${site.name}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                if (!filter.isEmpty || values.isNotEmpty()) TextButton(onClick = {
+                    onChange(JobFilter())
+                    groups.filter { values[it.key] != null }.forEach { onSiteOption(it.key, "") }
+                    values = emptyMap()
+                }) { Text("پاک کردن همه", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+            }
+            groups.forEach { g ->
+                Text(g.title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    g.options.forEach { o ->
+                        val on = (values[g.key] ?: "").equals(o.value, ignoreCase = true)
+                        FilterChip(selected = on, onClick = {
+                            if (!on) { values = if (o.value.isEmpty()) values - g.key else values + (g.key to o.value); onSiteOption(g.key, o.value) }
+                        }, label = { Text(o.label, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) })
+                    }
+                }
+                g.note?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            if (groups.isNotEmpty()) {
+                androidx.compose.material3.HorizontalDivider()
+                Text("فیلترهای مشترک همهٔ تب‌ها", style = MaterialTheme.typography.titleSmall)
             }
             val shownCities = (filter.cities + cities).distinct().ifEmpty { JobFacts.CITIES.take(8) }
             Text("شهر", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                 shownCities.forEach { c ->
                     FilterChip(selected = c in filter.cities, onClick = { onChange(filter.copy(cities = filter.cities.toggle(c))) }, label = { Text(c, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) })
                 }
             }
             Text("نوع همکاری", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                 JobFacts.KINDS.keys.forEach { k ->
                     FilterChip(selected = k in filter.kinds, onClick = { onChange(filter.copy(kinds = filter.kinds.toggle(k))) }, label = { Text(k, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) })
                 }
@@ -927,9 +970,9 @@ class Selection {
 internal fun SelectionBar(count: Int, onAnalyze: () -> Unit, onCancel: () -> Unit) {
     androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, tonalElevation = 3.dp) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().padding(horizontal = Space.md, vertical = Space.sm),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.sm),
         ) {
             IconButton(onClick = onCancel) { Icon(Icons.Outlined.Close, contentDescription = "لغو انتخاب") }
             Text("${PersianText.toPersianDigits(count.toString())} آگهی انتخاب شد", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))

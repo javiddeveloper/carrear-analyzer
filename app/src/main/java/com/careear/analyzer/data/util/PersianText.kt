@@ -59,6 +59,58 @@ object PersianText {
         return toPersianDigits("$jd ${MONTHS[jm - 1]} $jy")
     }
 
+    private val EN_MONTHS = listOf("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+    private const val EN_MONTH = """(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?"""
+    private val FULL_DATE = Regex("""\b$EN_MONTH\s+(\d{1,2}),?\s+((?:19|20)\d\d)\b""", RegexOption.IGNORE_CASE)
+    private val MONTH_YEAR = Regex("""\b$EN_MONTH\s+((?:19|20)\d\d)\b""", RegexOption.IGNORE_CASE)
+    private val ISO_DATE = Regex("""\b((?:19|20)\d\d)-(\d{1,2})-(\d{1,2})\b""")
+    private val ISO_MONTH = Regex("""\b((?:19|20)\d\d)-(\d{1,2})\b""")
+    private val BARE_YEAR = Regex("""(?<![\d/.,])((?:19[3-9]|20\d)\d)(?![\d/.,])""")
+
+    private fun enMonth(s: String) = EN_MONTHS.indexOf(s.take(3).lowercase()) + 1
+
+    /** Gregorian year and month → «دی ۱۴۰۲» (by the month's middle day). */
+    fun shamsiMonth(gy: Int, gm: Int): String {
+        val (jy, jm, _) = gregorianToJalali(gy, gm, 15)
+        return toPersianDigits("${MONTHS[jm - 1]} $jy")
+    }
+
+    /**
+     * The one way the app writes a Gregorian date: every date inside [text] in the solar calendar,
+     * digits in Persian. «Jan 2024 - Present» → «دی ۱۴۰۲ - Present», «Dec 18, 2026» → «۲۷ آذر ۱۴۰۵»,
+     * «2025-12» → «آذر ۱۴۰۴», a lone year «2018» → «۱۳۹۷» (the solar year most of it falls in).
+     * Other words are left as they are.
+     */
+    fun shamsi(text: String): String {
+        var t = FULL_DATE.replace(text) { m ->
+            val (jy, jm, jd) = gregorianToJalali(m.groupValues[3].toInt(), enMonth(m.groupValues[1]), m.groupValues[2].toInt())
+            "$jd ${MONTHS[jm - 1]} $jy"
+        }
+        t = MONTH_YEAR.replace(t) { m -> shamsiMonth(m.groupValues[2].toInt(), enMonth(m.groupValues[1])) }
+        t = ISO_DATE.replace(t) { m ->
+            val (jy, jm, jd) = gregorianToJalali(m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt())
+            "$jd ${MONTHS[jm - 1]} $jy"
+        }
+        t = ISO_MONTH.replace(t) { m -> m.groupValues[2].toInt().takeIf { it in 1..12 }?.let { shamsiMonth(m.groupValues[1].toInt(), it) } ?: m.value }
+        t = BARE_YEAR.replace(t) { m -> (m.value.toInt() - 621).toString() }
+        return toPersianDigits(t)
+    }
+
+    private val AGO_LONG = Regex("""(?i)^(?:reposted\s+)?(\d+)\s+(second|minute|hour|day|week|month|year)s?\s+ago$""")
+    private val AGO_SHORT = Regex("""^(\d+)\s*(s|m|min|h|d|w|mo|yr|y)\b""")
+
+    /** «2 weeks ago», «4h», «1mo» → «۲ هفته پیش»; anything else is returned unchanged. */
+    fun relative(s: String?): String? {
+        val t = s?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val (n, u) = AGO_LONG.find(t)?.let { it.groupValues[1] to it.groupValues[2].lowercase() }
+            ?: AGO_SHORT.find(t)?.let { it.groupValues[1] to it.groupValues[2] } ?: return t
+        val unit = when (u) {
+            "second", "s" -> "ثانیه"; "minute", "m", "min" -> "دقیقه"; "hour", "h" -> "ساعت"; "day", "d" -> "روز"
+            "week", "w" -> "هفته"; "month", "mo" -> "ماه"; else -> "سال"
+        }
+        return toPersianDigits("$n $unit پیش")
+    }
+
     /** This year in the solar calendar (Tehran time). */
     fun currentSolarYear(nowMillis: Long = System.currentTimeMillis()): Int {
         val c = Calendar.getInstance(TimeZone.getTimeZone("Asia/Tehran")).apply { timeInMillis = nowMillis }

@@ -41,9 +41,12 @@ class AccountStore(context: Context) {
     /** Connects [siteId] with the user's account, or as a guest when [asGuest]. */
     /** Public sources need no account: switched on once, for everyone, the first time they exist. */
     fun enablePublicSources(ids: List<String>) {
-        if (prefs.getBoolean(KEY_PUBLIC, false)) return
-        prefs.edit().putBoolean(KEY_PUBLIC, true).apply()
-        save(_connected.value + ids, _guests.value + ids)
+        // Sources the app already offered (switched on or off by the user since) are left alone.
+        val known = prefs.getStringSet(KEY_KNOWN_PUBLIC, null)?.toSet()
+            ?: if (prefs.getBoolean(KEY_PUBLIC, false)) ids.toSet() - ADDED_LATER else emptySet()
+        val fresh = ids.filterNot { it in known }
+        prefs.edit().putStringSet(KEY_KNOWN_PUBLIC, known + ids).putBoolean(KEY_PUBLIC, true).apply()
+        if (fresh.isNotEmpty()) save(_connected.value + fresh, _guests.value + fresh)
     }
 
     fun connect(siteId: String, asGuest: Boolean) = save(
@@ -67,5 +70,8 @@ class AccountStore(context: Context) {
         const val KEY_GUESTS = "guest_sites"
         const val KEY_TRACKING = "tracking_sites"
         const val KEY_PUBLIC = "public_sources_v1"
+        const val KEY_KNOWN_PUBLIC = "public_sources_known"
+        /** Public sources added after the first set; switched on once on phones that had the app before. */
+        val ADDED_LATER = setOf("linkedin")
     }
 }

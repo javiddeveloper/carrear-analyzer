@@ -1,5 +1,6 @@
 package com.careear.analyzer.ui.alerts
 
+import com.careear.analyzer.ui.theme.Space
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
@@ -95,16 +96,16 @@ fun AlertsScreen(onBack: () -> Unit, onOpenCompany: (com.careear.analyzer.data.c
             )
         },
     ) { padding ->
-        LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(bottom = Space.xl)) {
             item {
                 Text(
                     "هر چند دقیقه بررسی شود",
                     style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                    modifier = Modifier.padding(start = Space.lg, end = Space.lg, top = Space.sm),
                 )
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(horizontal = Space.lg, vertical = Space.sm),
+                    horizontalArrangement = Arrangement.spacedBy(Space.sm),
                 ) {
                     items(WatchStore.INTERVAL_CHOICES) { m ->
                         FilterChip(
@@ -118,19 +119,19 @@ fun AlertsScreen(onBack: () -> Unit, onOpenCompany: (com.careear.analyzer.data.c
                     "اندروید ممکن است بررسی را چند دقیقه عقب بیندازد، مخصوصاً وقتی گوشی در حالت استراحت است.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    modifier = Modifier.padding(horizontal = Space.lg),
                 )
-                HorizontalDivider(Modifier.padding(top = 16.dp))
+                HorizontalDivider(Modifier.padding(top = Space.lg))
                 Text(
                     "شرکت‌های دنبال‌شده",
                     style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+                    modifier = Modifier.padding(start = Space.lg, end = Space.lg, top = Space.lg, bottom = Space.xs),
                 )
                 if (followed.isEmpty()) Text(
                     "نام شرکتی را جستجو کنید، از ردیف «شرکت‌ها» بازش کنید و «دنبال کردن» را بزنید تا آگهی و تجربهٔ کاری تازه‌اش خبر داده شود.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    modifier = Modifier.padding(horizontal = Space.lg, vertical = Space.xs),
                 )
             }
             items(followed, key = { "company:" + it.hit.siteId + it.hit.id }) { f ->
@@ -153,11 +154,11 @@ fun AlertsScreen(onBack: () -> Unit, onOpenCompany: (com.careear.analyzer.data.c
                 )
             }
             item {
-                HorizontalDivider(Modifier.padding(top = 16.dp))
+                HorizontalDivider(Modifier.padding(top = Space.lg))
                 Text(
                     "جستجوهای تحت نظر (${fa(state.watched.size)} از ${fa(WatchStore.MAX_WATCHED)})",
                     style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+                    modifier = Modifier.padding(start = Space.lg, end = Space.lg, top = Space.lg, bottom = Space.xs),
                 )
             }
             if (state.searches.isEmpty()) {
@@ -219,11 +220,11 @@ internal fun FollowedRow(
     onReviews: (Boolean) -> Unit,
     onUnfollow: () -> Unit,
     modifier: Modifier = Modifier,
-) = com.careear.analyzer.ui.common.AppCard(modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), onClick = onOpen) {
-    Column(Modifier.padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = 4.dp)) {
+) = com.careear.analyzer.ui.common.AppCard(modifier.fillMaxWidth().padding(horizontal = Space.md, vertical = Space.xs), onClick = onOpen) {
+    Column(Modifier.padding(start = Space.md, top = Space.md, bottom = Space.md, end = Space.xs)) {
         androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             com.careear.analyzer.ui.common.CompanyLogo(f.hit.logoUrl, f.hit.name, size = 36.dp)
-            Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+            Column(Modifier.weight(1f).padding(horizontal = Space.md)) {
                 Text(f.hit.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Text(
                     when {
@@ -240,7 +241,7 @@ internal fun FollowedRow(
                 androidx.compose.material3.Icon(Icons.Outlined.Close, "لغو دنبال کردن ${f.hit.name}")
             }
         }
-        androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+        androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(Space.sm), modifier = Modifier.padding(top = Space.sm)) {
             FilterChip(
                 selected = f.notifyJobs, onClick = { onJobs(!f.notifyJobs) },
                 label = { Text("آگهی تازه", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
@@ -279,7 +280,7 @@ fun FollowedCompaniesScreen(onBack: () -> Unit, onOpenCompany: (com.careear.anal
             title = "هنوز شرکتی را دنبال نمی‌کنید",
             body = "نام شرکت را در جستجو بنویسید، از ردیف «شرکت‌ها» بازش کنید و «دنبال کردن» را بزنید تا آگهی و تجربهٔ کاری تازه‌اش خبر داده شود.",
             modifier = Modifier.padding(padding).fillMaxSize(),
-        ) else LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp)) {
+        ) else LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(top = Space.xs, bottom = Space.xl)) {
             items(followed, key = { it.hit.siteId + it.hit.id }) { f ->
                 FollowedRow(
                     f,

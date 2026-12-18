@@ -25,6 +25,7 @@ class ResumeViewModel(
     private val importer: ResumeImporter,
     private val analysis: AnalysisRepository,
     private val ai: AiSettings,
+    private val linkedIn: com.careear.analyzer.data.linkedin.LinkedInSession? = null,
 ) : ViewModel() {
     val library: StateFlow<ResumeLibrary> = store.library
     val aiConfig: StateFlow<AiSettings.Config> = ai.config
@@ -41,6 +42,15 @@ class ResumeViewModel(
     /** Reads a PDF into a new résumé; [onDone] gets its id. */
     fun importPdf(uri: Uri, category: ProfileCategory, title: String, onDone: (String) -> Unit = {}) = run(ResumeWork.Importing, null) {
         onDone(importer.add(uri, category, title).id)
+    }
+
+    /** Reads the user's own LinkedIn profile into a new résumé; [onDone] gets its id. */
+    fun importLinkedIn(category: ProfileCategory, title: String, onDone: (String) -> Unit = {}) = run(ResumeWork.Importing, null) {
+        val li = linkedIn ?: error("لینکدین در دسترس نیست.")
+        if (!li.isSignedIn()) throw com.careear.analyzer.data.linkedin.LinkedInLoginRequired()
+        val p = li.myProfile()
+        if (p.experience.isEmpty() && p.about.isNullOrBlank()) error("در پروفایل لینکدین‌تان سابقه یا «درباره» پیدا نشد.")
+        onDone(store.addText(com.careear.analyzer.data.linkedin.LinkedInResume.text(p), category, title.ifBlank { "از لینکدین" }).id)
     }
 
     fun replacePdf(id: String, uri: Uri) = run(ResumeWork.Importing, id) { importer.replace(id, uri) }

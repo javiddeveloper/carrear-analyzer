@@ -1,5 +1,6 @@
 package com.careear.analyzer.ui.detail
 
+import com.careear.analyzer.ui.theme.Space
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -175,11 +176,48 @@ fun JobDetailScreen(
     val bidding = freelance || divar
     // What was sent for this ad and with which résumé; the tab shows once something was sent.
     val sends = rememberSendHistory(vm.job)
+    val container = (context.applicationContext as com.careear.analyzer.CareearApp).container
+    // The ad's company on LinkedIn, looked up by itself once the ad is read; until found, its tab lets the user find or link it.
+    val liChanges by container.linkedIn.changes.collectAsStateWithLifecycle()
+    val adDetail = detail.detail
+    val liName = adDetail?.company ?: vm.job.company
+    val initialLiCompany = remember(liName, adDetail?.about?.companyPage, liChanges, bidding) {
+        if (bidding) null else container.linkedIn.cachedFor(liName, adDetail?.about?.companyPage)
+    }
+    var liLooking by remember(liName, liChanges, bidding) { mutableStateOf(initialLiCompany == null && !bidding) }
+    val linkedInCompany by androidx.compose.runtime.produceState<com.careear.analyzer.data.linkedin.LinkedInCompany?>(
+        initialValue = initialLiCompany,
+        liName, adDetail?.about?.website, adDetail?.about?.companyPage, liChanges, bidding,
+    ) {
+        if (bidding || adDetail == null) {
+            if (bidding) value = null
+            liLooking = adDetail == null && !bidding && value == null
+            return@produceState
+        }
+        val sync = container.linkedIn.cachedFor(liName, adDetail.about?.companyPage)
+        if (sync != null) {
+            value = sync
+            liLooking = false
+            return@produceState
+        }
+        liLooking = true
+        value = container.linkedIn.findFor(liName, adDetail.about?.website, adDetail.about?.companyPage)
+        liLooking = false
+    }
+    // Recent hires from the company's LinkedIn page (cached first, else silently fetched when signed in).
+    val linkedInInsights by androidx.compose.runtime.produceState<com.careear.analyzer.data.linkedin.LinkedInInsights?>(null, linkedInCompany, liChanges, bidding) {
+        val co = linkedInCompany
+        if (bidding || co == null) { value = null; return@produceState }
+        val cached = container.linkedIn.cachedInsights(co)
+        value = cached
+        if (cached == null && container.linkedIn.isSignedIn()) {
+            value = runCatching { container.linkedIn.insights(co) }.getOrNull()
+        }
+    }
     val history = DetailPage.History.takeIf { sends.isNotEmpty() }
     val pages = if (freelance) listOfNotNull(DetailPage.Ad, DetailPage.Employer, DetailPage.Bid, history)
     else if (divar) listOfNotNull(DetailPage.Ad, DetailPage.Bid, history, DetailPage.Resume, DetailPage.Analysis.takeIf { savedAnalysis != null })
-    else listOfNotNull(DetailPage.Ad, history, DetailPage.Resume, DetailPage.Company, DetailPage.Analysis.takeIf { savedAnalysis != null }, DetailPage.Reviews)
-    val container = (context.applicationContext as com.careear.analyzer.CareearApp).container
+    else listOfNotNull(DetailPage.Ad, history, DetailPage.Resume, DetailPage.Company, DetailPage.LinkedIn, DetailPage.Analysis.takeIf { savedAnalysis != null }, DetailPage.Reviews)
     val bids by container.freelance.bids.all.collectAsStateWithLifecycle()
     val bid = bids.firstOrNull { it.key == "${vm.job.siteId}:${vm.job.id}" }
     var writeBid by remember { mutableStateOf(false) }
@@ -188,6 +226,7 @@ fun JobDetailScreen(
     val employerList = rememberLazyListState()
     val bidList = rememberLazyListState()
     val resumeList = rememberLazyListState()
+    val linkedInList = rememberLazyListState()
     val page = chosen.takeIf { it in pages } ?: DetailPage.Ad
     val tab = pages.indexOf(page)
     // Each tab keeps how far it was scrolled while another tab is open.
@@ -246,8 +285,8 @@ fun JobDetailScreen(
                     Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        .padding(horizontal = Space.md, vertical = Space.sm),
+                    horizontalArrangement = Arrangement.spacedBy(Space.sm),
                 ) {
                     if (bidding) {
                         OutlinedButton(onClick = { openInCustomTab(context, vm.job.url) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("دیدن در ${vm.site.name}", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
@@ -354,16 +393,35 @@ fun JobDetailScreen(
                 },
                 selected = tab,
                 onSelect = { chosen = pages[it] },
-                modifier = Modifier.padding(vertical = 8.dp),
+                modifier = Modifier.padding(vertical = Space.sm),
             )
           }
             when (page) {
-                DetailPage.Ad -> DetailTab(detail, title = vm.job.title, onRefresh = vm::loadDetail, listState = adList)
+                DetailPage.Ad -> DetailTab(
+                    detail, title = vm.job.title, onRefresh = vm::loadDetail, listState = adList,
+                    recentHires = linkedInInsights, linkedInCompany = linkedInCompany,
+                    onOpenLinkedInTab = { chosen = DetailPage.LinkedIn },
+                )
                 DetailPage.Company -> CompanyTab(detail, vm.job, siteName = vm.site.name, onRefresh = vm::loadDetail, listState = companyList)
                 DetailPage.Analysis -> savedAnalysis?.let { com.careear.analyzer.ui.analysis.ReportTabs(it, emptyMap(), Modifier.fillMaxSize()) }
                 DetailPage.Reviews -> ReviewsTab(reviews, onRetry = vm::loadReviews, onRefresh = vm::refreshReviews, listState = reviewsList)
                 DetailPage.Resume -> com.careear.analyzer.ui.freelance.ResumeTailorTab(vm.job, detail.detail, resumeList)
                 DetailPage.History -> SendHistoryTab(sends, vm.site.name, historyList)
+                DetailPage.LinkedIn -> linkedInCompany?.let { co ->
+                    com.careear.analyzer.ui.linkedin.LinkedInCompanyTab(co, vm.job.title, linkedInList, onChangeCompany = {
+                        container.linkedIn.choose(liName.orEmpty(), null); container.linkedIn.forget(liName.orEmpty())
+                    })
+                } ?: androidx.compose.foundation.lazy.LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(start = Space.gutter, end = Space.gutter, top = Space.sm, bottom = 120.dp),
+                ) {
+                    item(key = "finder") {
+                        if (liLooking) Row(Modifier.fillMaxWidth().padding(Space.xl), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                            Text("  در حال پیدا کردن شرکت در لینکدین…", style = MaterialTheme.typography.bodyMedium)
+                        } else LinkedInPeopleCard(adDetail?.company ?: vm.job.company, adDetail?.about?.website, adDetail?.about?.companyPage?.takeIf { "linkedin.com/company/" in it })
+                    }
+                }
                 DetailPage.Employer -> com.careear.analyzer.ui.freelance.EmployerTab(detail.detail?.project, detail.loading, employerList)
                 DetailPage.Bid -> com.careear.analyzer.ui.freelance.BidTab(
                     vm.job, detail.detail, bidList, generate = writeBid, onGenerated = { writeBid = false }, onSend = { sending = true },
@@ -413,7 +471,12 @@ private fun shortLeft(t: String) = t.substringBefore(" و ").trim().take(12)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DetailTab(state: DetailState, title: String, onRefresh: () -> Unit, listState: LazyListState) {
+private fun DetailTab(
+    state: DetailState, title: String, onRefresh: () -> Unit, listState: LazyListState,
+    recentHires: com.careear.analyzer.data.linkedin.LinkedInInsights? = null,
+    linkedInCompany: com.careear.analyzer.data.linkedin.LinkedInCompany? = null,
+    onOpenLinkedInTab: () -> Unit = {},
+) {
     val d = state.detail
     // The pull indicator only answers the user's own pull, not automatic refreshes.
     var pulled by remember { mutableStateOf(false) }
@@ -427,8 +490,8 @@ private fun DetailTab(state: DetailState, title: String, onRefresh: () -> Unit, 
     PullToRefreshBox(isRefreshing = pulled && state.loading, onRefresh = { pulled = true; onRefresh() }, modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = PaddingValues(start = Space.gutter, end = Space.gutter, top = Space.sm, bottom = Space.lg),
+            verticalArrangement = Arrangement.spacedBy(Space.cardGap),
             modifier = Modifier.fillMaxSize(),
         ) {
             // The title is in the header above; not repeated here.
@@ -444,8 +507,18 @@ private fun DetailTab(state: DetailState, title: String, onRefresh: () -> Unit, 
             if (d == null && state.loading) item(key = "loading") { LoadingBlock("در حال خواندن آگهی از سایت…") }
             if (d != null) {
                 if (d.facts.isNotEmpty()) item(key = "facts") { FactsCard(d.facts) }
+                if (recentHires != null && (recentHires.recentHirePeople.isNotEmpty() || !recentHires.recentHires.isNullOrBlank())) {
+                    item(key = "recent_hires") {
+                        com.careear.analyzer.ui.linkedin.RecentHiresAdCard(
+                            insights = recentHires,
+                            company = linkedInCompany,
+                            jobTitle = title,
+                            onOpenLinkedInTab = onOpenLinkedInTab,
+                        )
+                    }
+                }
                 items(sections, key = { "section:${it.title}" }) { s ->
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                         SectionHeader(s.title)
                         // Sites leave runs of empty lines between paragraphs: one blank line is enough.
                         Text(s.body.replace(Regex("""\n[ \t\u200c]*(\n[ \t\u200c]*)+"""), "\n\n").trim(), style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 1.65.em))
@@ -463,9 +536,9 @@ private fun DetailTab(state: DetailState, title: String, onRefresh: () -> Unit, 
 @Composable
 private fun FactsCard(facts: List<JobDetail.Fact>) {
     AppCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(horizontal = Space.lg, vertical = Space.md), verticalArrangement = Arrangement.spacedBy(Space.md)) {
             facts.chunked(2).forEach { pair ->
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.md)) {
                     pair.forEach { f ->
                         Column(Modifier.weight(1f)) {
                             Text(f.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -496,8 +569,8 @@ internal fun ReviewsTab(state: ReviewsState, onRetry: (String) -> Unit, onRefres
     ) {
         LazyColumn(
             state = listState,
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(start = Space.gutter, end = Space.gutter, top = Space.sm, bottom = Space.lg),
+            verticalArrangement = Arrangement.spacedBy(Space.cardGap),
             modifier = Modifier.fillMaxSize(),
         ) {
             // 1) Company overview: one card, one overall rating, the sites it came from.
@@ -537,15 +610,15 @@ internal fun ReviewsTab(state: ReviewsState, onRetry: (String) -> Unit, onRefres
 private fun RatingSummary(state: ReviewsState, onRetry: (String) -> Unit, onOpen: (String) -> Unit) {
     val overall = state.overallRating
     AppCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.md)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.lg)) {
                 Text(
                     overall?.let { PersianText.toPersianDigits("%.1f".format(java.util.Locale.US, it)) } ?: "–",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     color = overall?.let { AppTheme.rating.forRating(it) } ?: MaterialTheme.colorScheme.onSurface,
                 )
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                     if (overall != null) StarRow(overall)
                     Text(
                         when {
@@ -577,9 +650,9 @@ private fun SourceRow(s: SourceReviews, onRetry: () -> Unit, onOpen: () -> Unit)
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(MaterialTheme.shapes.small)
             .clickable(enabled = failed || d != null, onClick = if (failed) onRetry else onOpen)
-            .padding(vertical = 6.dp),
+            .padding(vertical = Space.sm),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.md),
     ) {
         Text(s.source.name, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium, modifier = Modifier.width(96.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         when {
@@ -616,7 +689,7 @@ private fun SourceRow(s: SourceReviews, onRetry: () -> Unit, onOpen: () -> Unit)
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SourceFilters(state: ReviewsState, selected: String?, onSelect: (String?) -> Unit, sort: ReviewSort, onSort: (ReviewSort) -> Unit) {
-    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalArrangement = Arrangement.spacedBy(0.dp)) {
         if (state.found.size > 1) {
             FilterChip(selected = selected == null, onClick = { onSelect(null) }, label = { Text("همه " + PersianText.toPersianDigits(state.merged.size.toString()), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) })
             state.found.forEach { s ->
@@ -670,10 +743,10 @@ private fun ReviewCard(r: CompanyReview, sourceName: String, onOpen: () -> Unit)
         Modifier.fillMaxWidth().animateContentSize(),
         onClick = if (long) ({ expanded = !expanded }) else null,
     ) {
-        Column(Modifier.padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(start = Space.lg, end = Space.xs, top = Space.sm, bottom = Space.md), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
                 r.rating?.let { RatingBadge(it) }
-                Column(Modifier.weight(1f).padding(top = 6.dp)) {
+                Column(Modifier.weight(1f).padding(top = Space.sm)) {
                     Text(heading, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -681,7 +754,7 @@ private fun ReviewCard(r: CompanyReview, sourceName: String, onOpen: () -> Unit)
                     Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = "دیدن در $sourceName", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                 }
             }
-            Column(Modifier.padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.padding(end = Space.md), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                 Text(
                     r.body,
                     style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 1.6.em),
@@ -692,7 +765,7 @@ private fun ReviewCard(r: CompanyReview, sourceName: String, onOpen: () -> Unit)
                     r.pros.forEach { Point(it, positive = true) }
                     r.cons.forEach { Point(it, positive = false) }
                     if (r.tags.isNotEmpty()) {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                             r.tags.forEach { Label(it) }
                         }
                     }
@@ -710,12 +783,12 @@ private fun ReviewCard(r: CompanyReview, sourceName: String, onOpen: () -> Unit)
 /** A pro or con: icon + text, so meaning doesn't depend on color alone. */
 @Composable
 private fun Point(text: String, positive: Boolean) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.Top) {
         Icon(
             if (positive) Icons.Outlined.Check else Icons.Outlined.Close,
             contentDescription = if (positive) "نکتهٔ مثبت" else "نکتهٔ منفی",
             tint = if (positive) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
-            modifier = Modifier.size(18.dp).padding(top = 2.dp),
+            modifier = Modifier.size(18.dp).padding(top = Space.xs),
         )
         Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
     }
@@ -730,12 +803,12 @@ private fun LoadingBlock(text: String) {
     val shade = MaterialTheme.colorScheme.surfaceContainerHigh
     Column(
         Modifier.fillMaxWidth().semantics { contentDescription = text },
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.md),
     ) {
         AppCard(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.md)) {
                 repeat(3) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Space.md)) {
                         repeat(2) { Box(Modifier.weight(1f).height(28.dp).clip(MaterialTheme.shapes.extraSmall).background(shade)) }
                     }
                 }
@@ -774,8 +847,8 @@ private fun CompanyTab(state: DetailState, job: JobPosting, siteName: String, on
     PullToRefreshBox(isRefreshing = pulled && state.loading, onRefresh = { pulled = true; onRefresh() }, modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(start = Space.gutter, end = Space.gutter, top = Space.sm, bottom = Space.lg),
+            verticalArrangement = Arrangement.spacedBy(Space.cardGap),
             modifier = Modifier.fillMaxSize(),
         ) {
             if (d == null) {
@@ -794,7 +867,7 @@ private fun CompanyTab(state: DetailState, job: JobPosting, siteName: String, on
             }
             item(key = "head") {
                 AppCard(Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(Modifier.padding(Space.lg), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
                         CompanyLogo(d.logoUrl ?: job.logoUrl, d.company ?: job.company, size = 52.dp)
                         Column(Modifier.weight(1f)) {
                             Text(d.company ?: job.company ?: "شرکت", style = MaterialTheme.typography.titleMedium.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content))
@@ -805,7 +878,7 @@ private fun CompanyTab(state: DetailState, job: JobPosting, siteName: String, on
             }
             item(key = "facts") {
                 AppCard(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(vertical = 4.dp)) {
+                    Column(Modifier.padding(vertical = Space.xs)) {
                         AboutRow(Icons.Outlined.Language, "وب‌سایت", a.website?.removePrefix("https://")?.removePrefix("http://")?.removePrefix("www.")?.trimEnd('/'), none,
                             onClick = a.website?.let { w -> { openInCustomTab(context, w) } })
                         AboutRow(Icons.Outlined.Factory, "صنعت", a.industry, none)
@@ -819,7 +892,7 @@ private fun CompanyTab(state: DetailState, job: JobPosting, siteName: String, on
             }
             item(key = "intro") {
                 AppCard(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(Modifier.padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                         SectionHeader("معرفی شرکت")
                         val text = a.description?.replace(Regex("""\n[ \t\u200c]*(\n[ \t\u200c]*)+"""), "\n\n")?.trim()
                         if (text.isNullOrBlank()) Text(none, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -837,9 +910,9 @@ private fun AboutRow(icon: ImageVector, label: String, value: String?, missing: 
     Row(
         Modifier.fillMaxWidth().heightIn(min = 52.dp)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = Space.lg, vertical = Space.sm),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.md),
     ) {
         Icon(icon, null, Modifier.size(22.dp), tint = if (value != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
         Column(Modifier.weight(1f)) {
@@ -861,5 +934,5 @@ private fun AboutRow(icon: ImageVector, label: String, value: String?, missing: 
 /** The ad screen's tabs; «تحلیل» only for an ad that has one. */
 enum class DetailPage(val label: String) {
     Ad("جزئیات آگهی"), Resume("رزومه"), Company("دربارهٔ شرکت"), Analysis("تحلیل"), Reviews("تجربهٔ کارکنان"),
-    Employer("کارفرما و رقبا"), Bid("پیشنهاد من"), History("ارسال‌ها"),
+    Employer("کارفرما و رقبا"), Bid("پیشنهاد من"), History("ارسال‌ها"), LinkedIn("لینکدین"),
 }

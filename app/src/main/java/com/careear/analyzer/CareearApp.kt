@@ -1,5 +1,6 @@
 package com.careear.analyzer
 
+import kotlinx.coroutines.launch
 import android.app.Application
 import android.webkit.CookieManager
 import android.webkit.WebSettings
@@ -36,6 +37,8 @@ import com.careear.analyzer.data.reviews.tajrobewiki.TajrobewikiAdapter
 class AppContainer(private val app: Application) {
     val accountStore = AccountStore(app).also { it.enablePublicSources(com.careear.analyzer.data.JobSites.publicSources.map { s -> s.id }) }
     val sourceSettings = com.careear.analyzer.data.SourceSettings(app)
+    /** Each site's own search filters (the tab's filter sheet). */
+    val siteFilters = com.careear.analyzer.data.filters.SiteFilterStore(app, sourceSettings)
     val tabLayout = com.careear.analyzer.data.TabLayout(app)
     val helpSettings = com.careear.analyzer.ui.common.HelpSettings(app)
     val telegram by lazy { com.careear.analyzer.data.adapter.sources.TelegramAdapter(http) { sourceSettings.active } }
@@ -91,6 +94,12 @@ class AppContainer(private val app: Application) {
     /** One off-screen WebView per site, shared by search and the application reader. */
     private val loader = WebPageLoader(app)
 
+    /** LinkedIn's signed-in pages: people at a company and hiring posts, only when the user asks. */
+    val linkedIn = com.careear.analyzer.data.linkedin.LinkedInSession(app, loader, cache)
+    val linkedInAnalyzer by lazy { com.careear.analyzer.data.linkedin.LinkedInTeamAnalyzer(linkedIn, aiClient, cache, knowledgeBlock) }
+    /** LinkedIn's English into Persian, with Google Translate. */
+    val translator by lazy { com.careear.analyzer.data.translate.Translator(app, http) }
+
     val jobRepository = JobRepository(
         loader = loader,
         cache = cache,
@@ -100,10 +109,12 @@ class AppContainer(private val app: Application) {
             com.careear.analyzer.data.adapter.sources.QueraAdapter(),
             com.careear.analyzer.data.adapter.sources.DivarAdapter(),
             telegram,
+            com.careear.analyzer.data.adapter.sources.LinkedInAdapter(http, options = { siteFilters.of(com.careear.analyzer.data.JobSites.LINKEDIN.id) }, posts = linkedIn::hiringPosts, postDetail = linkedIn::postDetail),
             com.careear.analyzer.data.adapter.sources.PonishaAdapter(),
             com.careear.analyzer.data.adapter.sources.KarlancerAdapter(http),
         ),
         onSeen = { adHistory.record(it) },
+        optionsFor = { siteFilters.of(it) },
     )
 
     val applicationStore = com.careear.analyzer.data.applications.ApplicationStore(app)
@@ -158,10 +169,25 @@ class AppContainer(private val app: Application) {
     }
     val records by lazy { com.careear.analyzer.data.records.RecordsRepository(http, cache, loader, aiClient, knowledgeBlock) }
     val resumeTailor by lazy { com.careear.analyzer.data.resume.ResumeTailor(app, aiClient, knowledgeBlock) }
+    val jobvisionSalary by lazy { com.careear.analyzer.data.salary.JobvisionSalaryClient(http, cache) }
+    val salaryBenchmarks = com.careear.analyzer.data.salary.SalaryBenchmarkStore(app)
     val analysisRunner = com.careear.analyzer.data.analysis.AnalysisRunner(
         jobRepository, reviewRepository, resumeStore, analysisRepository, aiSettings,
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate),
         insights = { jobInsights.full(it) },
+        linkedIn = { job, targetRole ->
+            val li = linkedIn
+            val co = job.company?.takeIf { it.isNotBlank() }?.let { name -> li.chosenCompany(name) ?: if (li.isSignedIn()) li.findFor(name, null, null) else null }
+            co?.let { c -> linkedInAnalyzer.collectSnapshot(c, job.title.ifBlank { targetRole }) }
+        },
+        salaryBenchmark = { job, targetRole ->
+            val key = "${job.siteId}:${job.id}"
+            val existing = salaryBenchmarks.resolve(key, targetRole)
+            val resolved = existing ?: jobvisionSalary.autoMatchAndFetch(job.title, targetRole)?.also {
+                salaryBenchmarks.save(key, targetRole, it)
+            }
+            resolved?.toAnalysisJson()
+        },
     )
 }
 

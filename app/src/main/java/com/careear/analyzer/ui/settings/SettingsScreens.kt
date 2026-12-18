@@ -1,5 +1,6 @@
 package com.careear.analyzer.ui.settings
 
+import com.careear.analyzer.ui.theme.Space
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
@@ -75,18 +76,18 @@ private fun SubScreen(title: String, onBack: () -> Unit, snackbar: SnackbarHostS
         },
     ) { padding ->
         Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.lg, vertical = Space.sm),
+            verticalArrangement = Arrangement.spacedBy(Space.lg),
         ) { content() }
     }
 }
 
 @Composable
 private fun Group(title: String, note: String? = null, content: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 8.dp))
+    Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+        Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = Space.sm))
         AppCard(Modifier.fillMaxWidth()) { Column { content() } }
-        note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp)) }
+        note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = Space.sm)) }
     }
 }
 
@@ -100,8 +101,8 @@ fun SettingsScreen(onBack: () -> Unit) {
     androidx.compose.runtime.LaunchedEffect(Unit) { historySize = c.adHistory.size() }
     var confirm by remember { mutableStateOf(false) }
     SubScreen("تنظیمات", onBack, snackbar, com.careear.analyzer.ui.common.HelpTopics.settings) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("ظاهر", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 8.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+            Text("ظاهر", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = Space.sm))
             com.careear.analyzer.ui.profile.ThemePicker()
         }
         val showHelp by c.helpSettings.show.collectAsStateWithLifecycle()
@@ -124,7 +125,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                 trailingContent = {
                     TextButton(onClick = { confirm = true }, enabled = historySize > 0) {
                         Icon(Icons.Outlined.DeleteOutline, null)
-                        Text("پاک کردن", Modifier.padding(start = 6.dp), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        Text("پاک کردن", Modifier.padding(start = Space.sm), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                 },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
@@ -158,7 +159,7 @@ fun SourcesScreen(onBack: () -> Unit) {
         listOf(SiteKind.Public, SiteKind.Freelance).forEach { kind ->
             Group(kind.label, note = if (kind == SiteKind.Freelance) "پروژه‌ها هم مثل آگهی‌ها در تب خودشان می‌آیند و برای جستجوهای تحت نظر اعلان می‌شوند." else null) {
                 JobSites.publicSources.filter { it.kind == kind }.forEachIndexed { i, site ->
-                    if (i > 0) HorizontalDivider(Modifier.padding(start = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    if (i > 0) HorizontalDivider(Modifier.padding(start = Space.lg), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                     val on = site.id in connected
                     ListItem(
                         headlineContent = { Text(site.name) },
@@ -167,12 +168,69 @@ fun SourcesScreen(onBack: () -> Unit) {
                             Switch(checked = on, onCheckedChange = { v -> if (v) c.accountStore.connect(site.id, asGuest = true) else c.accountStore.disconnect(site.id) })
                         },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier = Modifier.padding(vertical = 2.dp),
+                        modifier = Modifier.padding(vertical = Space.xs),
                     )
                 }
             }
         }
         TelegramChannels(snackbar)
+        LinkedInPlace()
+    }
+}
+
+/** Places LinkedIn has many jobs in; blank is remote anywhere. */
+private val LINKEDIN_PLACES = listOf("" to "دورکاری، همه‌جا", "Germany" to "آلمان", "Netherlands" to "هلند", "United Arab Emirates" to "امارات", "Turkey" to "ترکیه", "Canada" to "کانادا")
+
+/** Where LinkedIn's tab looks: it lists no jobs located in Iran. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LinkedInPlace() {
+    val c = (LocalContext.current.applicationContext as CareearApp).container
+    val place by c.sourceSettings.linkedinLocation.collectAsStateWithLifecycle()
+    var input by remember(place) { mutableStateOf(place) }
+    var signedIn by remember { mutableStateOf(c.linkedIn.isSignedIn()) }
+    var postsOn by remember { mutableStateOf(c.linkedIn.postsOn) }
+    var login by remember { mutableStateOf(false) }
+    Group("حساب لینکدین", note = "با ورود، پست‌های استخدام هم در تب لینکدین می‌آیند و در صفحهٔ شرکتِ هر آگهی می‌توانید کارکنان فعلی و قبلی را ببینید. این‌ها فقط موقع جستجوی خودتان خوانده می‌شوند، نه در بررسی پس‌زمینه.") {
+        ListItem(
+            headlineContent = { Text(if (signedIn) "وارد شده‌اید" else "وارد نشده‌اید") },
+            trailingContent = { TextButton(onClick = { login = true }) { Text(if (signedIn) "ورود دوباره" else "ورود به لینکدین") } },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        )
+        HorizontalDivider(Modifier.padding(start = Space.lg), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        ListItem(
+            headlineContent = { Text("پست‌های استخدام") },
+            supportingContent = { Text("پست‌هایی که کسی در آن‌ها نیرو می‌خواهد، بالای آگهی‌های لینکدین") },
+            trailingContent = { Switch(checked = postsOn, enabled = signedIn, onCheckedChange = { postsOn = it; c.linkedIn.postsOn = it }) },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        )
+    }
+    if (login) com.careear.analyzer.ui.profile.TrackingLoginDialog(
+        site = JobSites.LINKEDIN, title = "ورود به لینکدین", note = com.careear.analyzer.ui.detail.LINKEDIN_LOGIN_NOTE,
+        onDone = { login = false; signedIn = c.linkedIn.isSignedIn() }, onCancel = { login = false },
+    )
+    Group("مکان آگهی‌های لینکدین", note = "لینکدین آگهی با محل ایران ندارد. پیش‌فرض، کارهای دورکاری در همهٔ دنیاست؛ می‌توانید یک کشور یا شهر را به انگلیسی بنویسید.") {
+        Column(Modifier.padding(horizontal = Space.lg, vertical = Space.sm), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                LINKEDIN_PLACES.forEach { (value, label) ->
+                    androidx.compose.material3.FilterChip(
+                        selected = place.equals(value, ignoreCase = true),
+                        onClick = { c.sourceSettings.setLinkedinLocation(value) },
+                        label = { Text(label) },
+                    )
+                }
+            }
+            com.careear.analyzer.ui.common.AppTextField(
+                value = input,
+                onValueChange = { input = it },
+                label = { Text("مکان دیگر (به انگلیسی)") },
+                singleLine = true,
+                trailingIcon = {
+                    if (input.trim() != place) TextButton(onClick = { c.sourceSettings.setLinkedinLocation(input) }) { Text("ذخیره") }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 
@@ -208,16 +266,16 @@ private fun TelegramChannels(snackbar: SnackbarHostState) {
             else -> { looking = true; scope.launch { preview = runCatching { c.telegram.info(name) }.getOrNull(); if (preview == null) error = "کانال عمومی با نام @$name پیدا نشد."; looking = false } }
         }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = Space.sm)) {
             Text("کانال‌های تلگرام", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
             Text("${PersianText.toPersianDigits(c.sourceSettings.active.size.toString())} از ${PersianText.toPersianDigits(channels.size.toString())} روشن", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         // Add: type, look it up, see it, then add.
         AppCard(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+            Column(Modifier.padding(Space.md), verticalArrangement = Arrangement.spacedBy(Space.md)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                    com.careear.analyzer.ui.common.AppTextField(
                         value = input, onValueChange = { input = it; error = null; preview = null }, singleLine = true,
                         label = { Text("افزودن کانال") }, placeholder = { Text("@channel یا لینک t.me") },
                         isError = error != null,
@@ -233,7 +291,7 @@ private fun TelegramChannels(snackbar: SnackbarHostState) {
                 androidx.compose.animation.AnimatedVisibility(preview != null) {
                     preview?.let { p ->
                         androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.medium) {
-                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Column(Modifier.padding(Space.md), verticalArrangement = Arrangement.spacedBy(Space.md)) {
                                 ChannelSummary(p)
                                 androidx.compose.material3.Button(
                                     onClick = {
@@ -242,15 +300,15 @@ private fun TelegramChannels(snackbar: SnackbarHostState) {
                                         scope.launch { snackbar.showSnackbar("@${p.name} اضافه شد و در جستجو می‌آید") }
                                     },
                                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                ) { Icon(Icons.Outlined.Add, null); Text("افزودن به منابع", Modifier.padding(start = 8.dp), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+                                ) { Icon(Icons.Outlined.Add, null); Text("افزودن به منابع", Modifier.padding(start = Space.sm), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
                             }
                         }
                     }
                 }
                 val suggestions = SUGGESTED.filter { s -> channels.none { it.equals(s, true) } }
-                if (suggestions.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (suggestions.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                     Text("پیشنهادی", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                         suggestions.forEach { s ->
                             androidx.compose.material3.AssistChip(
                                 onClick = { c.sourceSettings.add(s) },
@@ -264,7 +322,7 @@ private fun TelegramChannels(snackbar: SnackbarHostState) {
         }
         if (channels.isEmpty()) Text(
             "هنوز کانالی ندارید؛ از پیشنهادی‌ها بزنید یا نام کانالی را بنویسید.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = Space.sm),
         ) else AppCard(Modifier.fillMaxWidth()) {
             Column {
                 channels.forEachIndexed { i, ch ->
@@ -272,12 +330,12 @@ private fun TelegramChannels(snackbar: SnackbarHostState) {
                     val info = infos[ch]
                     val on = ch !in off
                     Row(
-                        Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+                        Modifier.fillMaxWidth().padding(start = Space.md, end = Space.xs, top = Space.md, bottom = Space.md),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(Space.md),
                     ) {
                         com.careear.analyzer.ui.common.CompanyLogo(info?.photo, info?.title ?: ch, size = 44.dp)
-                        Column(Modifier.weight(1f).then(if (on) Modifier else Modifier.alpha(0.55f)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(Modifier.weight(1f).then(if (on) Modifier else Modifier.alpha(0.55f)), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                             Text(info?.title ?: "@$ch", style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             Text(
                                 listOfNotNull("@$ch", info?.members?.let { "${membersFa(it)} عضو" }, info?.lastPost?.let { lastPostFa(it) })
@@ -301,16 +359,16 @@ private fun TelegramChannels(snackbar: SnackbarHostState) {
         }
         Text(
             "فقط کانال‌های عمومی خوانده می‌شوند و پست‌های بیش از ۴۵ روز پیش نمی‌آیند. نوار سبز یعنی چه سهمی از پست‌های اخیر کانال آگهی کاری است.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = Space.sm),
         )
     }
 }
 
 @Composable
 private fun ChannelSummary(p: com.careear.analyzer.data.adapter.sources.ChannelInfo) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
         com.careear.analyzer.ui.common.CompanyLogo(p.photo, p.title, size = 52.dp)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             Text(p.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2)
             Text(
                 listOfNotNull("@${p.name}", p.members?.let { "${membersFa(it)} عضو" }, p.lastPost?.let { lastPostFa(it) }).joinToString(" · "),
@@ -329,7 +387,7 @@ private fun ChannelSummary(p: com.careear.analyzer.data.adapter.sources.ChannelI
 @Composable
 private fun JobShareBar(percent: Int) {
     val color = when { percent >= 60 -> Color(0xFF34C46A); percent >= 30 -> Color(0xFFF5B425); else -> MaterialTheme.colorScheme.outline }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 2.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm), modifier = Modifier.padding(top = Space.xs)) {
         androidx.compose.foundation.layout.Box(
             Modifier.width(72.dp).height(5.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest),
         ) {
@@ -372,7 +430,7 @@ private fun SearchTabs() {
     val sites = JobSites.all.filter { it.id in connected }
     val ordered = layout.sorted(sites)
     val shownCount = layout.tabs(sites).size
-    val divider = @Composable { HorizontalDivider(Modifier.padding(start = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)) }
+    val divider = @Composable { HorizontalDivider(Modifier.padding(start = Space.lg), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)) }
 
     Group("بخش‌ها", note = "بخشی که خاموش باشد در جستجو و اعلان‌ها نمی‌آید؛ هر وقت خواستید دوباره روشنش کنید.") {
         com.careear.analyzer.data.Section.entries.forEachIndexed { i, section ->
@@ -395,14 +453,14 @@ private fun SearchTabs() {
         if (ordered.isEmpty()) Text(
             "هنوز به هیچ سایتی وصل نیستید.",
             style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(Space.lg),
         )
         ordered.forEachIndexed { i, site ->
             if (i > 0) divider()
             val sectionOn = layout.sectionOn(site.kind)
             val shown = layout.shows(site)
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 4.dp, end = 12.dp).alpha(if (sectionOn) 1f else 0.45f),
+                Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = Space.xs, end = Space.md).alpha(if (sectionOn) 1f else 0.45f),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = { c.tabLayout.move(sites, site.id, -1) }, enabled = i > 0) {
@@ -411,7 +469,7 @@ private fun SearchTabs() {
                 IconButton(onClick = { c.tabLayout.move(sites, site.id, +1) }, enabled = i < ordered.lastIndex) {
                     Icon(Icons.Filled.KeyboardArrowDown, "بردن ${site.name} به پایین")
                 }
-                Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                Column(Modifier.weight(1f).padding(horizontal = Space.sm)) {
                     Text(site.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
                     Text(
                         if (!sectionOn) "بخش ${com.careear.analyzer.data.Section.of(site.kind).label} خاموش است" else site.kind.label,
@@ -429,7 +487,7 @@ private fun SearchTabs() {
         }
         if (layout != com.careear.analyzer.data.Layout()) {
             divider()
-            TextButton(onClick = { c.tabLayout.reset() }, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp).heightIn(min = 48.dp)) {
+            TextButton(onClick = { c.tabLayout.reset() }, modifier = Modifier.padding(horizontal = Space.sm, vertical = Space.xs).heightIn(min = 48.dp)) {
                 Text("برگرداندن به حالت اول", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }

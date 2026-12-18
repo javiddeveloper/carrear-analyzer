@@ -12,12 +12,12 @@ import com.careear.analyzer.data.util.PersianText
 object AnalysisText {
     /** The report's parts, in the order of its tabs. */
     enum class Part(val label: String) {
-        Summary("خلاصه"), Requirements("نیازمندی‌ها"), Fit("قوت و کمبود"), Company("شرکت"), Reviews("تجربه‌ها"), Interview("مصاحبه")
+        Summary("خلاصه"), Requirements("نیازمندی‌ها"), Fit("قوت و کمبود"), Company("شرکت"), LinkedIn("لینکدین"), Reviews("تجربه‌ها"), Interview("مصاحبه")
     }
 
     /** The whole report (without the reviews' full texts, which would bury the rest). */
     fun of(saved: SavedAnalysis, siteName: String? = null): String = build(saved, siteName, null) {
-        listOf(Part.Summary, Part.Requirements, Part.Fit, Part.Company, Part.Interview).forEach { write(it, saved, emptyMap()) }
+        listOf(Part.Summary, Part.Requirements, Part.Fit, Part.Company, Part.LinkedIn, Part.Interview).forEach { write(it, saved, emptyMap()) }
     }
 
     /**
@@ -92,6 +92,22 @@ object AnalysisText {
                 para("حقوق از نگاه کارکنان", c.salary)
                 para("مصاحبه از نگاه کارکنان", c.interview)
                 section("هشدارها", c.redFlags)
+            }
+            Part.LinkedIn -> a.linkedInReport?.let { lr ->
+                if (lr.professionalismScore > 0) {
+                    line("")
+                    line("سطح حرفه‌ای بودن تیم: ${n(lr.professionalismScore)}٪" + lr.professionalismLevel.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty())
+                }
+                para("جمع‌بندی لینکدین", lr.overallVerdict)
+                para("حرفه‌ای بودن تیم", lr.professionalismSummary)
+                section("نشانه‌های حرفه‌ای بودن", lr.professionalismSignals)
+                para("روند رشد و استخدام", lr.growthSummary)
+                para("افراد تازه‌استخدام‌شده", lr.recentHiresSummary)
+                para("سابقه و ماندگاری هم‌گروهی‌ها", lr.tenureSummary)
+                para("سیگنال خروج و ماندگاری", lr.turnoverSignal)
+                para("روحیات و فضای تیم (از روی کامنت‌ها)", lr.cultureSummary)
+                section("نشانه‌های مثبت لینکدین", lr.greenFlags)
+                section("هشدارهای لینکدین", lr.redFlags)
             }
             Part.Reviews -> saved.reviews.forEachIndexed { i, r ->
                 line("")

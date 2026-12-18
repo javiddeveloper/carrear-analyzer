@@ -1,5 +1,6 @@
 package com.careear.analyzer.ui.profile
 
+import com.careear.analyzer.ui.theme.Space
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,7 +47,7 @@ fun ProfileSheet(vm: AccountsViewModel, onDismiss: () -> Unit) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = Space.xxl)) {
             Text("پروفایل", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(20.dp))
             Text("توکن‌ها و اتصال حساب‌ها", style = MaterialTheme.typography.titleMedium)
@@ -54,7 +55,7 @@ fun ProfileSheet(vm: AccountsViewModel, onDismiss: () -> Unit) {
                 "ورود با حساب در کروم انجام می‌شود، پس رمزهای ذخیره‌شده و ورود با گوگل کار می‌کنند. اپ به نشست کروم دسترسی ندارد؛ برای پیگیری وضعیت رزومه‌ها در جابینجا و جاب‌ویژن، «اتصال برای پیگیری» را بزنید و یک بار داخل اپ وارد شوید. در حالت مهمان فقط جستجو می‌کنید.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
+                modifier = Modifier.padding(top = Space.xs, bottom = Space.sm),
             )
             vm.sites.forEachIndexed { i, site ->
                 if (i > 0) HorizontalDivider()
@@ -96,9 +97,9 @@ private fun SiteRow(
     onDisconnect: () -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 10.dp),
+        Modifier.fillMaxWidth().padding(vertical = Space.md),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.md),
     ) {
         Column(Modifier.weight(1f)) {
             Text(site.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)

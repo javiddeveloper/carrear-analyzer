@@ -43,6 +43,8 @@ object AnalysisPayload {
     fun build(
         profile: ResumeProfile, job: JobPosting, detail: JobDetail, reviews: List<CompanyReview>,
         context: com.careear.analyzer.data.insights.JobInsight? = null, resumeNote: String = "",
+        linkedIn: kotlinx.serialization.json.JsonObject? = null,
+        salaryBenchmark: kotlinx.serialization.json.JsonObject? = null,
     ): Built {
         val terms = RoleMatcher.termsFor(profile.targetRole)
         val (related, other) = reviews.partition { RoleMatcher.isRelevant(it, terms) }
@@ -68,6 +70,8 @@ object AnalysisPayload {
             context?.company?.let { put("employer", employer(it)) }
             context?.signals?.let { s -> adSignals(s, job)?.let { put("adSignals", it) } }
             context?.let { c -> history(c)?.let { put("myHistory", it) } }
+            linkedIn?.let { put("linkedIn", it) }
+            salaryBenchmark?.let { put("salaryBenchmark", it) }
         }.toString()
         return Built(json, sentRelated.size, sentRelated.size + sentOther.size, sentRelated.map { ref(it, true) } + sentOther.map { ref(it, false) })
     }

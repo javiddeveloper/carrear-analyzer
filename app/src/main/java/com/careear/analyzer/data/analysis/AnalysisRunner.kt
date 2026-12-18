@@ -41,6 +41,10 @@ class AnalysisRunner(
     private val scope: CoroutineScope,
     /** Employer numbers, ad history and the user's applications for an ad; null if unavailable. */
     private val insights: suspend (JobPosting) -> com.careear.analyzer.data.insights.JobInsight? = { null },
+    /** The company's LinkedIn snapshot (insights, teammates & comments), when signed in; null otherwise. */
+    private val linkedIn: suspend (JobPosting, String) -> com.careear.analyzer.data.linkedin.LinkedInSnapshot? = { _, _ -> null },
+    /** Current-year market salary benchmark (JobVision or user's manual range) for this ad/role. */
+    private val salaryBenchmark: suspend (JobPosting, String) -> kotlinx.serialization.json.JsonObject? = { _, _ -> null },
 ) {
     /** The résumé an analysis of [job] uses: the one picked for it, else its category's main one. */
     fun resumeFor(job: JobPosting) = resumes.pick(ProfileCategory.forSite(job.siteId), "${job.siteId}:${job.id}")
@@ -125,8 +129,10 @@ class AnalysisRunner(
         onStep(AnalysisStep.ReadingReviews)
         val companyReviews = readReviews(job)
         val context = runCatching { withTimeoutOrNull(REVIEWS_TIMEOUT_MS) { insights(job) } }.getOrNull()
+        val li = try { withTimeoutOrNull(LINKEDIN_TIMEOUT_MS) { linkedIn(job, profile.targetRole) } } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+        val sal = try { withTimeoutOrNull(SALARY_TIMEOUT_MS) { salaryBenchmark(job, profile.targetRole) } } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
         onStep(AnalysisStep.Thinking)
-        analysis.analyze(profile, job, detail, companyReviews, context, picked)
+        analysis.analyze(profile, job, detail, companyReviews, context, picked, li?.payloadJson, sal, li)
     }
 
     /** Every review site's reviews of the company, cached copies first; a site that fails is skipped. */
@@ -146,6 +152,8 @@ class AnalysisRunner(
     private companion object {
         const val AD_TIMEOUT_MS = 60_000L
         const val REVIEWS_TIMEOUT_MS = 40_000L
+        private const val LINKEDIN_TIMEOUT_MS = 90_000L
+        private const val SALARY_TIMEOUT_MS = 12_000L
         const val AD_FAILED = "متن آگهی خوانده نشد. یک بار صفحهٔ آگهی را باز کنید و دوباره امتحان کنید."
     }
 }

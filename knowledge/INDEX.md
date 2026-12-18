@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-11
+updated: 2026-12-19
 tags: [gf]
 ---
 # کاریابی (Careear Analyzer) — نقشهٔ پروژه
@@ -47,6 +47,8 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 - [[modules/ai-analysis]] — تحلیل آگهی با AI، امتیاز کلی، تب «تحلیل‌ها»، اعتبار سرویس
 - [[modules/resume]] — چند رزومه با دسته (استخدام/فریلنسی)، پروفایل، انتخاب خودکار برای هر آگهی
 - [[modules/knowledge-base]] — پایگاه دانش AI (قانون، معیار، لحن) و «از من بپرس»
+- [[modules/linkedin]] — جستجو، شرکت، افراد، پروفایل، کامنت‌ها، یادداشت اتصال و تحلیل تیم لینکدین
+- [[modules/salary]] — مرجع زندهٔ حقوق سال جاری از جاب‌ویژن، کارت حقوق پیشنهادی و باتم‌شیت انتخاب/دستی
 - [[modules/util]] — `PersianText` (تاریخ جلالی، ارقام، نرمال‌سازی نام شرکت) و تست‌ها
 
 معماری: [[architecture]] · وضعیت فعلی: [CURRENT](../hand-off/CURRENT.md)

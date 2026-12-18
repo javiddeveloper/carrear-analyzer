@@ -1,5 +1,6 @@
 package com.careear.analyzer.ui.freelance
 
+import com.careear.analyzer.ui.theme.Space
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -86,19 +87,19 @@ fun ResumeTailorTab(job: JobPosting, detail: JobDetail?, listState: LazyListStat
             }
         }
     }
-    LazyColumn(state = listState, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxSize()) {
+    LazyColumn(state = listState, contentPadding = PaddingValues(Space.gutter), verticalArrangement = Arrangement.spacedBy(Space.cardGap), modifier = Modifier.fillMaxSize()) {
         if (resume != null && !busy) item { com.careear.analyzer.ui.resume.ResumePickerChip(job) }
         when {
             busy -> item {
                 AppCard(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(24.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.padding(Space.xl).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.cardGap)) {
                         CircularProgressIndicator()
                         Text("در حال مقایسهٔ رزومه با خواسته‌های این آگهی…")
                     }
                 }
             }
             saved == null -> item {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
                     EmptyState(
                         Icons.Outlined.Description, "رزومه برای همین آگهی",
                         when {
@@ -116,7 +117,7 @@ fun ResumeTailorTab(job: JobPosting, detail: JobDetail?, listState: LazyListStat
             else -> {
                 if (saved.headline.isNotBlank()) item(key = "headline") {
                     AppCard(Modifier.fillMaxWidth()) {
-                        Row(Modifier.padding(start = 14.dp, top = 6.dp, bottom = 6.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.padding(start = Space.lg, top = Space.sm, bottom = Space.sm, end = Space.xs), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text("عنوان بالای رزومه", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(saved.headline, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -127,16 +128,16 @@ fun ResumeTailorTab(job: JobPosting, detail: JobDetail?, listState: LazyListStat
                 }
                 if (saved.keywords.isNotEmpty()) item(key = "kw") {
                     AppCard(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(Modifier.padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                             Text("کلیدواژه‌های آگهی که در رزومه نیست", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             Text("اگر واقعاً بلدید، با همین کلمه‌ها در رزومه بیاورید؛ سامانه‌های غربالگری دنبال همین‌ها هستند.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { saved.keywords.forEach { SuggestionChip(onClick = { copyText(context, it) }, label = { Text(it, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }) } }
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm)) { saved.keywords.forEach { SuggestionChip(onClick = { copyText(context, it) }, label = { Text(it, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }) } }
                         }
                     }
                 }
                 val groups = saved.items.groupBy { it.section }.toList().sortedBy { (s, _) -> SECTION_ORDER.indexOf(s).let { if (it < 0) 99 else it } }
                 groups.forEach { (section, list) ->
-                    item(key = "s$section") { Text(section, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 4.dp, top = 6.dp)) }
+                    item(key = "s$section") { Text(section, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = Space.xs, top = Space.sm)) }
                     items(list, key = { "i" + section + it.text.hashCode() }) { TailorCard(it) }
                 }
                 item(key = "again") {
@@ -159,20 +160,20 @@ fun ResumeTailorTab(job: JobPosting, detail: JobDetail?, listState: LazyListStat
 private fun TailorCard(t: TailorItem) {
     val context = LocalContext.current
     AppCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(start = 14.dp, end = 4.dp, top = 10.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(start = Space.lg, end = Space.xs, top = Space.md, bottom = Space.md), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val col = actionColor(t.action)
                 Surface(color = col.copy(alpha = 0.16f), shape = MaterialTheme.shapes.small) {
-                    Text(actionLabel(t.action), color = col, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+                    Text(actionLabel(t.action), color = col, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = Space.sm, vertical = Space.xs))
                 }
                 Spacer(Modifier.weight(1f))
                 IconButton(onClick = { copyText(context, t.text) }) { Icon(Icons.Outlined.ContentCopy, "کپی متن") }
             }
             t.current?.takeIf { it.isNotBlank() }?.let {
-                Text("الان: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 10.dp))
+                Text("الان: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = Space.md))
             }
-            Text(t.text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(end = 10.dp))
-            if (t.why.isNotBlank()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(end = 10.dp)) {
+            Text(t.text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(end = Space.md))
+            if (t.why.isNotBlank()) Row(horizontalArrangement = Arrangement.spacedBy(Space.sm), modifier = Modifier.padding(end = Space.md)) {
                 Text("چرا:", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(t.why, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

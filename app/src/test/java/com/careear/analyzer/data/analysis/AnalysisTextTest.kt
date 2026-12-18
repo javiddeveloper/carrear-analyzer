@@ -105,7 +105,7 @@ class AnalysisTextTest {
     @Test fun everyTabHasAPart() {
         // The report's tabs map onto the parts by name.
         assertEquals(
-            listOf("Summary", "Requirements", "Fit", "Company", "Reviews", "Interview"),
+            listOf("Summary", "Requirements", "Fit", "Company", "LinkedIn", "Reviews", "Interview"),
             AnalysisText.Part.entries.map { it.name },
         )
     }

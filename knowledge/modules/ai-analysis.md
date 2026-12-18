@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-14
+updated: 2026-12-19
 tags: [gf]
 ---
 # ai-analysis
@@ -34,3 +34,8 @@ tags: [gf]
 - `data/analysis/AnalysisText.kt` — گزارش به متن ساده: `of` (کل) و `part(Part)` برای هر زبانه (خلاصه، نیازمندی‌ها، قوت و کمبود، شرکت، تجربه‌ها، مصاحبه)؛ بخش خالی حذف می‌شود.
 - صفحهٔ گزارش: دکمهٔ کپی، «⋮ ← حذف تحلیل»، «اشتراک «…»» بالای هر زبانه (share sheet). فهرست تحلیل‌ها: نگه داشتن انگشت ← کپی / حذف. حذف با `AnalysisStore.remove`.
 - پرامپت‌ها پایگاه دانش کاربر را دارند؛ نگاه کنید به [knowledge-base](knowledge-base.md).
+
+## تغییرات 2026-12-19
+- ادغام `LinkedInSnapshot` (آمار شرکت + سابقه/ماندگاری هم‌گروهی‌ها + کامنت‌ها) و `salaryBenchmark` (جاب‌ویژن/دستی) در پرامپت اصلی `AnalysisRepository` (`maxTokens = 3_400`).
+- افزودن `JobAnalysis.salaryRange` و `JobAnalysis.linkedInReport`؛ تب جدید `ReportTab.LinkedIn` («لینکدین») و `AnalysisText.Part.LinkedIn`.
+- انتقال کارت «حقوق پیشنهادی شما» (`SalaryPanel.kt`) به بالای خلاصهٔ تحلیل با باتم‌شیت انتخاب پوزیشن جاب‌ویژن یا ورود دستی.

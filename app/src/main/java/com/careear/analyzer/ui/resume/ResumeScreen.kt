@@ -1,5 +1,6 @@
 package com.careear.analyzer.ui.resume
 
+import com.careear.analyzer.ui.theme.Space
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +26,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.AlertDialog
@@ -139,8 +141,8 @@ fun ResumesScreen(
                 modifier = modifier,
             )
             else -> Column(
-                modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = 88.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier.verticalScroll(rememberScrollState()).padding(horizontal = Space.lg, vertical = Space.sm).padding(bottom = 88.dp),
+                verticalArrangement = Arrangement.spacedBy(Space.md),
             ) {
                 ProfileCategory.entries.forEach { c ->
                     val items = library.of(c)
@@ -148,7 +150,7 @@ fun ResumesScreen(
                         if (items.isEmpty()) Text(
                             "هنوز رزومه‌ای برای ${c.label} ندارید؛ تا وقتی نسازید، رزومهٔ دستهٔ دیگر به کار می‌رود.",
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(16.dp),
+                            modifier = Modifier.padding(Space.lg),
                         )
                         items.forEachIndexed { i, r ->
                             if (i > 0) HorizontalDivider()
@@ -167,6 +169,7 @@ fun ResumesScreen(
         onTitle = { addTitle = it },
         onPdf = { adding = false; pick.launch(arrayOf("application/pdf")) },
         onText = { adding = false; onWriteText(addCategory, addTitle.trim()); addTitle = "" },
+        onLinkedIn = { adding = false; vm.importLinkedIn(addCategory, addTitle.trim()) { id -> addTitle = ""; onOpen(id) } },
         onDismiss = { adding = false },
     )
 }
@@ -195,13 +198,13 @@ private fun ResumeRow(r: StoredResume, primary: Boolean, onClick: () -> Unit) = 
 private fun AddResumeSheet(
     category: ProfileCategory, onCategory: (ProfileCategory) -> Unit,
     title: String, onTitle: (String) -> Unit,
-    onPdf: () -> Unit, onText: () -> Unit, onDismiss: () -> Unit,
+    onPdf: () -> Unit, onText: () -> Unit, onLinkedIn: () -> Unit, onDismiss: () -> Unit,
 ) = ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-    Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.padding(horizontal = Space.lg).padding(bottom = Space.xl).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(Space.lg)) {
         Text("رزومهٔ تازه", style = MaterialTheme.typography.titleLarge)
         Text("این رزومه برای کدام آگهی‌هاست؟", style = MaterialTheme.typography.bodyMedium)
         CategoryPicker(category, onCategory)
-        OutlinedTextField(
+        com.careear.analyzer.ui.common.AppTextField(
             title, onTitle, label = { Text("اسم رزومه (اختیاری)") }, placeholder = { Text("مثلاً «اندروید» یا «طراحی سایت»") },
             singleLine = true, modifier = Modifier.fillMaxWidth(),
         )
@@ -211,6 +214,11 @@ private fun AddResumeSheet(
         OutlinedButton(onClick = onText, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
             Icon(Icons.Outlined.EditNote, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("نوشتن یا چسباندن متن", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
+        OutlinedButton(onClick = onLinkedIn, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Icon(Icons.Outlined.Person, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("خواندن از پروفایل لینکدین من", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
+        Text("سوابق، تحصیلات، مهارت‌ها و «درباره» از لینکدین خوانده می‌شود؛ باید در لینکدین وارد شده باشید.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -294,11 +302,11 @@ fun ResumeScreen(
     ) { padding ->
         val modifier = Modifier.padding(padding).fillMaxSize()
         if (work?.first == ResumeWork.Importing) { Busy("در حال خواندن رزومه…", modifier); return@Scaffold }
-        Column(modifier.imePadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(modifier.imePadding().verticalScroll(rememberScrollState()).padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.lg)) {
             AppCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.md)) {
                     var title by rememberSaveable(r.title) { mutableStateOf(r.title) }
-                    OutlinedTextField(
+                    com.careear.analyzer.ui.common.AppTextField(
                         title, { title = it }, label = { Text("اسم رزومه") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                         textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
                         placeholder = { Text(r.displayTitle) },
@@ -311,7 +319,7 @@ fun ResumeScreen(
                         Text(
                             if (primary) "رزومهٔ اصلی ${r.category.label}؛ برای همهٔ آگهی‌های ${r.category.label} به کار می‌رود."
                             else "برای آگهی‌های ${r.category.label} رزومهٔ دیگری اصلی است.",
-                            style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                            style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(horizontal = Space.sm),
                         )
                         if (!primary) TextButton(onClick = { vm.setPrimary(id) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("اصلی کن", maxLines = 1) }
                     }
@@ -321,10 +329,10 @@ fun ResumeScreen(
             when {
                 work?.first == ResumeWork.Profiling -> Busy(
                     progress?.takeIf { it > 0 }?.let { "در حال دریافت پاسخ… ${fa(it)} نویسه" } ?: "در انتظار پاسخ هوش مصنوعی…",
-                    Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                    Modifier.fillMaxWidth().padding(vertical = Space.xl),
                 )
                 !ai.hasKey -> AppCard(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                         Text("برای ساختن پروفایل، اول کلید سرویس هوش مصنوعی را وارد کنید.")
                         Button(onClick = onOpenAiSettings) { Text("اتصال هوش مصنوعی", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
                     }
@@ -349,7 +357,7 @@ fun ResumeScreen(
 @Composable
 private fun SourceCard(r: StoredResume, onReplacePdf: () -> Unit, onEditText: () -> Unit) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
     Icon(if (r.source == ResumeSource.Pdf) Icons.Outlined.PictureAsPdf else Icons.Outlined.EditNote, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary)
-    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+    Column(Modifier.weight(1f).padding(horizontal = Space.md)) {
         Text(if (r.source == ResumeSource.Pdf) r.fileName else "رزومهٔ متنی", style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
             if (r.source == ResumeSource.Pdf) "${fa(r.pages)} صفحه، ${fa(r.text.length)} نویسه" else "${fa(r.text.length)} نویسه",
@@ -395,20 +403,20 @@ fun ResumeTextScreen(
             Button(
                 onClick = { vm.saveText(id, text, cat, title, onSaved) },
                 enabled = enough && work == null,
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(16.dp).heightIn(min = 48.dp),
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(Space.lg).heightIn(min = 48.dp),
             ) { Text(if (work != null) "در حال ذخیره…" else "ذخیره", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
         },
     ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.md)) {
             if (id == null) {
                 Text("برای آگهی‌های", style = MaterialTheme.typography.labelLarge)
                 CategoryPicker(cat, { cat = it })
-                OutlinedTextField(title, { title = it }, label = { Text("اسم رزومه (اختیاری)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                com.careear.analyzer.ui.common.AppTextField(title, { title = it }, label = { Text("اسم رزومه (اختیاری)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             } else Text(
                 "با ذخیرهٔ متن تازه، پروفایل قبلی این رزومه پاک می‌شود و باید دوباره ساخته شود.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            OutlinedTextField(
+            com.careear.analyzer.ui.common.AppTextField(
                 text, { text = it },
                 label = { Text("متن رزومه") },
                 placeholder = { Text("سوابق کاری، پروژه‌ها، مهارت‌ها و تحصیلات را بنویسید یا از جایی کپی کنید.") },
@@ -448,21 +456,21 @@ internal fun ProfileEditor(profile: ResumeProfile, onSave: (ResumeProfile) -> Un
     )
     val content = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content)
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
         Text("پروفایل", style = MaterialTheme.typography.titleMedium)
-        OutlinedTextField(
+        com.careear.analyzer.ui.common.AppTextField(
             value = target, onValueChange = { target = it }, label = { Text("موقعیت هدف") }, textStyle = content,
             supportingText = { Text("مثلاً «اندروید». تجربه‌های کارکنان دربارهٔ همین تیم و نقش جدا خوانده می‌شود.") },
             singleLine = true, modifier = Modifier.fillMaxWidth(),
         )
-        OutlinedTextField(title, { title = it }, label = { Text("عنوان شغلی فعلی") }, textStyle = content, singleLine = true, modifier = Modifier.fillMaxWidth())
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(seniority, { seniority = it }, label = { Text("سطح") }, textStyle = content, singleLine = true, modifier = Modifier.weight(1f),
+        com.careear.analyzer.ui.common.AppTextField(title, { title = it }, label = { Text("عنوان شغلی فعلی") }, textStyle = content, singleLine = true, modifier = Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+            com.careear.analyzer.ui.common.AppTextField(seniority, { seniority = it }, label = { Text("سطح") }, textStyle = content, singleLine = true, modifier = Modifier.weight(1f),
                 placeholder = { Text("junior / mid / senior") })
-            OutlinedTextField(years, { years = it }, label = { Text("سال سابقه") }, textStyle = content, singleLine = true, modifier = Modifier.weight(1f))
+            com.careear.analyzer.ui.common.AppTextField(years, { years = it }, label = { Text("سال سابقه") }, textStyle = content, singleLine = true, modifier = Modifier.weight(1f))
         }
-        OutlinedTextField(skills, { skills = it }, label = { Text("مهارت‌ها (با ویرگول جدا کنید)") }, textStyle = content, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(summary, { summary = it }, label = { Text("خلاصه") }, textStyle = content, modifier = Modifier.fillMaxWidth())
+        com.careear.analyzer.ui.common.AppTextField(skills, { skills = it }, label = { Text("مهارت‌ها (با ویرگول جدا کنید)") }, textStyle = content, modifier = Modifier.fillMaxWidth())
+        com.careear.analyzer.ui.common.AppTextField(summary, { summary = it }, label = { Text("خلاصه") }, textStyle = content, modifier = Modifier.fillMaxWidth())
 
         if (profile.experiences.isNotEmpty()) {
             Text("سوابق", style = MaterialTheme.typography.titleSmall)
@@ -474,11 +482,11 @@ internal fun ProfileEditor(profile: ResumeProfile, onSave: (ResumeProfile) -> Un
             }
         }
         if (profile.education.isNotEmpty() || profile.languages.isNotEmpty()) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                 (profile.education + profile.languages).forEach { Label(it) }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
             Button(enabled = edited != profile, onClick = { onSave(edited) }) { Text("ذخیرهٔ تغییرات", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
             TextButton(onClick = onRebuild) { Text("ساخت دوباره از رزومه", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
         }
@@ -496,7 +504,7 @@ internal fun RawText(text: String, fromPdf: Boolean = true) {
                 Text(
                     text,
                     style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content),
-                    modifier = Modifier.padding(12.dp),
+                    modifier = Modifier.padding(Space.md),
                 )
             }
         }

@@ -21,12 +21,28 @@ data class JobAnalysis(
     /** What the employer's numbers, the ad's history and the user's own history mean here. */
     val signals: List<Signal> = emptyList(),
     val salaryAdvice: String = "",
+    /** Concrete monthly salary range (million tomans) suggested for this ad; null if no salary data existed. */
+    val salaryRange: SalaryRange? = null,
     val decision: Decision? = null,
     /** Whether employer numbers or ad history were sent; false in older analyses. */
     val usedSignals: Boolean = false,
+    /** Whether the company's LinkedIn numbers were sent; false in older analyses. */
+    val usedLinkedIn: Boolean = false,
+    /** Dedicated LinkedIn analysis (growth, recent hires, teammates' tenure/experience, mood from comments, professionalism). */
+    val linkedInReport: com.careear.analyzer.data.linkedin.LinkedInTeamReport? = null,
 ) {
     @Serializable
     data class Chance(val score: Int = 0, val reason: String = "")
+
+    @Serializable
+    data class SalaryRange(
+        val minMillion: Int = 0,
+        val maxMillion: Int = 0,
+        val marketMedian: Int? = null,
+        val source: String = "",
+    ) {
+        val valid get() = minMillion > 0 && maxMillion >= minMillion
+    }
 
     @Serializable
     data class Signal(val label: String = "", val tone: String = "warn", val text: String = "")

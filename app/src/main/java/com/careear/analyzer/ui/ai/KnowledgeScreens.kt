@@ -1,5 +1,6 @@
 package com.careear.analyzer.ui.ai
 
+import com.careear.analyzer.ui.theme.Space
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -106,8 +107,8 @@ fun AiHubScreen(onBack: () -> Unit, onOpenConnection: () -> Unit, onOpenKnowledg
         },
     ) { padding ->
         Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.lg, vertical = Space.sm),
+            verticalArrangement = Arrangement.spacedBy(Space.md),
         ) {
             MenuGroup("اتصالات") {
                 MenuRow(
@@ -124,7 +125,7 @@ fun AiHubScreen(onBack: () -> Unit, onOpenConnection: () -> Unit, onOpenKnowledg
                 Text(
                     "چیزهایی که هوش مصنوعی همیشه باید دربارهٔ شما بداند: معیارهایتان، لحن متن‌ها و قانون‌ها. در هر تحلیل، پیشنهاد فریلنس و رزومهٔ آگهی به کار می‌رود.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    modifier = Modifier.padding(horizontal = Space.lg, vertical = Space.md),
                 )
                 KnowledgeScope.entries.forEach { scope ->
                     HorizontalDivider()
@@ -173,16 +174,16 @@ fun KnowledgeScreen(
         },
     ) { padding ->
         Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = 88.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.lg, vertical = Space.sm).padding(bottom = 88.dp),
+            verticalArrangement = Arrangement.spacedBy(Space.md),
         ) {
             Card(
                 onClick = onInterview, modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
             ) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.padding(Space.lg), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
-                    Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                    Column(Modifier.weight(1f).padding(start = Space.lg)) {
                         Text("از من بپرس", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
                         Text(
                             "هوش مصنوعی چند سؤال می‌پرسد و از جواب‌هایتان قانون و معیار پیشنهاد می‌دهد؛ فقط آن‌هایی که تأیید کنید ذخیره می‌شوند.",
@@ -252,17 +253,17 @@ private fun EntryDialog(
     ) {
         Column(
             Modifier.fillMaxWidth().imePadding().navigationBarsPadding().verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp).padding(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(horizontal = Space.lg).padding(bottom = Space.lg),
+            verticalArrangement = Arrangement.spacedBy(Space.md),
         ) {
             Text(if (entry == null) "مورد تازه" else "ویرایش", style = MaterialTheme.typography.titleLarge)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                 KnowledgeKind.entries.forEach { k ->
                     FilterChip(selected = k == kind, onClick = { kind = k }, label = { Text(k.label, maxLines = 1) }, modifier = Modifier.heightIn(min = 48.dp))
                 }
             }
             Text(kind.hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            OutlinedTextField(
+            com.careear.analyzer.ui.common.AppTextField(
                 text, { text = it }, minLines = 2, modifier = Modifier.fillMaxWidth(),
                 textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
                 isError = tooLong || error != null,
@@ -324,13 +325,13 @@ fun KnowledgeInterviewScreen(
             }
             if (label.isNotEmpty()) Button(
                 onClick = action, enabled = enabled,
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(16.dp).heightIn(min = 48.dp),
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(Space.lg).heightIn(min = 48.dp),
             ) { Text(label, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
         },
     ) { padding ->
         Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(Space.lg),
+            verticalArrangement = Arrangement.spacedBy(Space.md),
         ) {
             s.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
             when (step) {
@@ -347,15 +348,15 @@ fun KnowledgeInterviewScreen(
                     Text("به هر سؤالی که خواستید جواب بدهید؛ بقیه را خالی بگذارید.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     s.questions.forEachIndexed { i, q ->
                         AppCard(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(Modifier.padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                                 Text("${fa(i + 1)}. ${q.text}", style = MaterialTheme.typography.titleSmall)
                                 if (q.why.isNotBlank()) Text(q.why, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                if (q.options.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (q.options.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                                     q.options.forEach { o ->
                                         FilterChip(selected = s.answers.getOrNull(i) == o, onClick = { vm.answer(i, o) }, label = { Text(o, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }, modifier = Modifier.heightIn(min = 48.dp))
                                     }
                                 }
-                                OutlinedTextField(
+                                com.careear.analyzer.ui.common.AppTextField(
                                     s.answers.getOrNull(i).orEmpty(), { vm.answer(i, it) },
                                     placeholder = { Text("جواب شما") }, modifier = Modifier.fillMaxWidth(),
                                     textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
@@ -368,11 +369,11 @@ fun KnowledgeInterviewScreen(
                     Text("این‌ها را از جواب‌هایتان ساختیم. تیک موردهایی را که نمی‌خواهید بردارید یا متنشان را درست کنید.", style = MaterialTheme.typography.bodyMedium)
                     s.proposals.forEachIndexed { i, p ->
                         AppCard(Modifier.fillMaxWidth()) {
-                            Row(Modifier.padding(8.dp), verticalAlignment = Alignment.Top) {
+                            Row(Modifier.padding(Space.sm), verticalAlignment = Alignment.Top) {
                                 Checkbox(checked = i in s.selected, onCheckedChange = { vm.toggle(i) })
-                                Column(Modifier.weight(1f).padding(top = 4.dp, end = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Label(p.kind.label); Label(p.scope.label) }
-                                    OutlinedTextField(
+                                Column(Modifier.weight(1f).padding(top = Space.xs, end = Space.sm), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) { Label(p.kind.label); Label(p.scope.label) }
+                                    com.careear.analyzer.ui.common.AppTextField(
                                         s.edits[i] ?: p.text, { vm.editProposal(i, it) }, enabled = i in s.selected, modifier = Modifier.fillMaxWidth(),
                                         textStyle = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content),
                                         isError = (s.edits[i] ?: p.text).trim().length > KnowledgeStore.MAX_CHARS,
@@ -383,7 +384,7 @@ fun KnowledgeInterviewScreen(
                     }
                     TextButton(onClick = vm::backToAnswers) { Text("برگشت به جواب‌ها", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
                 }
-                InterviewUi.Step.Done -> Column(Modifier.fillMaxWidth().padding(vertical = 32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                InterviewUi.Step.Done -> Column(Modifier.fillMaxWidth().padding(vertical = Space.xxl), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                     Icon(Icons.Outlined.CheckCircle, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
                     Text("${fa(s.added)} مورد به پایگاه دانش اضافه شد.", style = MaterialTheme.typography.titleMedium)
                     if (s.skipped > 0) Text("${fa(s.skipped)} مورد تکراری بود و دوباره ذخیره نشد.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

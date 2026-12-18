@@ -1,5 +1,6 @@
 package com.careear.analyzer.ui.search
 
+import com.careear.analyzer.ui.theme.Space
 import androidx.compose.runtime.setValue
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.Gavel
@@ -90,9 +91,9 @@ internal fun JobInsightStrip(job: JobPosting, expanded: Boolean, onToggle: () ->
     Row(
         Modifier.fillMaxWidth().heightIn(min = 40.dp).clip(MaterialTheme.shapes.small)
             .clickable(role = Role.Button, onClickLabel = if (expanded) "بستن جزئیات" else "نمایش جزئیات", onClick = onToggle)
-            .padding(start = 12.dp, end = 4.dp),
+            .padding(start = Space.md, end = Space.xs),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.sm),
     ) {
         val l = local
         val badges = buildList {
@@ -101,7 +102,7 @@ internal fun JobInsightStrip(job: JobPosting, expanded: Boolean, onToggle: () ->
             l?.company?.responseLabel?.let { label -> add(label to responseColor(l.company.responseScore)) }
             if (l?.application == null && (l?.otherApplications?.size ?: 0) > 0) add("${fa(l!!.otherApplications.size)} رزومه به این شرکت" to ChartColors.info)
         }.take(3)
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.CenterVertically) {
             if (badges.isEmpty()) Text(
                 "پاسخ‌گویی شرکت، حقوق بازار و…",
                 style = MaterialTheme.typography.labelMedium,
@@ -130,7 +131,7 @@ internal fun JobInsightPanel(job: JobPosting, visible: Boolean) {
             value = c.jobInsights.local(job)
             value = c.jobInsights.full(job)
         }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = Space.md).padding(bottom = Space.md), verticalArrangement = Arrangement.spacedBy(Space.md)) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
             val i = insight
             if (i == null) {
@@ -141,7 +142,7 @@ internal fun JobInsightPanel(job: JobPosting, visible: Boolean) {
             EmployerBlock(i.company, i.companyLoading, hasCompany = !job.company.isNullOrBlank())
             i.signals?.let { MarketBlock(it) }
             val company = i.company
-            if (company != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (company != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                 AssistChip(
                     onClick = { openCompany(company.hit) },
                     label = { Text("صفحهٔ شرکت", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
@@ -191,7 +192,7 @@ private fun EmployerBlock(c: CompanyInsights?, loading: Boolean, hasCompany: Boo
             loading && c == null -> Text("در حال خواندن نمایهٔ شرکت در جاب‌ویژن…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             c == null -> Text("این شرکت در جاب‌ویژن پیدا نشد؛ امتیاز پاسخ‌گویی برایش نیست.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             else -> {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                     Meter("جواب به رزومه", c.responseScore, Modifier.weight(1f), color = responseColor(c.responseScore))
                     Meter("پیگیری مصاحبه", c.interviewScore, Modifier.weight(1f))
                     Meter(if (c.reviewCount > 0) "کارکنان (${fa(c.reviewCount)})" else "کارکنان", c.reviewScore, Modifier.weight(1f))
@@ -247,7 +248,7 @@ private fun MarketBlock(s: AdSignals) {
 
 @Composable
 private fun Block(title: String, trailing: String? = null, content: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             trailing?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
@@ -258,8 +259,8 @@ private fun Block(title: String, trailing: String? = null, content: @Composable 
 
 @Composable
 private fun Line(dot: Color, text: String) {
-    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.padding(top = 6.dp).size(8.dp).background(dot, CircleShape))
+    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+        Box(Modifier.padding(top = Space.sm).size(8.dp).background(dot, CircleShape))
         Text(text, style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -268,7 +269,7 @@ private fun Line(dot: Color, text: String) {
 @Composable
 private fun Meter(label: String, score: Float?, modifier: Modifier = Modifier, color: Color? = null) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.small, modifier = modifier) {
-        Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.padding(horizontal = Space.sm, vertical = Space.sm), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             Text(
                 score?.let { fa1(it) } ?: "–",
                 style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
@@ -286,9 +287,9 @@ private fun Meter(label: String, score: Float?, modifier: Modifier = Modifier, c
 @Composable
 private fun SignalBadge(text: String, tone: Color) {
     Row(
-        Modifier.clip(CircleShape).background(tone.copy(alpha = 0.14f)).padding(horizontal = 8.dp, vertical = 3.dp),
+        Modifier.clip(CircleShape).background(tone.copy(alpha = 0.14f)).padding(horizontal = Space.sm, vertical = Space.xs),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.xs),
     ) {
         Box(Modifier.size(6.dp).background(tone, CircleShape))
         Text(text, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false, color = MaterialTheme.colorScheme.onSurface)
@@ -318,7 +319,7 @@ internal fun EmployerCard(
 ) {
     val context = LocalContext.current
     com.careear.analyzer.ui.common.AppCard(modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.md)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("اعتبار و پاسخ‌گویی", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 c?.rank?.let { Text("رتبهٔ ${fa(it)} در جاب‌ویژن", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -327,7 +328,7 @@ internal fun EmployerCard(
                 c == null && loading -> Text("در حال خواندن نمایهٔ شرکت در جاب‌ویژن…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 c == null -> Text("این شرکت در جاب‌ویژن پیدا نشد؛ امتیاز پاسخ‌گویی و مشخصاتش در دسترس نیست.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 else -> {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                         Meter("جواب به رزومه", c.responseScore, Modifier.weight(1f), color = responseColor(c.responseScore))
                         Meter(if (c.interviewCount > 0) "مصاحبه (${fa(c.interviewCount)})" else "پیگیری مصاحبه", c.interviewScore, Modifier.weight(1f))
                         Meter("خبر به ردشده‌ها", c.rejectFeedbackScore, Modifier.weight(1f))
@@ -337,7 +338,7 @@ internal fun EmployerCard(
                         "حقوق و مزایا" to c.pay, "تعادل کار و زندگی" to c.balance, "فرهنگ سازمانی" to c.culture,
                         "فرصت پیشرفت" to c.growth, "یادگیری" to c.learning, "مدیریت ارشد" to c.management,
                     ).filter { it.second != null }
-                    if (parts.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (parts.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                         Text(
                             "نظر کارکنان" + if (c.reviewCount > 0) " (${fa(c.reviewCount)} نفر، ★ ${c.reviewScore?.let(::fa1) ?: "–"})" else "",
                             style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium,
@@ -352,10 +353,10 @@ internal fun EmployerCard(
                         c.city?.let { "شهر" to it },
                         ("آگهی‌ها" to "${fa(c.activeJobs)} باز از ${fa(c.totalJobs)}").takeIf { c.totalJobs > 0 },
                     )
-                    if (facts.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (facts.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                         facts.forEach { (k, v) ->
                             Row {
-                                Text(k, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 8.dp).fillMaxWidth(0.28f))
+                                Text(k, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = Space.sm).fillMaxWidth(0.28f))
                                 Text(v, style = MaterialTheme.typography.bodySmall)
                             }
                         }
@@ -364,7 +365,7 @@ internal fun EmployerCard(
             }
             // Official registers open in a sheet inside the app, read from their own APIs.
             var records by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<com.careear.analyzer.data.records.RecordKind?>(null) }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                 if (c != null && onOpenCompany != null) AssistChip(
                     onClick = { onOpenCompany(c.hit) }, label = { Text("صفحهٔ شرکت", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                     leadingIcon = { Icon(Icons.Outlined.Apartment, null, Modifier.size(AssistChipDefaults.IconSize)) },
@@ -396,7 +397,7 @@ private fun responseHint(score: Float) = when {
 
 @Composable
 private fun ScoreBar(label: String, score: Float) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
         Text(label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth(0.34f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Box(Modifier.weight(1f).height(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
             Box(Modifier.fillMaxWidth((score / 5f).coerceIn(0f, 1f)).fillMaxHeight().clip(CircleShape).background(AppTheme.rating.forRating(score)))

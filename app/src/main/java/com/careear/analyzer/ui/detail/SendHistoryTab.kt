@@ -1,5 +1,6 @@
 package com.careear.analyzer.ui.detail
 
+import com.careear.analyzer.ui.theme.Space
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -62,15 +63,15 @@ private fun JobPosting.key() = "$siteId:$id"
 @Composable
 internal fun SendHistoryTab(items: List<SendHistory.Item>, siteName: String, listState: LazyListState) = LazyColumn(
     Modifier.fillMaxSize(), state = listState,
-    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 24.dp),
-    verticalArrangement = Arrangement.spacedBy(10.dp),
+    contentPadding = PaddingValues(start = Space.gutter, end = Space.gutter, top = Space.sm, bottom = Space.xl),
+    verticalArrangement = Arrangement.spacedBy(Space.cardGap),
 ) {
     items(items) { SendCard(it, siteName) }
 }
 
 @Composable
 private fun SendCard(i: SendHistory.Item, siteName: String) = AppCard(Modifier.fillMaxWidth()) {
-    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 if (i.kind == SendKind.Application) "رزومه در $siteName" else "پیشنهاد در $siteName",
@@ -144,7 +145,7 @@ private fun ResumePart(r: StoredResume, chosen: Boolean, kind: SendKind) {
         p.summary?.takeIf { it.isNotBlank() }?.let {
             Text(it, style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content), maxLines = 4, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
-        if (p.skills.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (p.skills.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             p.skills.take(12).forEach { s -> SuggestionChip(onClick = {}, label = { Text(s, maxLines = 1) }) }
         }
         p.experiences.take(4).forEach { e ->

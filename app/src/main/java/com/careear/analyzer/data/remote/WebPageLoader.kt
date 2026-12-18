@@ -70,9 +70,16 @@ class WebPageLoader(private val appContext: Context) {
                     /** Bumped on every page load so polls from an older page stop. */
                     private var generation = 0
 
+                    /** A page started under this load: a late «finished» of the page before it doesn't count. */
+                    private var started = false
+
+                    override fun onPageStarted(view: WebView, pageUrl: String?, favicon: android.graphics.Bitmap?) {
+                        started = true
+                    }
+
                     override fun onPageFinished(view: WebView, pageUrl: String?) {
                         Log.d(TAG, "${site.id}: page finished $pageUrl")
-                        if (!cont.isActive || !isOnSite(android.net.Uri.parse(pageUrl ?: "").host, site)) return
+                        if (!started || !cont.isActive || !isOnSite(android.net.Uri.parse(pageUrl ?: "").host, site)) return
                         poll(view, ++generation, startedAt = System.currentTimeMillis())
                     }
 
@@ -133,24 +140,36 @@ class WebPageLoader(private val appContext: Context) {
             layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
+            userAgentFor(site)?.let { settings.userAgentString = it }
             CookieManager.getInstance().setAcceptCookie(true)
             // Lay out off-screen at about the size the page is shown at later (the screen minus the bars
             // and the banner above it): a security check centred on the full height had its lower half
             // behind the bottom bar when shown, on pages that don't reflow.
             val dm = appContext.resources.displayMetrics
-            val h = (dm.heightPixels * 0.7f).toInt()
+            // LinkedIn reads as a desktop site (its phone layout hides people's match line, the
+            // company's insights and lazy photos): lay it out as a desktop window would be.
+            val wide = userAgentFor(site) == DESKTOP_UA
+            val w = if (wide) (1280 * dm.density).toInt() else dm.widthPixels
+            val h = if (wide) (900 * dm.density).toInt() else (dm.heightPixels * 0.7f).toInt()
             measure(
-                View.MeasureSpec.makeMeasureSpec(dm.widthPixels, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY),
             )
-            layout(0, 0, dm.widthPixels, h)
+            layout(0, 0, w, h)
         }
     }
 
-    private companion object {
-        const val TAG = "WebPageLoader"
-        const val POLL_INTERVAL_MS = 700L
-        const val PENDING_TIMEOUT_MS = 20_000L
+    companion object {
+        /**
+         * LinkedIn's mobile web is a different, thinner site (and keeps pushing its app): the
+         * scripts read the desktop pages, so its WebViews (login included) say they are a desktop.
+         */
+        fun userAgentFor(site: JobSite): String? = if (site.id == com.careear.analyzer.data.JobSites.LINKEDIN.id) DESKTOP_UA else null
+        const val DESKTOP_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
+        private const val TAG = "WebPageLoader"
+        private const val POLL_INTERVAL_MS = 700L
+        private const val PENDING_TIMEOUT_MS = 20_000L
     }
 }
 

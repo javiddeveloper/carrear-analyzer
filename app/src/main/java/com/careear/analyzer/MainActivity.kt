@@ -185,6 +185,7 @@ class MainActivity : ComponentActivity() {
                         androidx.compose.foundation.layout.Box(Modifier.padding(padding).consumeWindowInsets(padding).nestedScroll(helpScroll)) {
                         androidx.compose.runtime.CompositionLocalProvider(
                             com.careear.analyzer.ui.search.LocalOpenCompany provides { hit -> nav.navigate(com.careear.analyzer.ui.CompanyRoute(hit)) },
+                            com.careear.analyzer.ui.linkedin.LocalOpenLinkedInPerson provides { p, ctx -> nav.navigate(com.careear.analyzer.ui.LinkedInPersonRoute(p.url, p.name, p.photo, p.headline, ctx?.jobTitle, ctx?.company, ctx?.kind)) },
                         ) {
                         NavHost(
                             nav,
@@ -197,6 +198,13 @@ class MainActivity : ComponentActivity() {
                                     onOpenJob = { nav.navigate(JobDetailRoute(it)) },
                                     onOpenAlerts = { nav.navigate(AlertsRoute) },
                                     onOpenCompany = { nav.navigate(com.careear.analyzer.ui.CompanyRoute(it)) },
+                                )
+                            }
+                            composable<com.careear.analyzer.ui.LinkedInPersonRoute> { entry ->
+                                val r = entry.toRoute<com.careear.analyzer.ui.LinkedInPersonRoute>()
+                                com.careear.analyzer.ui.linkedin.LinkedInPersonScreen(
+                                    r.url, r.name, r.photo, r.headline, onBack = { nav.popBackStack() },
+                                    connectContext = com.careear.analyzer.data.linkedin.ConnectContext(r.jobTitle, r.company, r.kind),
                                 )
                             }
                             composable<com.careear.analyzer.ui.CompanyRoute> { entry ->

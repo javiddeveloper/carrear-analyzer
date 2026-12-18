@@ -1,5 +1,6 @@
 package com.careear.analyzer.ui.profile
 
+import com.careear.analyzer.ui.theme.Space
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Tune
@@ -95,8 +96,8 @@ fun ProfileScreen(
 
     Scaffold(topBar = { TopAppBar(title = { Text("پروفایل", fontWeight = FontWeight.Bold) }, actions = { com.careear.analyzer.ui.common.HelpButton(com.careear.analyzer.ui.common.HelpTopics.profile) }) }) { padding ->
         Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.lg, vertical = Space.sm),
+            verticalArrangement = Arrangement.spacedBy(Space.md),
         ) {
             val shelf = com.careear.analyzer.ui.common.rememberShelf()
             val saved by shelf.saved.collectAsStateWithLifecycle()
@@ -171,7 +172,7 @@ fun ProfileScreen(
                 "نسخهٔ ${PersianText.toPersianDigits(version)}",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.align(Alignment.CenterHorizontally).padding(24.dp),
+                modifier = Modifier.align(Alignment.CenterHorizontally).padding(Space.xl),
             )
         }
     }
@@ -182,10 +183,10 @@ fun ProfileScreen(
 /** A titled group of menu rows in one card, the rows split by thin lines. */
 @Composable
 internal fun MenuGroup(title: String, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
         Text(
             title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 8.dp, top = 6.dp),
+            color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = Space.sm, top = Space.sm),
         )
         AppCard(Modifier.fillMaxWidth()) {
             Column { content() }
@@ -216,8 +217,8 @@ internal fun ThemePicker() {
     val mode = com.careear.analyzer.ui.theme.ThemeMode.entries.firstOrNull { it.name == name } ?: com.careear.analyzer.ui.theme.ThemeMode.System
     val dark = com.careear.analyzer.ui.theme.LocalDarkTheme.current
     com.careear.analyzer.ui.common.AppCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.md)) {
+            androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
                 Box(
                     Modifier.size(40.dp).background(if (dark) Color(0xFF3B4A8C) else Color(0xFFFFB627), androidx.compose.foundation.shape.CircleShape),
                     contentAlignment = Alignment.Center,
@@ -249,7 +250,7 @@ internal fun ThemePicker() {
                     )
                 }
             }
-            androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(Space.md)) {
                 com.careear.analyzer.ui.theme.ThemeMode.entries.forEach { m ->
                     ThemeTile(m, selected = m == mode, modifier = Modifier.weight(1f)) { shelf.setTheme(m.name) }
                 }
@@ -270,12 +271,12 @@ private fun ThemeTile(mode: com.careear.analyzer.ui.theme.ThemeMode, selected: B
             .clickable(onClickLabel = "انتخاب تم ${mode.label}", onClick = onClick)
             .semantics { this.selected = selected },
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.sm),
     ) {
         Box(
             Modifier.fillMaxWidth().height(86.dp)
                 .border(2.dp, border, MaterialTheme.shapes.medium)
-                .padding(4.dp)
+                .padding(Space.xs)
                 .clip(androidx.compose.foundation.shape.RoundedCornerShape(9.dp)),
         ) {
             when (mode) {
@@ -287,7 +288,7 @@ private fun ThemeTile(mode: com.careear.analyzer.ui.theme.ThemeMode, selected: B
                 }
             }
             if (selected) Box(
-                Modifier.align(Alignment.TopStart).padding(4.dp).size(18.dp).background(MaterialTheme.colorScheme.primary, androidx.compose.foundation.shape.CircleShape),
+                Modifier.align(Alignment.TopStart).padding(Space.xs).size(18.dp).background(MaterialTheme.colorScheme.primary, androidx.compose.foundation.shape.CircleShape),
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Outlined.Check, null, tint = Color.White, modifier = Modifier.size(12.dp)) }
         }
@@ -301,9 +302,9 @@ private fun MiniScreen(dark: Boolean, modifier: Modifier) {
     val bg = if (dark) Color(0xFF16171E) else Color(0xFFF3F4F8)
     val card = if (dark) Color(0xFF2A2B36) else Color.White
     val line = if (dark) Color(0xFF4A4C5C) else Color(0xFFD5D8E2)
-    Column(modifier.background(bg).padding(7.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    Column(modifier.background(bg).padding(Space.sm), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
         Box(Modifier.fillMaxWidth().height(10.dp).background(card, androidx.compose.foundation.shape.RoundedCornerShape(5.dp)))
-        Column(Modifier.fillMaxWidth().background(card, androidx.compose.foundation.shape.RoundedCornerShape(5.dp)).padding(5.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(Modifier.fillMaxWidth().background(card, androidx.compose.foundation.shape.RoundedCornerShape(5.dp)).padding(Space.xs), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             Box(Modifier.fillMaxWidth(0.8f).height(4.dp).background(line, androidx.compose.foundation.shape.RoundedCornerShape(2.dp)))
             Box(Modifier.fillMaxWidth(0.5f).height(4.dp).background(line, androidx.compose.foundation.shape.RoundedCornerShape(2.dp)))
         }

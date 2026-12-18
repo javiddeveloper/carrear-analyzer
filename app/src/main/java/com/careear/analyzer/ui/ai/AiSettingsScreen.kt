@@ -1,5 +1,6 @@
 package com.careear.analyzer.ui.ai
 
+import com.careear.analyzer.ui.theme.Space
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.foundation.layout.Column
@@ -66,8 +67,8 @@ fun AiSettingsScreen(onBack: () -> Unit, vm: AiSettingsViewModel = viewModel(fac
         )
     }) { padding ->
         Column(
-            Modifier.padding(padding).fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.padding(padding).fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(Space.lg),
+            verticalArrangement = Arrangement.spacedBy(Space.md),
         ) {
             Text(
                 "تحلیل رزومه و آگهی با یک سرویس سازگار با OpenAI انجام می‌شود (پیش‌فرض: GapGPT). " +
@@ -76,24 +77,24 @@ fun AiSettingsScreen(onBack: () -> Unit, vm: AiSettingsViewModel = viewModel(fac
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (config.hasKey) BalanceCard(balance, balanceError, balanceLoading, vm::refreshBalance)
-            OutlinedTextField(
+            com.careear.analyzer.ui.common.AppTextField(
                 value = baseUrl, onValueChange = { baseUrl = it }, label = { Text("آدرس سرویس") },
                 singleLine = true, textStyle = ltr, modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             )
-            OutlinedTextField(
+            com.careear.analyzer.ui.common.AppTextField(
                 value = model, onValueChange = { model = it }, label = { Text("نام مدل") },
                 singleLine = true, textStyle = ltr, modifier = Modifier.fillMaxWidth(),
                 supportingText = { Text("پیش‌فرض gpt-4o؛ مثلاً gpt-4o-mini برای هزینهٔ کمتر") },
             )
-            OutlinedTextField(
+            com.careear.analyzer.ui.common.AppTextField(
                 value = key, onValueChange = { key = it }, label = { Text("کلید API") },
                 singleLine = true, textStyle = ltr, modifier = Modifier.fillMaxWidth(),
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
                 placeholder = { if (config.hasKey) Text("ذخیره شده، برای تغییر، کلید تازه را وارد کنید") },
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                 Button(enabled = changed, onClick = { vm.save(baseUrl, model, key); key = "" }) { Text("ذخیره", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
                 OutlinedButton(enabled = config.hasKey && !changed && test != TestState.Running, onClick = vm::testConnection) {
                     if (test == TestState.Running) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
@@ -132,10 +133,10 @@ private fun BalanceCard(
     colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
 ) {
     androidx.compose.foundation.layout.Row(
-        Modifier.padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+        Modifier.padding(start = Space.lg, end = Space.xs, top = Space.md, bottom = Space.md),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             Text(if (balance?.unlimited == true) "مصرف این کلید" else "اعتبار باقی‌مانده", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
             when {
                 balance?.unlimited == true -> {
@@ -156,7 +157,7 @@ private fun BalanceCard(
                 else -> Text("در حال خواندن…", style = MaterialTheme.typography.bodyMedium)
             }
         }
-        if (loading) androidx.compose.material3.CircularProgressIndicator(Modifier.padding(12.dp).size(22.dp), strokeWidth = 2.dp)
+        if (loading) androidx.compose.material3.CircularProgressIndicator(Modifier.padding(Space.md).size(22.dp), strokeWidth = 2.dp)
         else IconButton(onClick = onRefresh) { Icon(Icons.Outlined.Refresh, "به‌روزرسانی موجودی") }
     }
 }

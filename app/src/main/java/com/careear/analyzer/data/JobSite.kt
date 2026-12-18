@@ -34,10 +34,11 @@ object JobSites {
     val QUERA = JobSite("quera", "کوئرا", "quera.org", "https://quera.org/magnet/jobs", SiteKind.Public, "آگهی‌های برنامه‌نویسی و فنی")
     val DIVAR = JobSite("divar", "دیوار", "divar.ir", "https://divar.ir/s/iran/jobs", SiteKind.Public, "استخدام در همهٔ شهرها، به‌خصوص کارهای غیرفنی")
     val TELEGRAM = JobSite("telegram", "تلگرام", "t.me", "https://t.me/", SiteKind.Public, "کانال‌های عمومی آگهی؛ کانال‌ها را خودتان انتخاب کنید")
+    val LINKEDIN = JobSite("linkedin", "لینکدین", "linkedin.com", "https://www.linkedin.com/login", SiteKind.Public, "آگهی‌های دورکاری و خارج از ایران؛ کلیدواژهٔ انگلیسی بنویسید")
     val PONISHA = JobSite("ponisha", "پونیشا", "ponisha.ir", "https://ponisha.ir/", SiteKind.Freelance, "پروژه‌های باز فریلنس")
     val KARLANCER = JobSite("karlancer", "کارلنسر", "karlancer.com", "https://www.karlancer.com/", SiteKind.Freelance, "پروژه‌های باز فریلنس")
 
-    val all = listOf(JOBINJA, JOBVISION, E_ESTEKHDAM, KARBOOM, IRANTALENT, QUERA, DIVAR, TELEGRAM, PONISHA, KARLANCER)
+    val all = listOf(JOBINJA, JOBVISION, E_ESTEKHDAM, KARBOOM, IRANTALENT, QUERA, DIVAR, TELEGRAM, LINKEDIN, PONISHA, KARLANCER)
     /** Sites with accounts (login, tracking). */
     val boards = all.filter { it.needsAccount }
     /** Read without an account; on by default. */

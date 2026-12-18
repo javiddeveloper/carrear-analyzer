@@ -44,6 +44,15 @@ interface DirectSiteAdapter : DirectDetailAdapter {
     suspend fun searchDirect(query: String, page: Int): JobPage
 }
 
+/**
+ * A source that shows more when the user searches than the background check may read (e.g.
+ * LinkedIn's hiring posts, read with the user's account). [JobRepository.search] uses this; the
+ * background check keeps to [DirectSiteAdapter.searchDirect].
+ */
+interface InteractiveSiteAdapter {
+    suspend fun searchInteractive(query: String, page: Int): JobPage
+}
+
 /** Reads an ad's details from the site's own API instead of its page. */
 interface DirectDetailAdapter {
     suspend fun detailDirect(job: JobPosting): JobDetail

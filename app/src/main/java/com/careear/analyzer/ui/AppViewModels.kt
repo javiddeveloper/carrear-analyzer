@@ -27,7 +27,7 @@ object AppViewModels {
         }
         initializer {
             val c = (this[APPLICATION_KEY] as CareearApp).container
-            ResumeViewModel(c.resumeStore, c.resumeImporter, c.analysisRepository, c.aiSettings)
+            ResumeViewModel(c.resumeStore, c.resumeImporter, c.analysisRepository, c.aiSettings, c.linkedIn)
         }
         initializer {
             val c = (this[APPLICATION_KEY] as CareearApp).container

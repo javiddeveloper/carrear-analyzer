@@ -22,6 +22,8 @@ class JobRepository(
     adapters: List<JobSiteAdapter>,
     /** Told about every fresh results page, for the ad history. */
     private val onSeen: suspend (List<JobPosting>) -> Unit = {},
+    /** The site's own filters, part of what a cached page is kept under. */
+    private val optionsFor: (String) -> Map<String, String> = { emptyMap() },
 ) {
     private val adapters = adapters.associateBy { it.site.id }
 
@@ -33,7 +35,8 @@ class JobRepository(
     fun search(siteId: String, query: String, page: Int): Flow<Loaded<JobPage>> {
         val adapter = adapters[siteId] ?: error("No adapter for $siteId")
         return cache.cachedThenFresh(searchKey(siteId, query, page), JobPage.serializer()) {
-            (if (adapter is com.careear.analyzer.data.adapter.DirectSiteAdapter) adapter.searchDirect(query, page)
+            (if (adapter is com.careear.analyzer.data.adapter.InteractiveSiteAdapter) adapter.searchInteractive(query, page)
+            else if (adapter is com.careear.analyzer.data.adapter.DirectSiteAdapter) adapter.searchDirect(query, page)
             else adapter.adapt(loader.extract(adapter.site, adapter.searchUrl(query, page), adapter.extractionScript(page))))
                 .also { runCatching { onSeen(it.jobs) } }
         }
@@ -54,7 +57,10 @@ class JobRepository(
     suspend fun cachedFirstPage(siteId: String, query: String): JobPage? =
         cache.get(searchKey(siteId, query, 1), JobPage.serializer())?.value
 
-    private fun searchKey(siteId: String, query: String, page: Int) = "search:$siteId:${query.trim().lowercase()}:$page"
+    private fun searchKey(siteId: String, query: String, page: Int): String {
+        val o = optionsFor(siteId).toSortedMap().entries.joinToString("&") { "${it.key}=${it.value}" }
+        return "search:$siteId:${query.trim().lowercase()}:$page" + if (o.isEmpty()) "" else ":$o"
+    }
 
     fun detail(job: JobPosting): Flow<Loaded<JobDetail>> {
         val adapter = adapters[job.siteId] ?: error("No adapter for ${job.siteId}")

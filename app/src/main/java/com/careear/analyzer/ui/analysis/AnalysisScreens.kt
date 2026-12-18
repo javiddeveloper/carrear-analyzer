@@ -1,5 +1,6 @@
 package com.careear.analyzer.ui.analysis
 
+import com.careear.analyzer.ui.theme.Space
 import com.careear.analyzer.ui.common.collapsingHeader
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.clip
@@ -118,7 +119,7 @@ fun AnalysesScreen(onOpen: (JobPosting) -> Unit, onOpenJob: (JobPosting) -> Unit
                 com.careear.analyzer.ui.common.PillTab("آگهی‌ها", count = all.size.takeIf { it > 0 }),
                 com.careear.analyzer.ui.common.PillTab("پروژه‌ها", count = bids.size.takeIf { it > 0 }),
             ),
-            selected = kind, onSelect = { kind = it }, modifier = Modifier.padding(vertical = 8.dp),
+            selected = kind, onSelect = { kind = it }, modifier = Modifier.padding(vertical = Space.sm),
         )
         val padding = PaddingValues(0.dp)
         if (kind == 1) com.careear.analyzer.ui.freelance.BidsList(onOpenJob, byFit = true, modifier = Modifier.weight(1f))
@@ -130,8 +131,8 @@ fun AnalysesScreen(onOpen: (JobPosting) -> Unit, onOpenJob: (JobPosting) -> Unit
             modifier = Modifier.padding(padding).fillMaxSize(),
         ) else LazyColumn(
             Modifier.padding(padding).fillMaxSize(),
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(start = Space.gutter, end = Space.gutter, top = Space.sm, bottom = Space.lg),
+            verticalArrangement = Arrangement.spacedBy(Space.cardGap),
         ) {
             batch?.let { b ->
                 item(key = "batch") {
@@ -207,9 +208,9 @@ private fun AnalysisCard(a: SavedAnalysis, onOpenJob: () -> Unit, onClick: () ->
     }
     val overall = a.analysis.overallScore
     // In RTL: logo at the start (right), details, then the chart at the end (left).
-    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.padding(Space.md), verticalAlignment = Alignment.CenterVertically) {
         CompanyLogo(a.job.logoUrl, a.job.company, size = 44.dp)
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.weight(1f).padding(horizontal = Space.md), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             // The title and company open the ad itself; the rest of the card opens the analysis.
             Column(Modifier.clickable(onClickLabel = "باز کردن آگهی", onClick = onOpenJob)) {
                 Text(a.job.title, style = MaterialTheme.typography.titleSmall.copy(textDirection = contentDir), maxLines = 2)
@@ -223,9 +224,9 @@ private fun AnalysisCard(a: SavedAnalysis, onOpenJob: () -> Unit, onClick: () ->
             parts?.let { PartsLegend(it) }
             a.analysis.decision?.let { d ->
                 val col = decisionColor(d.action)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm), modifier = Modifier.padding(top = Space.xs)) {
                     androidx.compose.material3.Surface(color = col.copy(alpha = 0.16f), shape = MaterialTheme.shapes.small) {
-                        Text(d.label, color = col, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                        Text(d.label, color = col, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(horizontal = Space.sm, vertical = Space.xs))
                     }
                     a.analysis.chance?.let { Text("شانس پاسخ ${fa(it.score)}٪", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
                 }
@@ -241,12 +242,12 @@ private fun AnalysisCard(a: SavedAnalysis, onOpenJob: () -> Unit, onClick: () ->
 /** «● مهارت ۸۰  ● تجربه ۶۰ …» in the parts' colors. */
 @Composable
 private fun PartsLegend(parts: List<Slice>) = androidx.compose.foundation.layout.FlowRow(
-    Modifier.padding(top = 4.dp),
-    horizontalArrangement = Arrangement.spacedBy(10.dp),
-    verticalArrangement = Arrangement.spacedBy(2.dp),
+    Modifier.padding(top = Space.xs),
+    horizontalArrangement = Arrangement.spacedBy(Space.md),
+    verticalArrangement = Arrangement.spacedBy(Space.xs),
 ) {
     parts.forEach { p ->
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
             Box(Modifier.size(7.dp).background(p.color, androidx.compose.foundation.shape.CircleShape))
             Text("${p.label} ${fa(p.value)}", style = MaterialTheme.typography.labelSmall, color = p.color, fontWeight = FontWeight.Bold)
         }
@@ -326,10 +327,10 @@ fun JobAnalysisScreen(
                 onTitleClick = { onOpenJob(vm.job) },
                 modifier = Modifier.collapsingHeader(header),
             )
-            error?.let { Text(it, Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error) }
+            error?.let { Text(it, Modifier.padding(horizontal = Space.lg), color = MaterialTheme.colorScheme.error) }
             ReportTabs(report, fullTexts, Modifier.weight(1f))
-        } else Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        } else Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.lg)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
                 CompanyLogo(vm.job.logoUrl, vm.job.company, size = 44.dp)
                 Column(Modifier.weight(1f).clickable(onClickLabel = "باز کردن آگهی") { onOpenJob(vm.job) }) {
                     Text(vm.job.title, style = MaterialTheme.typography.titleMedium.copy(textDirection = contentDir))
@@ -368,14 +369,14 @@ fun JobAnalysisScreen(
 
 @Composable
 private fun Need(text: String, action: String, onAction: () -> Unit) = AppCard(Modifier.fillMaxWidth()) {
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.md)) {
         Text(text)
         Button(onClick = onAction) { Text(action, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
     }
 }
 
 @Composable
-private fun Progress(step: AnalysisStep, received: Int?) = Column(Modifier.fillMaxWidth().padding(vertical = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+private fun Progress(step: AnalysisStep, received: Int?) = Column(Modifier.fillMaxWidth().padding(vertical = Space.xxl), horizontalAlignment = Alignment.CenterHorizontally) {
     CircularProgressIndicator()
     Spacer(Modifier.height(12.dp))
     Text(
@@ -390,7 +391,7 @@ private fun Progress(step: AnalysisStep, received: Int?) = Column(Modifier.fillM
 
 /** The report's parts, one tab each; a part with nothing in it gets no tab. */
 private enum class ReportTab(val label: String) {
-    Summary("خلاصه"), Requirements("نیازمندی‌ها"), Fit("قوت و کمبود"), Company("شرکت"), Reviews("تجربه‌ها"), Interview("مصاحبه")
+    Summary("خلاصه"), Requirements("نیازمندی‌ها"), Fit("قوت و کمبود"), Company("شرکت"), LinkedIn("لینکدین"), Reviews("تجربه‌ها"), Interview("مصاحبه")
 }
 
 /**
@@ -407,6 +408,7 @@ internal fun ReportTabs(saved: SavedAnalysis, fullTexts: Map<String, String>, mo
             if (a.requirements.isNotEmpty()) add(ReportTab.Requirements to a.requirements.size)
             if (a.strengths.isNotEmpty() || a.gaps.isNotEmpty() || a.resumeTips.isNotEmpty()) add(ReportTab.Fit to null)
             add(ReportTab.Company to c.totalReviews.takeIf { it > 0 })
+            a.linkedInReport?.let { lr -> add(ReportTab.LinkedIn to lr.professionalismScore.takeIf { it > 0 }) }
             if (saved.reviews.isNotEmpty()) add(ReportTab.Reviews to saved.reviews.size)
             if (a.interviewQuestions.isNotEmpty()) add(ReportTab.Interview to a.interviewQuestions.size)
         }
@@ -421,26 +423,29 @@ internal fun ReportTabs(saved: SavedAnalysis, fullTexts: Map<String, String>, mo
             tabs = tabs.map { (t, n) -> PillTab(t.label, n) },
             selected = pager.currentPage,
             onSelect = { scope.launch { pager.animateScrollToPage(it) } },
-            modifier = Modifier.padding(vertical = 6.dp),
+            modifier = Modifier.padding(vertical = Space.sm),
         )
         HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1, verticalAlignment = Alignment.Top) { page ->
             val tab = tabs[page].first
             Column(
-                Modifier.fillMaxSize().verticalScroll(scrolls.getValue(tab)).padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                Modifier.fillMaxSize().verticalScroll(scrolls.getValue(tab)).padding(start = Space.md, end = Space.md, top = Space.xs, bottom = Space.lg),
+                verticalArrangement = Arrangement.spacedBy(Space.md),
             ) {
                 ShareTabButton(saved, AnalysisText.Part.valueOf(tab.name), tab.label, fullTexts)
                 when (tab) {
                     ReportTab.Summary -> SummaryTab(saved)
                     ReportTab.Requirements -> RequirementsTab(a)
                     ReportTab.Fit -> FitTab(a)
-                    ReportTab.Company -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ReportTab.Company -> Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
                         // Jobvision's view of the employer next to the AI's: how it answers applicants.
                         val (ins, loading) = com.careear.analyzer.ui.search.rememberCompanyInsights(saved.job.company)
                         if (!saved.job.company.isNullOrBlank()) com.careear.analyzer.ui.search.EmployerCard(
                             ins, loading, saved.job.company, onOpenCompany = com.careear.analyzer.ui.search.LocalOpenCompany.current,
                         )
                         CompanyTab(saved)
+                    }
+                    ReportTab.LinkedIn -> a.linkedInReport?.let { lr ->
+                        com.careear.analyzer.ui.linkedin.LinkedInReportTabContent(lr, saved.job.title)
                     }
                     ReportTab.Reviews -> Panel {
                         saved.reviews.forEachIndexed { i, r ->
@@ -482,9 +487,9 @@ private fun ShareTabButton(saved: SavedAnalysis, part: AnalysisText.Part, label:
 private fun SummaryTab(saved: SavedAnalysis) {
     val a = saved.analysis
     Panel {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.lg)) {
             ScoreRing(a.overallScore, 104.dp)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                 Text("امتیاز کلی", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 a.companyScore?.let { cs ->
                     Text(
@@ -504,6 +509,8 @@ private fun SummaryTab(saved: SavedAnalysis) {
     }
     // The call to make, first: fit alone doesn't say whether sending is worth it.
     if (a.decision != null || a.chance != null) DecisionPanel(a)
+    // Suggested monthly salary range right up top, with JobVision live sync & manual fallback.
+    SalaryAdvicePanel(saved)
     a.breakdown?.let { b ->
         Panel("ریز امتیاز") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -518,9 +525,6 @@ private fun SummaryTab(saved: SavedAnalysis) {
     if (a.signals.isNotEmpty()) Panel("نشانه‌های این آگهی و شرکت") {
         a.signals.forEach { SignalRow(it) }
     }
-    if (a.salaryAdvice.isNotBlank()) Panel("حقوق پیشنهادی شما") {
-        Text(a.salaryAdvice, style = MaterialTheme.typography.bodyMedium.copy(textDirection = contentDir))
-    }
     // The one warning worth seeing without opening the company tab.
     if (a.company.redFlags.isNotEmpty()) Panel("هشدارها") { BulletList(null, a.company.redFlags, ChartColors.bad) }
     if (saved.promptTokens + saved.completionTokens > 0) Text(
@@ -529,7 +533,7 @@ private fun SummaryTab(saved: SavedAnalysis) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Text(
-        if (a.usedSignals) "این تحلیل را مدل هوش مصنوعی از روی رزومه، آگهی، تجربه‌های کارکنان، امتیازهای پاسخ‌گویی شرکت و تاریخچهٔ آگهی‌ها نوشته و ممکن است خطا داشته باشد."
+        if (a.usedSignals) "این تحلیل را مدل هوش مصنوعی از روی رزومه، آگهی، تجربه‌های کارکنان، امتیازهای پاسخ‌گویی شرکت${if (a.usedLinkedIn) "، صفحهٔ لینکدین شرکت (اندازه، رشد و استخدام‌های اخیر)" else ""} و تاریخچهٔ آگهی‌ها نوشته و ممکن است خطا داشته باشد."
         else "این تحلیل را مدل هوش مصنوعی از روی رزومه، آگهی و تجربه‌های کارکنان نوشته و ممکن است خطا داشته باشد. تحلیل دوباره، پاسخ‌گویی شرکت و تاریخچهٔ آگهی را هم در نظر می‌گیرد.",
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -549,9 +553,9 @@ private fun decisionColor(action: String) = when (action) {
 private fun DecisionPanel(a: JobAnalysis) = Panel {
     a.decision?.let { d ->
         val col = decisionColor(d.action)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
             androidx.compose.material3.Surface(color = col.copy(alpha = 0.16f), shape = MaterialTheme.shapes.small) {
-                Text(d.label, color = col, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                Text(d.label, color = col, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(horizontal = Space.md, vertical = Space.xs))
             }
             Text("پیشنهاد نهایی", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -560,7 +564,7 @@ private fun DecisionPanel(a: JobAnalysis) = Panel {
     a.chance?.let { c ->
         if (a.decision != null) Divider()
         val col = ChartColors.forScore(c.score)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
             Text("شانس پاسخ", style = MaterialTheme.typography.bodyMedium)
             androidx.compose.foundation.layout.Box(
                 Modifier.weight(1f).height(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest),
@@ -575,9 +579,9 @@ private fun DecisionPanel(a: JobAnalysis) = Panel {
 
 @Composable
 private fun SignalRow(sig: JobAnalysis.Signal) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
-        androidx.compose.foundation.layout.Box(Modifier.padding(top = 6.dp).size(10.dp).background(toneColor(sig.tone), androidx.compose.foundation.shape.CircleShape))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Space.md), verticalAlignment = Alignment.Top) {
+        androidx.compose.foundation.layout.Box(Modifier.padding(top = Space.sm).size(10.dp).background(toneColor(sig.tone), androidx.compose.foundation.shape.CircleShape))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             if (sig.label.isNotBlank()) Text(sig.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Text(sig.text, style = MaterialTheme.typography.bodySmall.copy(textDirection = contentDir))
         }
@@ -663,12 +667,12 @@ private fun ReviewRefRow(r: com.careear.analyzer.data.model.ReviewRef, text: Str
     var overflows by remember(text) { mutableStateOf(false) }
     Column(
         Modifier.fillMaxWidth().animateContentSize().clickable(enabled = overflows || expanded) { expanded = !expanded },
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.xs),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
             Text(
                 source, color = ChartColors.info, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
-                modifier = Modifier.background(ChartColors.info.copy(alpha = 0.12f), androidx.compose.foundation.shape.RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
+                modifier = Modifier.background(ChartColors.info.copy(alpha = 0.12f), androidx.compose.foundation.shape.RoundedCornerShape(6.dp)).padding(horizontal = Space.sm, vertical = Space.xs),
             )
             r.rating?.let {
                 val color = if (it >= 4) ChartColors.good else if (it >= 3) ChartColors.mid else ChartColors.bad
@@ -692,7 +696,7 @@ private fun ReviewRefRow(r: com.careear.analyzer.data.model.ReviewRef, text: Str
             Spacer(Modifier.weight(1f))
             if (r.url != null) Text(
                 "دیدن در $source ←", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp)).clickable { com.careear.analyzer.ui.openInCustomTab(context, r.url) }.padding(horizontal = 4.dp, vertical = 6.dp),
+                modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp)).clickable { com.careear.analyzer.ui.openInCustomTab(context, r.url) }.padding(horizontal = Space.xs, vertical = Space.sm),
             )
         }
     }
@@ -700,7 +704,7 @@ private fun ReviewRefRow(r: com.careear.analyzer.data.model.ReviewRef, text: Str
 
 @Composable
 private fun Panel(title: String? = null, content: @Composable () -> Unit) = AppCard(Modifier.fillMaxWidth()) {
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.md)) {
         title?.let { Text(it, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
         content()
     }
@@ -719,11 +723,11 @@ private fun Divider() = HorizontalDivider(color = MaterialTheme.colorScheme.outl
 @Composable
 private fun BulletList(title: String?, items: List<String>, color: Color) {
     if (items.isEmpty()) return
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
         title?.let { Text(it, style = MaterialTheme.typography.titleSmall, color = color) }
         items.forEach {
             Row(verticalAlignment = Alignment.Top) {
-                Box(Modifier.padding(top = 8.dp, end = 10.dp).size(6.dp).background(color, CircleShape))
+                Box(Modifier.padding(top = Space.sm, end = Space.md).size(6.dp).background(color, CircleShape))
                 Text(it, style = MaterialTheme.typography.bodyMedium.copy(textDirection = contentDir))
             }
         }
@@ -747,7 +751,7 @@ private fun RequirementRow(r: JobAnalysis.Requirement) {
         else -> "✗" to MaterialTheme.colorScheme.error
     }
     Row(verticalAlignment = Alignment.Top) {
-        Text(mark, color = color, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 10.dp, top = 1.dp))
+        Text(mark, color = color, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = Space.md, top = 1.dp))
         Column {
             Text(r.item, style = MaterialTheme.typography.bodyMedium.copy(textDirection = contentDir), fontWeight = FontWeight.Medium)
             if (r.evidence.isNotBlank()) Text(
@@ -776,7 +780,7 @@ enum class AnalysisSort(val label: String) {
 /** The background queue: what is being analysed now, how far along, and what failed. */
 @Composable
 private fun BatchCard(b: AnalysisRunner.Batch, onStop: () -> Unit, onDismiss: () -> Unit, onSortByScore: () -> Unit) = AppCard(Modifier.fillMaxWidth(), highlight = !b.finished) {
-    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
         if (!b.finished) {
             Text("تحلیل گروهی: ${fa(b.position)} از ${fa(b.total)}", style = MaterialTheme.typography.titleSmall)
             b.current?.let {
@@ -796,7 +800,7 @@ private fun BatchCard(b: AnalysisRunner.Batch, onStop: () -> Unit, onDismiss: ()
             b.failed.forEach { (job, why) ->
                 Text("${job.title}: $why", style = MaterialTheme.typography.bodySmall.copy(textDirection = contentDir), color = MaterialTheme.colorScheme.error)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                 if (b.done.size > 1) Button(onClick = { onSortByScore(); onDismiss() }) { Text("مرتب بر اساس تطابق", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
                 TextButton(onClick = onDismiss) { Text("بستن", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
             }

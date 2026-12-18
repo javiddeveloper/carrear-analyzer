@@ -1,5 +1,6 @@
 package com.careear.analyzer.ui.search
 
+import com.careear.analyzer.ui.theme.Space
 import androidx.compose.foundation.layout.heightIn
 import com.careear.analyzer.ui.theme.forRating
 import com.careear.analyzer.ui.common.collapsingHeader
@@ -73,13 +74,13 @@ internal fun CompaniesRow(query: String, onOpen: (CompanyHit) -> Unit) {
     }
     if (hits.isEmpty()) return
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+        contentPadding = PaddingValues(horizontal = Space.md),
+        horizontalArrangement = Arrangement.spacedBy(Space.sm),
+        modifier = Modifier.fillMaxWidth().padding(bottom = Space.sm),
     ) {
         items(hits, key = { it.siteId + it.id }) { h ->
             AppCard(Modifier.widthIn(max = 240.dp), onClick = { onOpen(h) }) {
-                Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.padding(horizontal = Space.md, vertical = Space.sm), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                     CompanyLogo(h.logoUrl, h.name, size = 32.dp)
                     Column {
                         Text(h.name, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -188,11 +189,11 @@ fun CompanyScreen(hit: CompanyHit, onBack: () -> Unit, onOpenJob: (JobPosting) -
             },
             selected = page.ordinal,
             onSelect = { page = CompanyPage.entries[it] },
-            modifier = Modifier.padding(vertical = 8.dp),
+            modifier = Modifier.padding(vertical = Space.sm),
         )
         if (page == CompanyPage.About) LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
+            contentPadding = PaddingValues(start = Space.gutter, end = Space.gutter, top = Space.sm, bottom = Space.lg),
         ) {
             item(key = "employer") {
                 val (ins, loading) = rememberCompanyInsights(hit)
@@ -202,8 +203,8 @@ fun CompanyScreen(hit: CompanyHit, onBack: () -> Unit, onOpenJob: (JobPosting) -
             reviews, onRetry = reviewsLoader::load, onRefresh = reviewsLoader::refresh, listState = reviewsList,
         ) else LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(start = Space.gutter, end = Space.gutter, top = Space.sm, bottom = Space.lg),
+            verticalArrangement = Arrangement.spacedBy(Space.cardGap),
         ) {
             val list = jobs
             when {
@@ -213,7 +214,7 @@ fun CompanyScreen(hit: CompanyHit, onBack: () -> Unit, onOpenJob: (JobPosting) -
                         Icons.Outlined.Apartment,
                         if (failed) "آگهی‌های شرکت خوانده نشد" else "این شرکت الان آگهی باز ندارد",
                         if (failed) "اینترنت را بررسی کنید و دوباره باز کنید." else "صفحهٔ شرکت در $siteName از دکمهٔ بالا باز می‌شود.",
-                        modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
+                        modifier = Modifier.fillMaxWidth().padding(top = Space.xxl),
                     )
                 }
                 else -> {

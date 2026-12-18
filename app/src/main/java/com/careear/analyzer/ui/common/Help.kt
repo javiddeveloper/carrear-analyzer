@@ -1,5 +1,6 @@
 package com.careear.analyzer.ui.common
 
+import com.careear.analyzer.ui.theme.Space
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +11,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -121,15 +124,26 @@ fun HelpFab(show: Boolean, scrolledAway: Boolean, modifier: Modifier = Modifier)
     val bottom by androidx.compose.animation.core.animateDpAsState(if (e?.overBar == true) 88.dp else 16.dp, label = "helpFabLift")
     androidx.compose.animation.AnimatedVisibility(
         visible,
-        modifier = modifier.navigationBarsPadding().padding(end = 16.dp, bottom = bottom),
+        modifier = modifier.navigationBarsPadding().padding(end = Space.xs, bottom = bottom),
         enter = androidx.compose.animation.scaleIn() + androidx.compose.animation.fadeIn(),
         exit = androidx.compose.animation.scaleOut() + androidx.compose.animation.fadeOut(),
     ) {
-        androidx.compose.material3.SmallFloatingActionButton(
-            onClick = { open = true },
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        ) { Icon(Icons.AutoMirrored.Outlined.HelpOutline, "راهنمای این صفحه") }
+        // Small and quiet so it doesn't sit on the content: a faint 36dp disc in a 48dp touch area.
+        androidx.compose.foundation.layout.Box(
+            Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable(onClickLabel = "راهنمای این صفحه") { open = true },
+            contentAlignment = Alignment.Center,
+        ) {
+            androidx.compose.material3.Surface(
+                shape = androidx.compose.foundation.shape.CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f),
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                shadowElevation = 1.dp, modifier = Modifier.size(36.dp),
+            ) {
+                androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.AutoMirrored.Outlined.HelpOutline, "راهنمای این صفحه", Modifier.size(20.dp))
+                }
+            }
+        }
     }
     val topic = e?.topic
     if (open && topic != null) HelpSheet(topic) { open = false }
@@ -141,26 +155,26 @@ fun HelpSheet(topic: HelpTopic, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         LazyColumn(
             Modifier.fillMaxWidth().navigationBarsPadding(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = Space.xl),
+            verticalArrangement = Arrangement.spacedBy(Space.cardGap),
         ) {
             item {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
                     Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = CircleShape) {
-                        Icon(Icons.AutoMirrored.Outlined.HelpOutline, null, Modifier.padding(10.dp).size(24.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Icon(Icons.AutoMirrored.Outlined.HelpOutline, null, Modifier.padding(Space.md).size(24.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
                     }
                     Text(topic.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 }
             }
             item { Text(topic.intro, style = MaterialTheme.typography.bodyLarge) }
             if (topic.parts.isNotEmpty()) item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                     Text("این صفحه چه چیزهایی دارد", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     AppCard(Modifier.fillMaxWidth()) {
                         Column {
                             topic.parts.forEachIndexed { i, (name, text) ->
                                 if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                                Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Column(Modifier.padding(horizontal = Space.lg, vertical = Space.md), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                                     Text(name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
@@ -170,10 +184,10 @@ fun HelpSheet(topic: HelpTopic, onDismiss: () -> Unit) {
                 }
             }
             if (topic.steps.isNotEmpty()) item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
                     Text("چطور استفاده کنم", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     topic.steps.forEachIndexed { i, s ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(Space.md), verticalAlignment = Alignment.Top) {
                             Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) {
                                 Surface(color = MaterialTheme.colorScheme.primary, shape = CircleShape, modifier = Modifier.size(26.dp)) {
                                     Box(contentAlignment = Alignment.Center) {
@@ -181,7 +195,7 @@ fun HelpSheet(topic: HelpTopic, onDismiss: () -> Unit) {
                                     }
                                 }
                             }
-                            Text(s, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(top = 2.dp))
+                            Text(s, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(top = Space.xs))
                         }
                     }
                 }
@@ -189,7 +203,7 @@ fun HelpSheet(topic: HelpTopic, onDismiss: () -> Unit) {
             topic.tip?.let { tip ->
                 item {
                     Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.medium) {
-                        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+                        Row(Modifier.padding(Space.md), horizontalArrangement = Arrangement.spacedBy(Space.md), verticalAlignment = Alignment.Top) {
                             Icon(Icons.Outlined.Lightbulb, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
                             Text(tip, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
                         }

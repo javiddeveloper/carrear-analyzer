@@ -1,5 +1,6 @@
 package com.careear.analyzer.ui.common
 
+import com.careear.analyzer.ui.theme.Space
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.Box
@@ -32,7 +33,7 @@ fun VerificationOverlay(site: JobSite, onCancel: () -> Unit) {
         Column(Modifier.fillMaxSize().imePadding().navigationBarsPadding()) {
             Surface(color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
                 Row(
-                    Modifier.statusBarsPadding().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                    Modifier.statusBarsPadding().padding(start = Space.lg, end = Space.sm, top = Space.sm, bottom = Space.sm),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(

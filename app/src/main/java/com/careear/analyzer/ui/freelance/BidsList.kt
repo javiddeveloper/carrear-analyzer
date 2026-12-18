@@ -1,5 +1,6 @@
 package com.careear.analyzer.ui.freelance
 
+import com.careear.analyzer.ui.theme.Space
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -71,11 +72,11 @@ fun BidsList(onOpenJob: (JobPosting) -> Unit, byFit: Boolean, modifier: Modifier
     val shown = if (byFit) all.sortedByDescending { it.draft.fit } else all.filter { filter == null || it.status == filter }
     LazyColumn(
         modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(start = Space.gutter, end = Space.gutter, top = Space.sm, bottom = Space.lg),
+        verticalArrangement = Arrangement.spacedBy(Space.cardGap),
     ) {
         if (!byFit) item(key = "filter") {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                 FilterChip(selected = filter == null, onClick = { filter = null }, label = { Text("همه ${PersianText.toPersianDigits(all.size.toString())}", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) })
                 BidStatus.entries.forEach { s ->
                     val n = all.count { it.status == s }
@@ -90,9 +91,9 @@ fun BidsList(onOpenJob: (JobPosting) -> Unit, byFit: Boolean, modifier: Modifier
 @Composable
 private fun BidRow(r: BidRecord, onClick: () -> Unit) = AppCard(Modifier.fillMaxWidth(), onClick = onClick) {
     val site = JobSites.all.firstOrNull { it.id == r.job.siteId }
-    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.padding(Space.md), verticalAlignment = Alignment.CenterVertically) {
         com.careear.analyzer.ui.analysis.ScoreRing(r.draft.fit, 48.dp, 5.dp)
-        Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(Modifier.weight(1f).padding(start = Space.md), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             Text(r.job.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
                 listOfNotNull(site?.name, price(r.draft.amount), r.draft.days.takeIf { it > 0 }?.let { "${PersianText.toPersianDigits(it.toString())} روز" }).joinToString(" · "),
@@ -105,7 +106,7 @@ private fun BidRow(r: BidRecord, onClick: () -> Unit) = AppCard(Modifier.fillMax
             )
         }
         Surface(color = r.status.color().copy(alpha = 0.16f), shape = MaterialTheme.shapes.small) {
-            Text(r.status.label, color = r.status.color(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+            Text(r.status.label, color = r.status.color(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(horizontal = Space.sm, vertical = Space.xs))
         }
     }
 }

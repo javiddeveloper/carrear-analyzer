@@ -1,5 +1,6 @@
 package com.careear.analyzer.ui.applications
 
+import com.careear.analyzer.ui.theme.Space
 import com.careear.analyzer.ui.common.rememberChoice
 import com.careear.analyzer.ui.common.siteColor
 import com.careear.analyzer.ui.common.SortButton
@@ -126,7 +127,7 @@ fun ApplicationsScreen(
             actions = {
                 com.careear.analyzer.ui.common.HelpButton(com.careear.analyzer.ui.common.HelpTopics.applications(kind == 1))
                 if (kind == 0 && shown.isNotEmpty()) SortButton(ApplicationSort.entries.map { it to it.label }, sort, { sort = it })
-                if (refreshing) CircularProgressIndicator(Modifier.padding(end = 16.dp).size(22.dp), strokeWidth = 2.dp)
+                if (refreshing) CircularProgressIndicator(Modifier.padding(end = Space.lg).size(22.dp), strokeWidth = 2.dp)
                 else if (signedIn.isNotEmpty()) IconButton(onClick = vm::refresh) { Icon(Icons.Outlined.Refresh, "بررسی دوباره") }
             },
         )
@@ -137,7 +138,7 @@ fun ApplicationsScreen(
                 com.careear.analyzer.ui.common.PillTab("رزومه‌ها", count = shown.size.takeIf { it > 0 }),
                 com.careear.analyzer.ui.common.PillTab("پیشنهادها", count = bids.count { it.status != com.careear.analyzer.data.freelance.BidStatus.Draft }.takeIf { it > 0 }),
             ),
-            selected = kind, onSelect = { kind = it }, modifier = Modifier.padding(vertical = 8.dp),
+            selected = kind, onSelect = { kind = it }, modifier = Modifier.padding(vertical = Space.sm),
         )
         val padding = PaddingValues(0.dp)
         if (kind == 1) com.careear.analyzer.ui.freelance.BidsList(onOpenJob, byFit = false, modifier = Modifier.weight(1f))
@@ -153,8 +154,8 @@ fun ApplicationsScreen(
             )
         } else LazyColumn(
             Modifier.padding(padding).fillMaxSize(),
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(start = Space.gutter, end = Space.gutter, top = Space.sm, bottom = Space.lg),
+            verticalArrangement = Arrangement.spacedBy(Space.cardGap),
         ) {
             items(sites.filter { !it.second }, key = { "login:" + it.first.id }) { (site, _) ->
                 Banner("برای پیگیری رزومه‌های ${site.name}، یک بار داخل اپ وارد شوید.", "اتصال برای پیگیری") { vm.startTrackingLogin(site) }
@@ -193,7 +194,7 @@ private fun Banner(text: String, action: String, onAction: () -> Unit) = Card(
     Modifier.fillMaxWidth(),
     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
 ) {
-    Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.padding(start = Space.lg, end = Space.xs, top = Space.sm, bottom = Space.sm), verticalAlignment = Alignment.CenterVertically) {
         Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
         TextButton(colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = androidx.compose.material3.LocalContentColor.current), onClick = onAction) { Text(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, text = action, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
     }
@@ -203,7 +204,7 @@ private fun Banner(text: String, action: String, onAction: () -> Unit) = Card(
 @Composable
 private fun StageStrip(items: List<TrackedApplication>, selected: Stage?, onSelect: (Stage?) -> Unit) {
     val stages = listOf<Stage?>(null) + Stage.entries.filter { s -> items.any { it.stage == s } }
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
         stages.forEach { stage ->
             val on = selected == stage
             val color = stage?.color() ?: MaterialTheme.colorScheme.onSurface
@@ -214,7 +215,7 @@ private fun StageStrip(items: List<TrackedApplication>, selected: Stage?, onSele
                 border = if (on) androidx.compose.foundation.BorderStroke(1.dp, color) else null,
                 modifier = Modifier.semantics { this.selected = on },
             ) {
-                Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                Column(Modifier.padding(horizontal = Space.lg, vertical = Space.sm)) {
                     Text(fa(items.count { stage == null || it.stage == stage }), style = MaterialTheme.typography.titleMedium, color = color)
                     Text(stage?.label ?: "همه", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -230,14 +231,14 @@ private fun StageStrip(items: List<TrackedApplication>, selected: Stage?, onSele
 private fun ApplicationCard(a: TrackedApplication, onClick: () -> Unit) {
     val isNew = a.history.size > 1 && System.currentTimeMillis() - a.changedAt < DAY
     AppCard(Modifier.fillMaxWidth(), onClick = onClick, highlight = isNew) {
-        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+        Row(Modifier.padding(Space.md), horizontalArrangement = Arrangement.spacedBy(Space.md), verticalAlignment = Alignment.Top) {
             CompanyLogo(a.logoUrl, a.company, size = 44.dp)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.Top) {
                     Text(a.title, style = MaterialTheme.typography.titleSmall.copy(textDirection = contentDir), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     StatusChip(a.status.ifBlank { a.stage.label }, a.stage.color())
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.CenterVertically) {
                     Text(a.company, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     SiteChip(a.siteId)
                     if (isNew) StatusChip("تازه", MaterialTheme.colorScheme.primary)
@@ -258,9 +259,9 @@ private fun SiteChip(siteId: String) {
     val name = JobSites.all.firstOrNull { it.id == siteId }?.name ?: siteId
     val color = siteColor(siteId)
     Row(
-        Modifier.clip(RoundedCornerShape(6.dp)).background(color.copy(alpha = 0.12f)).padding(horizontal = 8.dp, vertical = 2.dp),
+        Modifier.clip(RoundedCornerShape(6.dp)).background(color.copy(alpha = 0.12f)).padding(horizontal = Space.sm, vertical = Space.xs),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.xs),
     ) {
         Box(Modifier.size(6.dp).clip(RoundedCornerShape(50)).background(color))
         Text(name, color = color, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
@@ -273,7 +274,7 @@ private fun StatusChip(text: String, color: Color) = Text(
     color = color,
     style = MaterialTheme.typography.labelMedium,
     fontWeight = FontWeight.Bold,
-    modifier = Modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.12f)).padding(horizontal = 10.dp, vertical = 3.dp),
+    modifier = Modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.12f)).padding(horizontal = Space.md, vertical = Space.xs),
 )
 
 private const val DAY = 24 * 60 * 60 * 1000L

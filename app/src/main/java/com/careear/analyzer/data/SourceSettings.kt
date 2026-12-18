@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** Which Telegram channels are searched; edited in settings. */
+/** Which Telegram channels are searched, and where LinkedIn looks; edited in settings. */
 class SourceSettings(context: Context) {
     private val prefs = context.getSharedPreferences("sources", Context.MODE_PRIVATE)
     private val _channels = MutableStateFlow(
@@ -17,6 +17,15 @@ class SourceSettings(context: Context) {
     private val _off = MutableStateFlow(prefs.getStringSet(KEY_OFF, emptySet())!!.toSet())
     /** Channels kept in the list but not searched. */
     val off: StateFlow<Set<String>> = _off.asStateFlow()
+
+    private val _linkedinLocation = MutableStateFlow(prefs.getString(KEY_LINKEDIN_LOCATION, "").orEmpty())
+    /** LinkedIn place to search («Germany», «Dubai»); blank = remote jobs anywhere (LinkedIn lists none in Iran). */
+    val linkedinLocation: StateFlow<String> = _linkedinLocation.asStateFlow()
+
+    fun setLinkedinLocation(place: String) {
+        _linkedinLocation.value = place.trim()
+        prefs.edit().putString(KEY_LINKEDIN_LOCATION, place.trim()).apply()
+    }
 
     /** What search uses: listed and switched on. */
     val active get() = _channels.value.filterNot { it in _off.value }
@@ -63,5 +72,6 @@ class SourceSettings(context: Context) {
         const val KEY = "telegram_channels"
         const val KEY_OFF = "telegram_off"
         const val KEY_V2 = "channels_v2"
+        const val KEY_LINKEDIN_LOCATION = "linkedin_location"
     }
 }

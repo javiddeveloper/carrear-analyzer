@@ -1,5 +1,6 @@
 package com.careear.analyzer.ui.freelance
 
+import com.careear.analyzer.ui.theme.Space
 import com.careear.analyzer.ui.common.loadWhenLaidOut
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -114,7 +115,7 @@ private fun Title(text: String, trailing: String? = null) {
 
 @Composable
 private fun Bar(label: String, score: Float) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
         Text(label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth(0.36f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Box(Modifier.weight(1f).height(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
             Box(Modifier.fillMaxWidth((score / 5f).coerceIn(0f, 1f)).fillMaxHeight().clip(CircleShape).background(AppTheme.rating.forRating(score)))
@@ -125,8 +126,8 @@ private fun Bar(label: String, score: Float) {
 
 @Composable
 private fun Dot(color: Color, text: String) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-        Box(Modifier.padding(top = 6.dp).size(8.dp).background(color, CircleShape))
+    Row(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.Top) {
+        Box(Modifier.padding(top = Space.sm).size(8.dp).background(color, CircleShape))
         Text(text, style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -141,17 +142,17 @@ fun EmployerTab(project: ProjectInfo?, loading: Boolean, listState: LazyListStat
     val employer by produceState<Pair<EmployerProfile?, Boolean>>(null to (project?.employerUrl != null), project?.employerUrl) {
         value = project?.employerUrl?.let { runCatching { c.freelance.employer(it) }.getOrNull() } to false
     }
-    LazyColumn(state = listState, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxSize()) {
+    LazyColumn(state = listState, contentPadding = PaddingValues(Space.gutter), verticalArrangement = Arrangement.spacedBy(Space.cardGap), modifier = Modifier.fillMaxSize()) {
         if (project == null) {
-            item { if (loading) Text("در حال خواندن پروژه…", Modifier.padding(16.dp)) else EmptyState(Icons.Outlined.Person, "پروژه خوانده نشد", "صفحه را تازه کنید.") }
+            item { if (loading) Text("در حال خواندن پروژه…", Modifier.padding(Space.lg)) else EmptyState(Icons.Outlined.Person, "پروژه خوانده نشد", "صفحه را تازه کنید.") }
             return@LazyColumn
         }
         item(key = "employer") {
             AppCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.md)) {
                     val (e, busy) = employer
                     Title("کارفرما", e?.lastActive?.let { "آخرین فعالیت $it" })
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.lg)) {
                         com.careear.analyzer.ui.common.CompanyLogo(project.employerPhoto, e?.name ?: project.employer, size = 48.dp)
                         Text(
                             e?.score?.let(::fa1) ?: "–", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
@@ -183,7 +184,7 @@ fun EmployerTab(project: ProjectInfo?, loading: Boolean, listState: LazyListStat
             item(key = "reviewsTitle") { Title("نظر فریلنسرها دربارهٔ کارفرما", fa(reviews.size)) }
             items(reviews, key = { "r" + it.by + it.date }) { r ->
                 AppCard(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(Modifier.padding(Space.md), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                         Text(r.text, style = MaterialTheme.typography.bodyMedium)
                         Text(listOfNotNull(r.by, r.project, r.date).joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -193,7 +194,7 @@ fun EmployerTab(project: ProjectInfo?, loading: Boolean, listState: LazyListStat
         val comp = project.competitors
         item(key = "competitors") {
             AppCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                     Title("رقبا", project.bids?.let { "${fa(it)} پیشنهاد" })
                     if (comp.isEmpty()) Text(
                         if (project.bids != null) "فهرست پیشنهادها فقط برای اعضای سایت نمایش داده می‌شود." else "هنوز پیشنهادی ثبت نشده؛ زود بفرستید.",
@@ -249,19 +250,19 @@ fun BidTab(job: JobPosting, detail: JobDetail?, listState: LazyListState, genera
     }
     LaunchedEffect(generate, detail != null) { if (generate && detail != null) { onGenerated(); if (record == null) write() else askAgain = true } }
 
-    LazyColumn(state = listState, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxSize()) {
+    LazyColumn(state = listState, contentPadding = PaddingValues(Space.gutter), verticalArrangement = Arrangement.spacedBy(Space.cardGap), modifier = Modifier.fillMaxSize()) {
         if (resume != null && !busy) item { com.careear.analyzer.ui.resume.ResumePickerChip(job) }
         when {
             busy -> item {
                 AppCard(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(24.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.padding(Space.xl).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.cardGap)) {
                         CircularProgressIndicator()
                         Text("در حال نوشتن پیشنهاد از روی رزومه، بودجه و پیشنهادهای رقبا…", style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
             record == null -> item {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
                     EmptyState(
                         Icons.Outlined.AutoAwesome, "پیشنهاد مخصوص همین پروژه",
                         when {
@@ -281,7 +282,7 @@ fun BidTab(job: JobPosting, detail: JobDetail?, listState: LazyListState, genera
                 item(key = "edit") { BidEditor(record, onCopy = { copy(context, record.draft.text) }, onAgain = { askAgain = true }, onSend = onSend) }
                 if (record.draft.questions.isNotEmpty()) item(key = "q") {
                     AppCard(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(Modifier.padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                             Title("بپرسید")
                             record.draft.questions.forEach { Dot(ChartColors.info, it) }
                         }
@@ -306,10 +307,10 @@ fun BidTab(job: JobPosting, detail: JobDetail?, listState: LazyListState, genera
 private fun Assessment(r: BidRecord, project: ProjectInfo?) {
     val d = r.draft
     AppCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.md)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.lg)) {
                 com.careear.analyzer.ui.analysis.ScoreRing(d.fit, 56.dp, 6.dp)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                     Text("تطابق با رزومهٔ شما", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     Text(
                         listOfNotNull(project?.budget?.let { "بودجه: $it" }, project?.timeLeft?.let { "مهلت: $it" }).joinToString(" · ").ifBlank { "پروژه" },
@@ -338,23 +339,23 @@ private fun BidEditor(r: BidRecord, onCopy: () -> Unit, onAgain: () -> Unit, onS
         }
     }
     AppCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.md)) {
             Title("پیشنهاد من")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                com.careear.analyzer.ui.common.AppTextField(
                     amount, { amount = it.filter { ch -> ch.isDigit() }; save() }, label = { Text("مبلغ (تومان)") }, singleLine = true,
                     supportingText = { Text(amount.toLongOrNull()?.takeIf { it > 0 }?.let { tomans(it) } ?: "خالی یعنی توافقی") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1.6f),
                 )
-                OutlinedTextField(
+                com.careear.analyzer.ui.common.AppTextField(
                     days, { days = it.filter { ch -> ch.isDigit() }; save() }, label = { Text("روز") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f),
                 )
             }
             if (r.draft.priceNote.isNotBlank()) Text(r.draft.priceNote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            OutlinedTextField(text, { text = it; save() }, label = { Text("متن پیشنهاد") }, minLines = 6, modifier = Modifier.fillMaxWidth())
+            com.careear.analyzer.ui.common.AppTextField(text, { text = it; save() }, label = { Text("متن پیشنهاد") }, minLines = 6, modifier = Modifier.fillMaxWidth())
             // Sending is the bottom bar's one primary action; here only the two helpers, each half the width.
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                 OutlinedButton(onClick = onCopy, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                     Icon(Icons.Outlined.ContentCopy, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("کپی متن", maxLines = 1, softWrap = false)
                 }
@@ -372,9 +373,9 @@ private fun StatusRow(r: BidRecord) {
     val c = (LocalContext.current.applicationContext as CareearApp).container
     val scope = rememberCoroutineScope()
     AppCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
             Title("وضعیت", r.sentAt?.let { "ارسال ${PersianText.formatJalali(it)}" })
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                 BidStatus.entries.forEach { s ->
                     androidx.compose.material3.FilterChip(
                         selected = r.status == s,
@@ -395,8 +396,8 @@ private fun CompetitorRow(x: com.careear.analyzer.data.freelance.Competitor) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(MaterialTheme.shapes.small)
             .then(if (x.profileUrl != null) Modifier.clickable(onClickLabel = "دیدن نمایهٔ ${x.name}") { com.careear.analyzer.ui.openInCustomTab(context, x.profileUrl) } else Modifier)
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(vertical = Space.xs),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md),
     ) {
         com.careear.analyzer.ui.common.CompanyLogo(x.photo, x.name, size = 40.dp)
         Column(Modifier.weight(1f)) {
@@ -448,7 +449,7 @@ fun SendBidDialog(site: JobSite, record: BidRecord, onSent: () -> Unit, onClose:
                 TopAppBar(
                     title = { Text("ارسال پیشنهاد در ${site.name}", fontWeight = FontWeight.Bold) },
                     navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "بستن") } },
-                    actions = { Button(onClick = onSent, modifier = Modifier.padding(end = 8.dp)) { Text("فرستادم", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
+                    actions = { Button(onClick = onSent, modifier = Modifier.padding(end = Space.sm)) { Text("فرستادم", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
                 )
             },
         ) { padding ->
@@ -464,7 +465,7 @@ fun SendBidDialog(site: JobSite, record: BidRecord, onSent: () -> Unit, onClose:
                         else "اگر وارد ${site.name} نیستید، اول همین‌جا وارد شوید. فرم پیشنهاد تا جای ممکن پر می‌شود و متن هم کپی شده؛ " +
                             "مبلغ ${price(record.draft.amount)}، ${fa(record.draft.days)} روز. بعد از زدن دکمهٔ ارسالِ خود سایت، «فرستادم» را بزنید.",
                         style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = Space.lg, vertical = Space.sm),
                     )
                 }
                 AndroidView(
