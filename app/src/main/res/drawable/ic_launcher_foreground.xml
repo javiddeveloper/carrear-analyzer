@@ -1,6 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  «کارجا», "everything in one place": three paths (the job sites) meeting at one gold point.
+  Drawn on a 512 grid, scaled into the 108dp adaptive canvas so it stays inside the 66dp safe circle.
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFFFFF"
-        android:pathData="M36,70h8v-16h-8zM50,70h8v-28h-8zM64,70h8v-22h-8z" />
+    <group android:pivotX="261" android:pivotY="256" android:scaleX="0.165" android:scaleY="0.165" android:translateX="-207" android:translateY="-202">
+        <path android:pathData="M140,150C230,150 250,256 330,256M140,256H330M140,362C230,362 250,256 330,256" android:strokeColor="#FFFFFFFF" android:strokeWidth="32" android:strokeLineCap="round" />
+        <path android:pathData="M118,150a22,22 0,1 0,44,0a22,22 0,1 0,-44,0zM118,256a22,22 0,1 0,44,0a22,22 0,1 0,-44,0zM118,362a22,22 0,1 0,44,0a22,22 0,1 0,-44,0z" android:fillColor="#FFFFFFFF" />
+        <path android:pathData="M316,256a44,44 0,1 0,88,0a44,44 0,1 0,-88,0z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="0" android:startY="212" android:endX="0" android:endY="300">
+                    <item android:offset="0" android:color="#FFFDE68A" />
+                    <item android:offset="1" android:color="#FFF59E0B" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
 </vector>

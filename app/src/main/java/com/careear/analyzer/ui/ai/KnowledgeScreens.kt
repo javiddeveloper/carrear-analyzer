@@ -184,7 +184,7 @@ fun KnowledgeScreen(
                 Row(Modifier.padding(Space.lg), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
                     Column(Modifier.weight(1f).padding(start = Space.lg)) {
-                        Text("از من بپرس", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                        Text("پرسش و پاسخ", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
                         Text(
                             "هوش مصنوعی چند سؤال می‌پرسد و از جواب‌هایتان قانون و معیار پیشنهاد می‌دهد؛ فقط آن‌هایی که تأیید کنید ذخیره می‌شوند.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -292,7 +292,7 @@ private fun EntryDialog(
     )
 }
 
-/** «از من بپرس»: questions, answers, then the suggested entries to tick and save. */
+/** «پرسش و پاسخ»: questions, answers, then the suggested entries to tick and save. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun KnowledgeInterviewScreen(
@@ -310,7 +310,7 @@ fun KnowledgeInterviewScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("از من بپرس · ${scope.label}", fontWeight = FontWeight.Bold, maxLines = 1) },
+                title = { Text("پرسش و پاسخ · ${scope.label}", fontWeight = FontWeight.Bold, maxLines = 1) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") } },
                 actions = { HelpButton(HelpTopics.interview, overBar = true) },
             )

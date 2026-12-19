@@ -94,7 +94,7 @@ fun ProfileScreen(
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
     }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("پروفایل", fontWeight = FontWeight.Bold) }, actions = { com.careear.analyzer.ui.common.HelpButton(com.careear.analyzer.ui.common.HelpTopics.profile) }) }) { padding ->
+    Scaffold(topBar = { TopAppBar(title = { Text("حساب کاربری", fontWeight = FontWeight.Bold) }, actions = { com.careear.analyzer.ui.common.HelpButton(com.careear.analyzer.ui.common.HelpTopics.profile) }) }) { padding ->
         Column(
             Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.lg, vertical = Space.sm),
             verticalArrangement = Arrangement.spacedBy(Space.md),
@@ -105,36 +105,14 @@ fun ProfileScreen(
             val followed by remember { ai.follows }.follows.collectAsStateWithLifecycle()
             val channels by remember { ai.sourceSettings }.channels.collectAsStateWithLifecycle()
             val publicOn = com.careear.analyzer.data.JobSites.publicSources.count { it.id in connected }
-            val boardsOn = com.careear.analyzer.data.JobSites.boards.count { it.id in connected }
+            val guests by accountsVm.guests.collectAsStateWithLifecycle()
+            val boardsSigned = com.careear.analyzer.data.JobSites.boards.count { it.id in connected && it.id !in guests }
             val recent by shelf.recent.collectAsStateWithLifecycle()
-            MenuGroup("کارهای من") {
-                MenuRow(
-                    Icons.Outlined.History, Accents.teal, "اخیراً دیده‌شده",
-                    recent.firstOrNull()?.let { "آخرین: ${it.title}" } ?: "آگهی‌ها و پروژه‌هایی که باز کرده‌اید",
-                    onOpenRecent,
-                )
-                MenuRow(
-                    Icons.Outlined.BookmarkBorder, Accents.blue, "آگهی‌های نشان‌شده",
-                    if (saved.isEmpty()) "آگهی‌هایی که با نشانک نگه می‌دارید" else "${PersianText.toPersianDigits(saved.size.toString())} آگهی",
-                    onOpenSaved,
-                )
-                MenuRow(
-                    Icons.Outlined.Apartment, Accents.green, "شرکت‌های دنبال‌شده",
-                    if (followed.isEmpty()) "آگهی و تجربهٔ تازهٔ شرکت‌های دلخواه را خبر بگیرید"
-                    else followed.take(3).joinToString("، ") { it.hit.name } + if (followed.size > 3) " و ${PersianText.toPersianDigits((followed.size - 3).toString())} شرکت دیگر" else "",
-                    onOpenFollowed,
-                )
-                MenuRow(
-                    Icons.Outlined.VisibilityOff, Accents.purple, "آگهی‌های پنهان",
-                    if (hidden.isEmpty()) "آگهی‌هایی که با کشیدن کنار گذاشته‌اید" else "${PersianText.toPersianDigits(hidden.size.toString())} آگهی؛ برگرداندن از این‌جا",
-                    onOpenHidden,
-                )
-            }
             MenuGroup("رزومه و تحلیل") {
                 val library by remember { ai.resumeStore }.library.collectAsStateWithLifecycle()
                 val kb by remember { ai.knowledge }.entries.collectAsStateWithLifecycle()
                 MenuRow(
-                    AppIcons.Resume, Accents.blue, "رزومه‌های من",
+                    AppIcons.Resume, Accents.blue, "رزومه‌ها",
                     if (library.items.isEmpty()) "رزومه برای استخدام و برای کارهای فریلنسر"
                     else com.careear.analyzer.data.profiles.ProfileCategory.entries.mapNotNull { c ->
                         library.of(c).size.takeIf { it > 0 }?.let { "${c.label}: ${PersianText.toPersianDigits(it.toString())}" }
@@ -154,7 +132,7 @@ fun ProfileScreen(
             MenuGroup("منابع و اعلان‌ها") {
                 MenuRow(
                     Icons.Outlined.Lock, Accents.purple, "حساب سایت‌های کاریابی",
-                    "${PersianText.toPersianDigits(boardsOn.toString())} سایت متصل؛ ورود و پیگیری رزومه",
+                    if (boardsSigned == 0) "ورود با حساب برای پیگیری رزومه‌های ارسالی" else "${PersianText.toPersianDigits(boardsSigned.toString())} سایت با حساب متصل است",
                 ) { showTokens = true }
                 MenuRow(
                     Icons.Outlined.Search, Accents.teal, "منابع جستجو",
@@ -162,6 +140,15 @@ fun ProfileScreen(
                     onOpenSources,
                 )
                 MenuRow(Icons.Outlined.Notifications, Accents.amber, "اعلان‌ها", "جستجوهای تحت نظر، شرکت‌های دنبال‌شده و فاصلهٔ بررسی", onOpenAlerts)
+            }
+            // Recently viewed, bookmarked and hidden ads live in the «آگهی‌ها» tab.
+            MenuGroup("شرکت‌ها") {
+                MenuRow(
+                    Icons.Outlined.Apartment, Accents.green, "شرکت‌های دنبال‌شده",
+                    if (followed.isEmpty()) "اطلاع از آگهی و تجربهٔ تازهٔ شرکت‌های موردنظر"
+                    else followed.take(3).joinToString("، ") { it.hit.name } + if (followed.size > 3) " و ${PersianText.toPersianDigits((followed.size - 3).toString())} شرکت دیگر" else "",
+                    onOpenFollowed,
+                )
             }
             MenuGroup("برنامه") {
                 MenuRow(Icons.Outlined.Tune, Accents.green, "تنظیمات", "ظاهر برنامه و دادهٔ ذخیره‌شده", onOpenSettings)

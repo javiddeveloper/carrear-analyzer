@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-12
+updated: 2026-12-19
 tags: [gf]
 ---
 # ui-common
@@ -23,3 +23,7 @@ tags: [gf]
 - `Components.kt`: `SortButton`، `MetaPill` (تیره‌تر در تم روشن)، `siteColor`، شمارهٔ دایره‌ای در `PillTabs`.
 - `Theme.kt`: `ThemeMode` (System/Light/Dark)، `LocalDarkTheme`، محو رنگ‌ها هنگام تعویض تم.
 - پروفایل: `ThemePicker`، آیتم آگهی‌های نشان‌شده، برچسب‌های واقعی در `ProfileSheet` («پیگیری رزومه فعال است»، «ورود در کروم؛ پیگیری خاموش»، …).
+
+## به‌روزرسانی 2026-12-19
+- `HelpButton(topic)` یک IconButton «راهنمای این صفحه» است که HelpSheet را باز می‌کند و با `helpSettings.show` پنهان می‌شود.
+- اینترو: [[intro]].

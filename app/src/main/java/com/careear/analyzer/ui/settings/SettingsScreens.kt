@@ -106,7 +106,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             com.careear.analyzer.ui.profile.ThemePicker()
         }
         val showHelp by c.helpSettings.show.collectAsStateWithLifecycle()
-        Group("راهنما", note = "دکمهٔ گرد «؟» گوشهٔ هر صفحه، اجزای همان صفحه را ساده توضیح می‌دهد. اگر دیگر لازمش ندارید خاموشش کنید.") {
+        Group("راهنما", note = "دکمهٔ «؟» بالای هر صفحه، اجزای همان صفحه را ساده توضیح می‌دهد. اگر دیگر لازمش ندارید خاموشش کنید.") {
             ListItem(
                 headlineContent = { Text("دکمهٔ راهنما در صفحه‌ها", maxLines = 1) },
                 supportingContent = { Text(if (showHelp) "روشن" else "خاموش", maxLines = 1) },

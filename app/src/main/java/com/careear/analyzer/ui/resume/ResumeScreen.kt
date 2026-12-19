@@ -91,7 +91,7 @@ import com.careear.analyzer.ui.common.IconTile
 import com.careear.analyzer.ui.common.Label
 import com.careear.analyzer.ui.profile.MenuGroup
 
-/** «رزومه‌های من»: every résumé by category, with the main one of each marked. */
+/** «رزومه‌ها»: every résumé by category, with the main one of each marked. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ResumesScreen(
@@ -116,7 +116,7 @@ fun ResumesScreen(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
-                title = { Text("رزومه‌های من", fontWeight = FontWeight.Bold) },
+                title = { Text("رزومه‌ها", fontWeight = FontWeight.Bold) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") } },
                 actions = { HelpButton(HelpTopics.resumes) },
             )
@@ -215,7 +215,7 @@ private fun AddResumeSheet(
             Icon(Icons.Outlined.EditNote, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("نوشتن یا چسباندن متن", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
         OutlinedButton(onClick = onLinkedIn, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Icon(Icons.Outlined.Person, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("خواندن از پروفایل لینکدین من", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Icon(Icons.Outlined.Person, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("خواندن از پروفایل لینکدین", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
         Text("سوابق، تحصیلات، مهارت‌ها و «درباره» از لینکدین خوانده می‌شود؛ باید در لینکدین وارد شده باشید.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -281,8 +281,9 @@ fun ResumeScreen(
     var confirmDelete by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(error) { error?.let { snackbar.showSnackbar(it, withDismissAction = true); vm.dismissError() } }
-    // Deleted (here or elsewhere): nothing left to show.
-    LaunchedEffect(r == null) { if (r == null) onBack() }
+    // Deleted (here or elsewhere): nothing left to show. A résumé just added may take a moment to reach the
+    // library, so this waits before leaving instead of leaving the moment the page opens.
+    LaunchedEffect(r == null) { if (r == null) { kotlinx.coroutines.delay(1500); onBack() } }
     if (r == null) return
     val build = { if (ai.consented) vm.buildProfile(id) else askConsent = true }
     val primary = library.primary[r.category] == id

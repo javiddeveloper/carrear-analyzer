@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Themed-icon (Android 13+) version of ic_launcher_foreground: same shapes, one colour. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:pivotX="261" android:pivotY="256" android:scaleX="0.165" android:scaleY="0.165" android:translateX="-207" android:translateY="-202">
+        <path android:pathData="M140,150C230,150 250,256 330,256M140,256H330M140,362C230,362 250,256 330,256" android:strokeColor="#FFFFFFFF" android:strokeWidth="32" android:strokeLineCap="round" />
+        <path android:pathData="M118,150a22,22 0,1 0,44,0a22,22 0,1 0,-44,0zM118,256a22,22 0,1 0,44,0a22,22 0,1 0,-44,0zM118,362a22,22 0,1 0,44,0a22,22 0,1 0,-44,0zM316,256a44,44 0,1 0,88,0a44,44 0,1 0,-88,0z" android:fillColor="#FFFFFFFF" />
+    </group>
+</vector>

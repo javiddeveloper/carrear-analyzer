@@ -4,6 +4,10 @@ import com.careear.analyzer.data.model.JobPosting
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
+/** The first-run intro. */
+@Serializable
+object IntroRoute
+
 @Serializable
 object SearchRoute
 
@@ -99,6 +103,6 @@ object AiHubRoute
 @Serializable
 data class KnowledgeRoute(val scope: String)
 
-/** «از من بپرس» for one scope. */
+/** «پرسش و پاسخ» for one scope. */
 @Serializable
 data class KnowledgeInterviewRoute(val scope: String)

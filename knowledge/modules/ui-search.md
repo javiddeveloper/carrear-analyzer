@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-12
+updated: 2026-12-19
 tags: [gf]
 ---
 # ui-search
@@ -19,3 +19,10 @@ tags: [gf]
 - `JobFilter` از `JobShelf`؛ `FilterSheet` با `skipPartiallyExpanded = true`.
 - نشانک (`SaveToggle`)، کشیدن کارت = پنهان + «برگردان»، انتخاب با نگه داشتن و `SelectionBar` → `AnalysisRunner.enqueue`.
 - `SavedJobsScreen` (مسیر `SavedJobsRoute`، از پروفایل).
+
+## به‌روزرسانی 2026-12-19
+- `ALL_SITES` (id "all") تب اول است. `allTab` آگهی‌ها را یک‌درمیان می‌چیند و `sitesOf(id)` آن را به همهٔ منابع شغلی باز می‌کند (برای search، refresh، loadMore، retry و cancel).
+- در تب «همه»، `JobCard(showSource)` نام سایت را با رنگ خودش نشان می‌دهد. پوشش بررسی امنیتی فقط برای تب انتخاب‌شده است؛ در «همه» یک InfoBanner با دکمهٔ «انجام بررسی» می‌آید.
+- `StartChecklist.kt`: کارت سه گام (رزومه، AI، ورود به سایت) داخل سرتیتر جمع‌شونده. با کامل شدن گام‌ها یا `start.checklist.dismissed` پنهان می‌شود.
+- زنگوله به FilterChip «اطلاع‌رسانی آگهی جدید» در `ListControls` تبدیل شد.
+- صفحه‌های Saved، Recent و Hidden پارامتر `embedded` دارند و داخل تب «آگهی‌ها» نمایش داده می‌شوند.

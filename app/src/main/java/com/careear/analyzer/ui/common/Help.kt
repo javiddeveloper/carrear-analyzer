@@ -29,6 +29,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -76,14 +77,19 @@ object HelpHost {
 }
 
 /**
- * Says which help this screen shows. Draws nothing where it's called: the one help FAB of the app
- * ([HelpFab]) opens it. [overBar] lifts the FAB over a screen's bottom action bar.
+ * This screen's help, as a «?» in its top bar (where people look for it, and where it covers nothing).
+ * Hidden when help is switched off in settings. [overBar] is kept for callers; the button no longer floats.
  */
 @Composable
-fun HelpButton(topic: HelpTopic, overBar: Boolean = false) {
-    val owner = remember { Any() }
-    androidx.compose.runtime.DisposableEffect(owner) { onDispose { HelpHost.drop(owner) } }
-    androidx.compose.runtime.SideEffect { HelpHost.put(owner, HelpHost.Entry(topic, overBar)) }
+fun HelpButton(topic: HelpTopic, @Suppress("UNUSED_PARAMETER") overBar: Boolean = false) {
+    val settings = (androidx.compose.ui.platform.LocalContext.current.applicationContext as com.careear.analyzer.CareearApp).container.helpSettings
+    val show by settings.show.collectAsState()
+    if (!show) return
+    var open by remember { mutableStateOf(false) }
+    androidx.compose.material3.IconButton(onClick = { open = true }) {
+        Icon(Icons.AutoMirrored.Outlined.HelpOutline, "راهنمای این صفحه", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (open) HelpSheet(topic) { open = false }
 }
 
 /** For full-screen web pages (a site's own page): the help FAB stays away so it covers none of its buttons. */

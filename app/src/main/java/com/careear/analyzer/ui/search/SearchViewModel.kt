@@ -47,8 +47,11 @@ data class SearchUiState(
     val unopened: Set<String> = emptySet(),
 ) {
     val selectedTab get() = tabs.firstOrNull { it.site.id == selectedSiteId } ?: tabs.firstOrNull()
-    val verifyingTab get() = tabs.firstOrNull { it.status == TabStatus.NeedsVerification }
+    val verifyingTab get() = tabs.firstOrNull { it.site.id != ALL_SITES.id && it.status == TabStatus.NeedsVerification }
 }
+
+/** The «همه» tab: ads of every job source in one list (freelance projects keep their own tabs). */
+val ALL_SITES = JobSite("all", "همه", "", "", com.careear.analyzer.data.SiteKind.Public)
 
 /** Per-site search progress kept by the ViewModel. */
 private data class SiteResults(
@@ -104,7 +107,7 @@ class SearchViewModel(
         verifying: Set<String>,
         recent: List<String>,
     ): SearchUiState {
-        val tabs = connected.map { site ->
+        val siteTabs = connected.map { site ->
             val r = res[site.id] ?: SiteResults()
             SiteTab(
                 site = site,
@@ -122,8 +125,35 @@ class SearchViewModel(
                 loadingMore = r.loading && r.loadingPage > 1,
             )
         }
+        val jobTabs = siteTabs.filter { it.site.kind != com.careear.analyzer.data.SiteKind.Freelance && it.status != TabStatus.Unsupported }
+        val tabs = if (jobTabs.size > 1) listOf(allTab(jobTabs)) + siteTabs else siteTabs
         return SearchUiState(inp.query, inp.submitted, tabs, inp.selected?.takeIf { s -> tabs.any { it.site.id == s } }, recent)
     }
+
+    /** Every job source's ads, taking one from each site in turn so no site fills the top of the list. */
+    private fun allTab(tabs: List<SiteTab>): SiteTab {
+        val lists = tabs.map { it.jobs }
+        val mixed = buildList { for (i in 0 until (lists.maxOfOrNull { it.size } ?: 0)) lists.forEach { l -> l.getOrNull(i)?.let(::add) } }
+        val busy = tabs.any { it.status == TabStatus.Loading || it.status == TabStatus.NeedsVerification }
+        return SiteTab(
+            site = ALL_SITES,
+            status = when {
+                busy -> TabStatus.Loading
+                tabs.all { it.status == TabStatus.Error } -> TabStatus.Error
+                tabs.any { it.status == TabStatus.Done || it.status == TabStatus.Error } -> TabStatus.Done
+                else -> TabStatus.Idle
+            },
+            jobs = mixed,
+            hasMore = tabs.any { it.hasMore },
+            error = tabs.firstNotNullOfOrNull { it.error },
+            loadingMore = tabs.any { it.loadingMore },
+        )
+    }
+
+    /** The sites a tab stands for: itself, or every job source for «همه». */
+    private fun sitesOf(siteId: String): List<String> =
+        if (siteId != ALL_SITES.id) listOf(siteId)
+        else state.value.tabs.filter { it.site.id != ALL_SITES.id && it.site.kind != com.careear.analyzer.data.SiteKind.Freelance && repository.isSupported(it.site.id) }.map { it.site.id }
 
     init {
         // Reopen the last search; its cached results show right away.
@@ -167,7 +197,7 @@ class SearchViewModel(
         history.add(q)
         // A new query makes every tab's results stale.
         input.update { it.copy(query = q, submitted = q) }
-        state.value.selectedTab?.let { load(it.site.id, q, page = 1) }
+        state.value.selectedTab?.let { sitesOf(it.site.id).forEach { id -> load(id, q, page = 1) } }
     }
 
     /** Clears the history; returns what was there, for undo. */
@@ -180,30 +210,36 @@ class SearchViewModel(
     /** Pull-to-refresh: reload the first page from the site; current results stay until it arrives. */
     fun refresh(siteId: String) {
         val q = input.value.submitted ?: return
-        if (repository.isSupported(siteId)) load(siteId, q, page = 1)
+        sitesOf(siteId).forEach { if (repository.isSupported(it)) load(it, q, page = 1) }
     }
 
     fun selectTab(siteId: String) {
         input.update { it.copy(selected = siteId) }
         val q = input.value.submitted ?: return
-        val r = results.value[siteId]
-        if (repository.isSupported(siteId) && r?.query != q && r?.loading != true) load(siteId, q, page = 1)
+        sitesOf(siteId).forEach { id ->
+            val r = results.value[id]
+            if (repository.isSupported(id) && r?.query != q && r?.loading != true) load(id, q, page = 1)
+        }
     }
 
-    fun loadMore(siteId: String) {
-        val r = results.value[siteId] ?: return
-        if (r.hasMore && !r.loading && r.query != null) load(siteId, r.query, r.page + 1)
+    fun loadMore(siteId: String) = sitesOf(siteId).forEach { id ->
+        val r = results.value[id] ?: return@forEach
+        if (r.hasMore && !r.loading && r.query != null) load(id, r.query, r.page + 1)
     }
 
     fun retry(siteId: String) {
         val q = input.value.submitted ?: return
-        val r = results.value[siteId]
-        load(siteId, q, page = if (r?.query == q) maxOf(r.page, 1) else 1)
+        sitesOf(siteId).forEach { id ->
+            val r = results.value[id]
+            // «همه» retries only the sites that failed.
+            if (siteId == ALL_SITES.id && r?.error == null && r?.query == q) return@forEach
+            load(id, q, page = if (r?.query == q) maxOf(r.page, 1) else 1)
+        }
     }
 
-    fun cancel(siteId: String) {
-        running.remove(siteId)?.cancel()
-        setSite(siteId) { it.copy(loading = false, error = "جستجو لغو شد") }
+    fun cancel(siteId: String) = sitesOf(siteId).forEach { id ->
+        running.remove(id)?.cancel()
+        setSite(id) { it.copy(loading = false, error = "جستجو لغو شد") }
     }
 
     private fun load(siteId: String, query: String, page: Int) {

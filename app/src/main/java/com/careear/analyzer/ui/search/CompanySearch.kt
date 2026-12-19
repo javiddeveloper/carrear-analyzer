@@ -129,7 +129,7 @@ fun CompanyScreen(hit: CompanyHit, onBack: () -> Unit, onOpenJob: (JobPosting) -
             jobIds = jobs?.map { it.id },
             reviewIds = reviews.merged.map { "${it.sourceId}:${it.id}" }.takeIf { !reviews.loading },
         )
-        scope.launch { snackbar.showSnackbar("${hit.name} را دنبال می‌کنید؛ آگهی و تجربهٔ تازه اعلان می‌شود. تنظیم در پروفایل ← اعلان‌ها.", withDismissAction = true) }
+        scope.launch { snackbar.showSnackbar("${hit.name} را دنبال می‌کنید؛ آگهی و تجربهٔ تازه اعلان می‌شود. تنظیم در «حساب کاربری» ← اعلان‌ها.", withDismissAction = true) }
         Unit
     }
     val permission = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->

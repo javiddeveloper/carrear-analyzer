@@ -228,7 +228,15 @@ fun JobDetailScreen(
     val resumeList = rememberLazyListState()
     val linkedInList = rememberLazyListState()
     val page = chosen.takeIf { it in pages } ?: DetailPage.Ad
-    val tab = pages.indexOf(page)
+    // A job ad's tabs come in three groups (the ad, the company, the résumé and what was sent), plus the
+    // analysis once there is one; a group of several pages picks between them with a row of chips.
+    val groups: List<List<DetailPage>> = if (freelance || divar) pages.map { listOf(it) } else listOfNotNull(
+        listOf(DetailPage.Ad),
+        listOf(DetailPage.Company, DetailPage.Reviews, DetailPage.LinkedIn).filter { it in pages },
+        listOf(DetailPage.Resume, DetailPage.History).filter { it in pages },
+        listOf(DetailPage.Analysis).takeIf { DetailPage.Analysis in pages },
+    )
+    val tab = groups.indexOfFirst { page in it }.coerceAtLeast(0)
     // Each tab keeps how far it was scrolled while another tab is open.
     val adList = rememberLazyListState()
     val companyList = rememberLazyListState()
@@ -303,24 +311,31 @@ fun JobDetailScreen(
                     val analysed by vm.analysed.collectAsStateWithLifecycle()
                     // Until this ad is analysed, a soft light circles the button: slow enough not to pull the eye
                     // from the text, steady enough to say there's something to try here.
-                    androidx.compose.material3.FilledTonalButton(
-                        onClick = { if (analysed) askRerun = true else onAnalyze(vm.job, false) },
-                        modifier = Modifier.heightIn(min = 48.dp).sweepBorder(
-                            active = !analysed,
-                            shape = androidx.compose.foundation.shape.CircleShape,
-                            color = Color(0xFF8FB0FF),
-                            periodMillis = 4200,
-                            breathe = true,
-                        ),
-                    ) {
-                        Icon(AppIcons.Analytics, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(if (analysed) "تحلیل مجدد" else "تحلیل", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    // Until the ad is analysed, analysing it against the résumé is the main action; afterwards
+                    // going to the site to apply is, and analysing again steps back to the smaller button.
+                    val siteLabel = if (vm.site.needsAccount) "ارسال رزومه در ${vm.site.name}" else "دیدن در ${vm.site.name}"
+                    if (analysed) {
+                        OutlinedButton(onClick = { askRerun = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Icon(AppIcons.Analytics, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("تحلیل مجدد", maxLines = 1)
+                        }
+                        Button(onClick = { openInCustomTab(context, vm.job.url) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                            Text(siteLabel, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        }
+                    } else {
+                        OutlinedButton(onClick = { openInCustomTab(context, vm.job.url) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                            Text(siteLabel, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        }
+                        Button(
+                            onClick = { onAnalyze(vm.job, false) },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        ) {
+                            Icon(AppIcons.Analytics, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("تحلیل با رزومه", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        }
                     }
-                    Button(
-                        onClick = { openInCustomTab(context, vm.job.url) },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    ) { Text(if (vm.site.needsAccount) "ارسال رزومه در ${vm.site.name}" else "دیدن در ${vm.site.name}", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
                 }
             }
         },
@@ -350,7 +365,8 @@ fun JobDetailScreen(
                         ),
                     )
                 } else listOf<HeaderStat?>(
-                    HeaderStat(vm.job.postedAgo ?: "–", "زمان انتشار", freshnessColor(days)),
+                    // Some sites (Quera) no longer show a date in their list; no tile beats a «–».
+                    vm.job.postedAgo?.let { HeaderStat(it, "زمان انتشار", freshnessColor(days)) },
                     HeaderStat(
                         rating?.let { "★ " + PersianText.toPersianDigits("%.1f".format(java.util.Locale.US, it)) }
                             ?: if (reviews.loading) "…" else if (reviews.totalCount > 0) PersianText.toPersianDigits(reviews.totalCount.toString()) else "ندارد",
@@ -380,7 +396,20 @@ fun JobDetailScreen(
             } },
             )
             val n = reviews.totalCount
-            com.careear.analyzer.ui.common.PillTabs(
+            if (!freelance && !divar) com.careear.analyzer.ui.common.PillTabs(
+                tabs = groups.map { g ->
+                    when (g.first()) {
+                        DetailPage.Ad -> com.careear.analyzer.ui.common.PillTab("آگهی")
+                        DetailPage.Company -> com.careear.analyzer.ui.common.PillTab("شرکت")
+                        DetailPage.Resume -> com.careear.analyzer.ui.common.PillTab("رزومه و ارسال", count = sends.size.takeIf { it > 0 })
+                        else -> com.careear.analyzer.ui.common.PillTab(g.first().label, count = savedAnalysis?.analysis?.overallScore)
+                    }
+                },
+                selected = tab,
+                // A group opens on the page last seen in it, else its first.
+                onSelect = { i -> chosen = groups[i].firstOrNull { it == chosen } ?: groups[i].first() },
+                modifier = Modifier.padding(vertical = Space.sm),
+            ) else com.careear.analyzer.ui.common.PillTabs(
                 tabs = pages.map { p ->
                     when (p) {
                         DetailPage.Analysis -> com.careear.analyzer.ui.common.PillTab(p.label, count = savedAnalysis?.analysis?.overallScore)
@@ -391,10 +420,30 @@ fun JobDetailScreen(
                         else -> com.careear.analyzer.ui.common.PillTab(p.label)
                     }
                 },
-                selected = tab,
+                selected = pages.indexOf(page),
                 onSelect = { chosen = pages[it] },
                 modifier = Modifier.padding(vertical = Space.sm),
             )
+            groups.getOrNull(tab)?.takeIf { it.size > 1 }?.let { group ->
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = Space.gutter).padding(bottom = Space.sm),
+                    horizontalArrangement = Arrangement.spacedBy(Space.sm),
+                ) {
+                    group.forEach { p ->
+                        val label = when (p) {
+                            DetailPage.Reviews -> if (n > 0) "${p.label} (${PersianText.toPersianDigits(n.toString())})" else p.label
+                            DetailPage.History -> "سابقهٔ ارسال (${PersianText.toPersianDigits(sends.size.toString())})"
+                            DetailPage.Resume -> "رزومهٔ مناسب این آگهی"
+                            else -> p.label
+                        }
+                        androidx.compose.material3.FilterChip(
+                            selected = p == page,
+                            onClick = { chosen = p },
+                            label = { Text(label, maxLines = 1) },
+                        )
+                    }
+                }
+            }
           }
             when (page) {
                 DetailPage.Ad -> DetailTab(
@@ -934,5 +983,5 @@ private fun AboutRow(icon: ImageVector, label: String, value: String?, missing: 
 /** The ad screen's tabs; «تحلیل» only for an ad that has one. */
 enum class DetailPage(val label: String) {
     Ad("جزئیات آگهی"), Resume("رزومه"), Company("دربارهٔ شرکت"), Analysis("تحلیل"), Reviews("تجربهٔ کارکنان"),
-    Employer("کارفرما و رقبا"), Bid("پیشنهاد من"), History("ارسال‌ها"), LinkedIn("لینکدین"),
+    Employer("کارفرما و رقبا"), Bid("متن پیشنهاد"), History("ارسال‌ها"), LinkedIn("لینکدین"),
 }

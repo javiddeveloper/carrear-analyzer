@@ -190,7 +190,7 @@ fun RecordsSheet(kind: RecordKind, company: String, onDismiss: () -> Unit) {
                                 }
                                 Text(
                                     if (ai.hasKey && ai.consented) "هوش مصنوعی این موارد را می‌خواند و ساده می‌گوید برای کسی که می‌خواهد آن‌جا کار کند یعنی چه. کمی توکن مصرف می‌کند."
-                                    else "برای این کار اول کلید هوش مصنوعی را در پروفایل وارد کنید.",
+                                    else "برای این کار اول کلید هوش مصنوعی را در «حساب کاربری» وارد کنید.",
                                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 aiError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }

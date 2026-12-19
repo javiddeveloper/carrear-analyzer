@@ -133,29 +133,36 @@ class DivarAdapter : CardSourceAdapter() {
     """.trimIndent()
 }
 
-/** Quera's job board (technical jobs). Card text runs: title, age, company, city, then level/contract/skills. */
+/**
+ * Quera's job board (technical jobs). Each card is an `article`: the title in a heading, the company in the first
+ * `p`, then city, level, contract and skills as `span`s. The list no longer shows a date, and its buttons
+ * («نشان کردن», «ارسال رزومه») are left out of the card text.
+ */
 class QueraAdapter : CardSourceAdapter() {
     override val site = JobSites.QUERA
     override fun searchUrl(query: String, page: Int) = "https://quera.org/magnet/jobs?search=${Uri.encode(query.trim())}&page=$page"
     override val extractionScript = """
         (function () {
-          var links = document.querySelectorAll('a[href^="/magnet/jobs/"]'), seen = {}, items = [];
-          for (var i = 0; i < links.length; i++) {
-            var href = links[i].getAttribute('href');
-            var m = href.match(/^\/magnet\/jobs\/([a-z0-9]+)$/);
+          var cards = document.querySelectorAll('article'), seen = {}, items = [];
+          var skip = /^(ارسال رزومه|نشان کردن|کپی لینک آگهی|هایلایت)$/;
+          for (var i = 0; i < cards.length; i++) {
+            var c = cards[i], a = c.querySelector('a[href^="/magnet/jobs/"]');
+            var m = a && a.getAttribute('href').match(/^\/magnet\/jobs\/([a-z0-9]+)$/);
             if (!m || seen[m[1]]) continue;
-            var c = links[i];
-            for (var k = 0; k < 8 && c.parentElement && c.innerText.length < 60; k++) c = c.parentElement;
-            var leafs = [];
-            c.querySelectorAll('span, p').forEach(function (e) { if (!e.children.length) { var t = e.textContent.trim(); if (t) leafs.push({ t: t, p: e.tagName === 'P' }); } });
-            if (leafs.length < 2) continue;
+            var h = c.querySelector('h1, h2, h3, h4');
+            var title = h ? h.textContent.trim() : '';
+            if (!title) continue;
             seen[m[1]] = true;
-            var ci = leafs.findIndex(function (l) { return l.p; });
-            var company = ci >= 0 ? leafs[ci].t : '';
-            var rest = leafs.slice(ci + 1).map(function (l) { return l.t; }).filter(function (t) { return t !== 'ارسال رزومه'; });
-            items.push({ id: m[1], title: leafs[0].t, company: company, posted: leafs[1].t,
+            var company = '', rest = [];
+            c.querySelectorAll('span, p').forEach(function (e) {
+              if (e.children.length || e.closest('button') || e.closest('h1, h2, h3, h4')) return;
+              var t = e.textContent.trim();
+              if (!t || skip.test(t)) return;
+              if (e.tagName === 'P' && !company) company = t; else if (e.tagName === 'SPAN' && rest.indexOf(t) < 0) rest.push(t);
+            });
+            items.push({ id: m[1], title: title, company: company, posted: '',
               details: [rest.slice(0, 3).join('، '), rest.slice(3, 7).join('، ')],
-              url: 'https://quera.org' + href, logo: (c.querySelector('img') || {}).src || '' });
+              url: 'https://quera.org' + a.getAttribute('href'), logo: (c.querySelector('img') || {}).src || '' });
           }
           var empty = /موردی یافت نشد|نتیجه‌ای/.test(document.body.innerText);
           return JSON.stringify({ challenge: false, pending: !items.length && !empty, hasNext: items.length >= 10, items: items });

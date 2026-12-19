@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-11
+updated: 2026-12-19
 tags: [gf]
 ---
 # util
@@ -13,3 +13,6 @@ tags: [gf]
 
 ## وابستگی‌ها
 استفاده در [[modules/reviews]] و [[modules/job-sites]]
+
+## به‌روزرسانی 2026-12-19
+- `TitleRelevance.matches(title, query)`: همهٔ کلمه‌ها باید در عنوان باشند. معادل‌های فارسی و انگلیسی در `ALIASES` تعریف شده‌اند. `JAVA_RE` جاوااسکریپت را رد می‌کند. کلمه‌های لاتین تا سه حرف فقط به‌صورت کلمهٔ کامل شمرده می‌شوند. تست: `TitleRelevanceTest`.

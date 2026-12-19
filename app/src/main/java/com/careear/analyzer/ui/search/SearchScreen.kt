@@ -162,6 +162,8 @@ fun SearchScreen(
     /** Opens the notifications settings (used when the watched-search limit is reached). */
     onOpenAlerts: () -> Unit,
     onOpenCompany: (com.careear.analyzer.data.company.CompanyHit) -> Unit,
+    onOpenResume: () -> Unit = {},
+    onOpenAi: () -> Unit = {},
     vm: SearchViewModel = viewModel(factory = AppViewModels.Factory),
     accountsVm: AccountsViewModel = viewModel(factory = AppViewModels.Factory),
 ) {
@@ -228,7 +230,7 @@ fun SearchScreen(
         shelf.hide(job)
         scope.launch {
             snackbar.currentSnackbarData?.dismiss()
-            val r = snackbar.showSnackbar("آگهی پنهان شد؛ فهرست پنهان‌ها در پروفایل است", actionLabel = "برگردان", withDismissAction = true, duration = SnackbarDuration.Long)
+            val r = snackbar.showSnackbar("آگهی پنهان شد؛ فهرست پنهان‌ها در تب «آگهی‌ها» است", actionLabel = "برگردان", withDismissAction = true, duration = SnackbarDuration.Long)
             if (r == SnackbarResult.ActionPerformed) shelf.unhide(job)
         }
     }
@@ -268,7 +270,7 @@ fun SearchScreen(
                 EmptyState(
                     icon = Icons.Outlined.AccountCircle,
                     title = "هنوز به هیچ سایتی وصل نشده‌اید",
-                    body = "از پروفایل به سایت‌های کاریابی وصل شوید (با حساب یا مهمان) تا برای هر سایت یک تب جستجو ساخته شود.",
+                    body = "از «حساب کاربری» به سایت‌های کاریابی وصل شوید (با حساب یا مهمان) تا برای هر سایت یک تب جستجو ساخته شود.",
                     actionLabel = "اتصال حساب‌ها",
                     onAction = { showProfile = true },
                     modifier = Modifier.weight(1f),
@@ -309,25 +311,6 @@ fun SearchScreen(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { submit() }),
                 )
-                if (state.submittedQuery != null) {
-                    IconToggleButton(
-                        checked = state.watching,
-                        onCheckedChange = { on ->
-                            when {
-                                !on -> vm.setWatching(false)
-                                JobAlerts.canNotify(context) -> watchOn()
-                                Build.VERSION.SDK_INT >= 33 -> notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                else -> watchOn()
-                            }
-                        },
-                    ) {
-                        Icon(
-                            if (state.watching) Icons.Filled.NotificationsActive else Icons.Outlined.Notifications,
-                            contentDescription = if (state.watching) "خاموش کردن اعلان آگهی‌های جدید" else "اعلان آگهی‌های جدید این جستجو",
-                            tint = if (state.watching) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
                 com.careear.analyzer.ui.common.HelpButton(com.careear.analyzer.ui.common.HelpTopics.search(state.submittedQuery != null))
             }
 
@@ -362,6 +345,14 @@ fun SearchScreen(
             val header = rememberCollapsingHeader(resetKey = selected.site.id to state.submittedQuery)
             Column(Modifier.fillMaxSize().nestedScroll(header.connection)) {
             Column(Modifier.collapsingHeader(header)) {
+            // Until the résumé, the AI service and a site account are set up, the way to each is right here;
+            // it slides away with the tabs while reading results.
+            if (!fieldFocused) StartChecklist(
+                onOpenResume = onOpenResume,
+                onOpenAi = onOpenAi,
+                onOpenAccounts = { showProfile = true },
+                modifier = Modifier.padding(horizontal = Space.gutter, vertical = Space.xs),
+            )
             Row(verticalAlignment = Alignment.CenterVertically) {
             // One tab per site; counts are what the filter leaves.
             PillTabs(
@@ -389,6 +380,15 @@ fun SearchScreen(
                 onOpenFilter = { showFilter = true },
                 onSort = { jobSort = it },
                 onFilter = shelf::setFilter,
+                watching = state.watching,
+                onWatch = { on ->
+                    when {
+                        !on -> vm.setWatching(false)
+                        JobAlerts.canNotify(context) -> watchOn()
+                        Build.VERSION.SDK_INT >= 33 -> notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        else -> watchOn()
+                    }
+                },
             )
             state.submittedQuery?.let { CompaniesRow(it, onOpenCompany) }
             }
@@ -408,12 +408,16 @@ fun SearchScreen(
                 onRefresh = { vm.refresh(selected.site.id) },
                 unopened = state.unopened,
                 onOpenJob = { vm.onJobOpened(it); onOpenJob(it) },
+                verifying = if (selected.site.id == ALL_SITES.id) state.tabs.filter { it.site.id != ALL_SITES.id && it.status == TabStatus.NeedsVerification }.map { it.site } else emptyList(),
+                onVerify = { site -> vm.selectTab(site.id) },
             )
             }
         }
     }
 
-    state.verifyingTab?.let { VerificationOverlay(it.site, onCancel = { vm.cancel(it.site.id) }) }
+    // A site's security check covers the screen only on that site's own tab; «همه» names it in a banner instead,
+    // so one site's check doesn't stop the user from reading the others' ads.
+    state.verifyingTab?.takeIf { it.site.id == state.selectedTab?.site?.id }?.let { VerificationOverlay(it.site, onCancel = { vm.cancel(it.site.id) }) }
     if (showProfile) ProfileSheet(accountsVm, onDismiss = { showProfile = false })
     val filterSite = state.selectedTab?.site
     if (showFilter && filterSite != null) FilterSheet(
@@ -446,6 +450,9 @@ private fun SiteTabContent(
     onRefresh: () -> Unit,
     unopened: Set<String>,
     onOpenJob: (JobPosting) -> Unit,
+    /** Sites waiting on a security check, named at the top of the «همه» tab. */
+    verifying: List<com.careear.analyzer.data.JobSite> = emptyList(),
+    onVerify: (com.careear.analyzer.data.JobSite) -> Unit = {},
 ) {
     val loading = tab.status == TabStatus.Loading || tab.status == TabStatus.NeedsVerification
     // The pull indicator only answers the user's own pull; automatic refreshes show in the header
@@ -487,10 +494,15 @@ private fun SiteTabContent(
                 }
                 loading && tab.jobs.isEmpty() -> items(6, key = { "skeleton$it" }) { JobCardPlaceholder() }
             }
+            verifying.forEach { site ->
+                item(key = "verify:${site.id}") {
+                    InfoBanner(Icons.Outlined.Info, "${site.name} برای نمایش آگهی‌ها بررسی امنیتی می‌خواهد.", "انجام بررسی", onAction = { onVerify(site) })
+                }
+            }
             if (filteredOut > 0) item(key = "filtered") {
                 InfoBanner(Icons.Outlined.FilterList, "${PersianText.toPersianDigits(filteredOut.toString())} آگهی با فیلتر کنار رفت", "پاک کردن فیلتر", onClearFilter)
             }
-            items(jobs, key = { it.id }) { job ->
+            items(jobs, key = { it.key }) { job ->
                 // Swiping a card away hides that ad from now on (with an undo in the snackbar).
                 // Plain remember, not the saveable default: the list keeps saveable state by key, and a
                 // card brought back with «برگردان» would come back already dismissed and vanish again.
@@ -513,7 +525,7 @@ private fun SiteTabContent(
                         }
                     },
                 ) {
-                    JobCard(job, isNew = job.key in unopened, saved = job.key in saved, onToggleSave = { onToggleSave(job) }, selection = selection) { onOpenJob(job) }
+                    JobCard(job, isNew = job.key in unopened, saved = job.key in saved, onToggleSave = { onToggleSave(job) }, selection = selection, showSource = tab.site.id == ALL_SITES.id) { onOpenJob(job) }
                 }
             }
             when {
@@ -570,6 +582,8 @@ internal fun JobCard(
     saved: Boolean,
     onToggleSave: () -> Unit,
     selection: Selection? = null,
+    /** Names the ad's site, for lists that mix sites (the «همه» tab). */
+    showSource: Boolean = false,
     onClick: () -> Unit,
 ) {
     val chosen = selection?.let { job.key in it.keys } == true
@@ -610,6 +624,9 @@ internal fun JobCard(
                     )
                     job.postedAgo?.let {
                         Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    }
+                    if (showSource) com.careear.analyzer.data.JobSites.all.firstOrNull { it.id == job.siteId }?.let { site ->
+                        Text(site.name, style = MaterialTheme.typography.labelSmall, color = com.careear.analyzer.ui.common.siteColor(site.id), maxLines = 1)
                     }
                 }
                 val facts = job.details.map { it.replace(LOGIN_NOTE, "").trim() }.filter { it.isNotEmpty() }
@@ -672,7 +689,7 @@ private fun SaveToggle(saved: Boolean, onToggle: () -> Unit) {
 /** Saved ads from every site, the latest saved first; they stay until unsaved. Several can be analysed together. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SavedJobsScreen(onBack: () -> Unit, onOpenJob: (JobPosting) -> Unit) {
+fun SavedJobsScreen(onBack: () -> Unit, onOpenJob: (JobPosting) -> Unit, embedded: Boolean = false) {
     val shelf = rememberShelf()
     val jobs by shelf.saved.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -683,7 +700,7 @@ fun SavedJobsScreen(onBack: () -> Unit, onOpenJob: (JobPosting) -> Unit) {
     androidx.activity.compose.BackHandler(enabled = selection.active) { selection.clear() }
     Scaffold(
         topBar = {
-            TopAppBar(
+            if (!embedded) TopAppBar(
                 title = { Text("آگهی‌های نشان‌شده", fontWeight = FontWeight.Bold) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") } },
                 actions = { com.careear.analyzer.ui.common.HelpButton(com.careear.analyzer.ui.common.HelpTopics.saved) },
@@ -722,14 +739,15 @@ fun SavedJobsScreen(onBack: () -> Unit, onOpenJob: (JobPosting) -> Unit) {
 /** Ads opened lately, the latest first, so one seen yesterday is easy to find again. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RecentJobsScreen(onBack: () -> Unit, onOpenJob: (JobPosting) -> Unit) {
+fun RecentJobsScreen(onBack: () -> Unit, onOpenJob: (JobPosting) -> Unit, embedded: Boolean = false) {
     val shelf = rememberShelf()
     val jobs by shelf.recent.collectAsStateWithLifecycle()
     val saved by shelf.saved.collectAsStateWithLifecycle()
     var askClear by remember { mutableStateOf(false) }
     Scaffold(
         topBar = {
-            TopAppBar(
+            if (embedded) EmbeddedActions { if (jobs.isNotEmpty()) androidx.compose.material3.TextButton(onClick = { askClear = true }) { Text("پاک کردن فهرست", maxLines = 1) } }
+            else TopAppBar(
                 title = { Text("اخیراً دیده‌شده", fontWeight = FontWeight.Bold) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") } },
                 actions = { com.careear.analyzer.ui.common.HelpButton(com.careear.analyzer.ui.common.HelpTopics.recent); if (jobs.isNotEmpty()) androidx.compose.material3.TextButton(onClick = { askClear = true }) { Text("پاک کردن", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
@@ -764,7 +782,7 @@ fun RecentJobsScreen(onBack: () -> Unit, onOpenJob: (JobPosting) -> Unit) {
 /** Ads hidden with a swipe, the latest first: each can be brought back, or all at once. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HiddenJobsScreen(onBack: () -> Unit, onOpenJob: (JobPosting) -> Unit) {
+fun HiddenJobsScreen(onBack: () -> Unit, onOpenJob: (JobPosting) -> Unit, embedded: Boolean = false) {
     val shelf = rememberShelf()
     val jobs by shelf.hiddenJobs.collectAsStateWithLifecycle()
     val keys by shelf.hidden.collectAsStateWithLifecycle()
@@ -775,7 +793,8 @@ fun HiddenJobsScreen(onBack: () -> Unit, onOpenJob: (JobPosting) -> Unit) {
     val unlisted = (keys - jobs.map { it.key }.toSet()).size
     Scaffold(
         topBar = {
-            TopAppBar(
+            if (embedded) EmbeddedActions { if (keys.isNotEmpty()) androidx.compose.material3.TextButton(onClick = { askAll = true }) { Text("برگرداندن همه", maxLines = 1) } }
+            else TopAppBar(
                 title = { Text("آگهی‌های پنهان", fontWeight = FontWeight.Bold) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") } },
                 actions = { com.careear.analyzer.ui.common.HelpButton(com.careear.analyzer.ui.common.HelpTopics.hidden); if (keys.isNotEmpty()) androidx.compose.material3.TextButton(onClick = { askAll = true }) { Text("برگرداندن همه", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
@@ -831,7 +850,11 @@ fun HiddenJobsScreen(onBack: () -> Unit, onOpenJob: (JobPosting) -> Unit) {
  * anyone can find, then each active filter as its own chip that removes it.
  */
 @Composable
-private fun ListControls(filter: JobFilter, siteCount: Int, sort: JobSort, onOpenFilter: () -> Unit, onSort: (JobSort) -> Unit, onFilter: (JobFilter) -> Unit) {
+private fun ListControls(
+    filter: JobFilter, siteCount: Int, sort: JobSort, onOpenFilter: () -> Unit, onSort: (JobSort) -> Unit, onFilter: (JobFilter) -> Unit,
+    watching: Boolean = false,
+    onWatch: ((Boolean) -> Unit)? = null,
+) {
     LazyRow(
         contentPadding = PaddingValues(horizontal = Space.md),
         horizontalArrangement = Arrangement.spacedBy(Space.sm),
@@ -867,6 +890,17 @@ private fun ListControls(filter: JobFilter, siteCount: Int, sort: JobSort, onOpe
                     }
                 }
             }
+        }
+        // New-ad alerts for this search, named in words rather than a bare bell.
+        if (onWatch != null) item(key = "watch") {
+            FilterChip(
+                selected = watching,
+                onClick = { onWatch(!watching) },
+                label = { Text(if (watching) "اطلاع‌رسانی روشن است" else "اطلاع‌رسانی آگهی جدید", maxLines = 1) },
+                leadingIcon = {
+                    Icon(if (watching) Icons.Filled.NotificationsActive else Icons.Outlined.Notifications, null, Modifier.size(18.dp))
+                },
+            )
         }
         filter.cities.forEach { c -> item(key = "city:$c") { RemovableChip(c) { onFilter(filter.copy(cities = filter.cities - c)) } } }
         filter.kinds.forEach { k -> item(key = "kind:$k") { RemovableChip(k) { onFilter(filter.copy(kinds = filter.kinds - k)) } } }
@@ -904,7 +938,7 @@ private fun FilterSheet(
             verticalArrangement = Arrangement.spacedBy(Space.lg),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("فیلتر ${site.name}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text(if (site.id == ALL_SITES.id) "فیلتر آگهی‌ها" else "فیلتر ${site.name}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 if (!filter.isEmpty || values.isNotEmpty()) TextButton(onClick = {
                     onChange(JobFilter())
                     groups.filter { values[it.key] != null }.forEach { onSiteOption(it.key, "") }
@@ -994,4 +1028,10 @@ internal object ListMotion {
         stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow,
         visibilityThreshold = androidx.compose.ui.unit.IntOffset.VisibilityThreshold,
     )
+}
+
+/** A list shown inside another screen's tab keeps only its own actions, in a slim row at the end. */
+@Composable
+private fun EmbeddedActions(content: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = Space.sm), horizontalArrangement = Arrangement.End) { content() }
 }

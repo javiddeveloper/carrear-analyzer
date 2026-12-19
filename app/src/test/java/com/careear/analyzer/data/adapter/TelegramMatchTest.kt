@@ -1,6 +1,7 @@
 package com.careear.analyzer.data.adapter
 
 import com.careear.analyzer.data.adapter.sources.TelegramAdapter
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -28,5 +29,18 @@ class TelegramMatchTest {
     @Test fun everyWordIsNeeded() {
         assertFalse(TelegramAdapter.matches("استخدام فروشنده موبایل", "برنامه نویس موبایل"))
         assertTrue(TelegramAdapter.matches("هر متنی", "  "))
+    }
+
+    @Test fun channelBannerIsNotTheTitle() {
+        assertEquals("استخدام برنامه نویس اندروید", TelegramAdapter.pickTitle(listOf("آگهی های استان : تهران", "✅ استخدام برنامه نویس اندروید", "شرکت کروز")))
+        assertEquals("نیازمند حسابدار خانم", TelegramAdapter.pickTitle(listOf("استخدام تهران", "نیازمند حسابدار خانم")))
+        // A post whose first line is the job keeps it.
+        assertEquals("استخدام فروشنده موبایل", TelegramAdapter.pickTitle(listOf("استخدام فروشنده موبایل", "آگهی های استان : تهران")))
+    }
+
+    @Test fun aDigestIsTitledByTheLineThatMatches() {
+        val digest = listOf("🔰 آگهی های استان : تهران 🔰", "⏱ زمان ارسال: یکشنبه, ۲۹ تیر ۱۴۰۴ ساعت ۹", "✅ استخدام منشی خانم", "✅ استخدام برنامه نویس اندروید در شرکت آلفا")
+        assertEquals("استخدام برنامه نویس اندروید در شرکت آلفا", TelegramAdapter.pickTitle(digest, "اندروید"))
+        assertEquals("استخدام منشی خانم", TelegramAdapter.pickTitle(digest))
     }
 }

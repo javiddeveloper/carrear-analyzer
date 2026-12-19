@@ -342,7 +342,7 @@ fun JobAnalysisScreen(
             if (s == null && resume != null) com.careear.analyzer.ui.resume.ResumePickerChip(vm.job)
             when {
                 s != null -> Progress(s, progress)
-                resume == null -> Need("برای تحلیل، اول رزومه‌تان را اضافه کنید.", "رزومه‌های من", onOpenResume)
+                resume == null -> Need("برای تحلیل، اول رزومه‌تان را اضافه کنید.", "رزومه‌ها", onOpenResume)
                 resume?.profile == null -> Need("از روی رزومهٔ «${resume?.displayTitle.orEmpty()}» هنوز پروفایل ساخته نشده.", "ساخت پروفایل", onOpenResume)
                 !ai.hasKey -> Need("کلید سرویس هوش مصنوعی وارد نشده.", "تنظیمات هوش مصنوعی", onOpenAiSettings)
                 saved == null -> Need(

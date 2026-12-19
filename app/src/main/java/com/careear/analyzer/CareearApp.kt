@@ -35,7 +35,10 @@ import com.careear.analyzer.data.reviews.tajrobewiki.TajrobewikiAdapter
 
 /** Manual dependency container; one instance of each shared object for the whole app. */
 class AppContainer(private val app: Application) {
-    val accountStore = AccountStore(app).also { it.enablePublicSources(com.careear.analyzer.data.JobSites.publicSources.map { s -> s.id }) }
+    val accountStore = AccountStore(app).also {
+        it.enablePublicSources(com.careear.analyzer.data.JobSites.publicSources.map { s -> s.id })
+        it.enableBoardsAsGuests(com.careear.analyzer.data.JobSites.boards.map { s -> s.id })
+    }
     val sourceSettings = com.careear.analyzer.data.SourceSettings(app)
     /** Each site's own search filters (the tab's filter sheet). */
     val siteFilters = com.careear.analyzer.data.filters.SiteFilterStore(app, sourceSettings)

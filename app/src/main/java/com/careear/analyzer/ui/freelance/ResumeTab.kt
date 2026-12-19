@@ -103,14 +103,25 @@ fun ResumeTailorTab(job: JobPosting, detail: JobDetail?, listState: LazyListStat
                     EmptyState(
                         Icons.Outlined.Description, "رزومه برای همین آگهی",
                         when {
-                            resume?.text.isNullOrBlank() -> "اول رزومه‌تان را در پروفایل اضافه کنید."
-                            !ai.hasKey || !ai.consented -> "برای این کار، کلید هوش مصنوعی را در پروفایل وارد کنید."
+                            resume?.text.isNullOrBlank() -> "برای این کار، ابتدا رزومه را اضافه کنید."
+                            !ai.hasKey || !ai.consented -> "برای این کار، ابتدا سرویس هوش مصنوعی را متصل کنید."
                             else -> "می‌گوییم چه چیزی را در کدام بخش رزومه بگذارید، بازنویسی کنید یا بردارید تا با خواسته‌های این آگهی جور شود؛ فقط از سوابق واقعی خودتان."
                         },
                     )
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                    Button(onClick = run, enabled = ready, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                        Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("پیشنهاد برای رزومه", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    // What is missing is one tap away, instead of a greyed-out button that says where to go.
+                    val openResume = com.careear.analyzer.ui.search.LocalOpenResume.current
+                    val openAi = com.careear.analyzer.ui.search.LocalOpenAi.current
+                    when {
+                        resume?.text.isNullOrBlank() -> Button(onClick = openResume, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                            Icon(Icons.Outlined.Description, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("افزودن رزومه", maxLines = 1)
+                        }
+                        !ai.hasKey || !ai.consented -> Button(onClick = openAi, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                            Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("اتصال هوش مصنوعی", maxLines = 1)
+                        }
+                        else -> Button(onClick = run, enabled = ready, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                            Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("پیشنهاد برای رزومه", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        }
                     }
                 }
             }

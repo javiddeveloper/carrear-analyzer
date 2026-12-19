@@ -214,7 +214,7 @@ fun EmployerTab(project: ProjectInfo?, loading: Boolean, listState: LazyListStat
 }
 
 /**
- * «پیشنهاد من»: a bid written for this project from the résumé — fit, price and time against the
+ * «متن پیشنهاد»: a bid written for this project from the résumé — fit, price and time against the
  * budget and the other bids, the message itself (editable), and what to ask — then sent from here.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -266,8 +266,8 @@ fun BidTab(job: JobPosting, detail: JobDetail?, listState: LazyListState, genera
                     EmptyState(
                         Icons.Outlined.AutoAwesome, "پیشنهاد مخصوص همین پروژه",
                         when {
-                            resume?.text.isNullOrBlank() -> "اول رزومه‌تان را در پروفایل اضافه کنید؛ پیشنهاد از روی سوابق واقعی شما نوشته می‌شود."
-                            !ai.hasKey || !ai.consented -> "برای نوشتن پیشنهاد، کلید هوش مصنوعی را در پروفایل وارد کنید."
+                            resume?.text.isNullOrBlank() -> "اول رزومه‌تان را در «حساب کاربری» اضافه کنید؛ پیشنهاد از روی سوابق واقعی شما نوشته می‌شود."
+                            !ai.hasKey || !ai.consented -> "برای نوشتن پیشنهاد، کلید هوش مصنوعی را در «حساب کاربری» وارد کنید."
                             else -> "قیمت و زمان تحویل در برابر بودجه و رقبا، متن پیشنهاد با سوابق مرتبط شما، و سؤال‌هایی که بهتر است از کارفرما بپرسید."
                         },
                     )
@@ -340,7 +340,7 @@ private fun BidEditor(r: BidRecord, onCopy: () -> Unit, onAgain: () -> Unit, onS
     }
     AppCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.md)) {
-            Title("پیشنهاد من")
+            Title("متن پیشنهاد")
             Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                 com.careear.analyzer.ui.common.AppTextField(
                     amount, { amount = it.filter { ch -> ch.isDigit() }; save() }, label = { Text("مبلغ (تومان)") }, singleLine = true,

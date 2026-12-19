@@ -447,7 +447,7 @@ private fun NoteCard(
 
     fun suggest() {
         val resume = c.resumeStore.pick(com.careear.analyzer.data.profiles.ProfileCategory.Employment)?.resume
-        if (resume == null) { error = "اول رزومه‌تان را در پروفایل اضافه کنید تا یادداشت از روی آن نوشته شود."; return }
+        if (resume == null) { error = "اول رزومه‌تان را در «حساب کاربری» اضافه کنید تا یادداشت از روی آن نوشته شود."; return }
         busy = true; error = null
         scope.launch {
             try {

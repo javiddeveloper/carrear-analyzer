@@ -71,6 +71,12 @@ import com.careear.analyzer.ui.theme.forRating
 /** Opens a company's page in the app; provided once at the top so every ad card can use it. */
 val LocalOpenCompany = staticCompositionLocalOf<(CompanyHit) -> Unit> { {} }
 
+/** Opens the résumés page, from anywhere a missing résumé stops something. */
+val LocalOpenResume = staticCompositionLocalOf<() -> Unit> { {} }
+
+/** Opens the AI service page, from anywhere a missing AI key stops something. */
+val LocalOpenAi = staticCompositionLocalOf<() -> Unit> { {} }
+
 private fun fa(n: Number) = PersianText.toPersianDigits(n.toString())
 private fun fa1(f: Float) = PersianText.toPersianDigits("%.1f".format(java.util.Locale.US, f))
 private fun millions(f: Float) = PersianText.toPersianDigits(if (f >= 10 || f % 1f == 0f) f.toInt().toString() else "%.1f".format(java.util.Locale.US, f))

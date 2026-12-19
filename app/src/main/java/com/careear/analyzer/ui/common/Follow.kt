@@ -38,7 +38,7 @@ fun rememberFollowAction(
     val follow = {
         if (hit != null) {
             follows.follow(hit, seenJobs(), seenReviews())
-            scope.launch { snackbar.showSnackbar("${hit.name} را دنبال می‌کنید؛ آگهی و تجربهٔ تازه اعلان می‌شود. تنظیم در پروفایل.", withDismissAction = true) }
+            scope.launch { snackbar.showSnackbar("${hit.name} را دنبال می‌کنید؛ آگهی و تجربهٔ تازه اعلان می‌شود. تنظیم در «حساب کاربری».", withDismissAction = true) }
         }
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->

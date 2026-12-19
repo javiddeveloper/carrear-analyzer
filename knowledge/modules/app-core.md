@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-14
+updated: 2026-12-19
 tags: [gf]
 ---
 # app-core
@@ -34,3 +34,11 @@ tags: [gf]
 - `MainActivity` فقط عمودی (`android:screenOrientation="portrait"`).
 - `AppContainer`: `sendLog`، `recordSend(job, kind, …)`؛ `applications` با `onNew` برای ثبت درخواست‌های تازه.
 - versionCode دستی برای نصب محلی: این شاخه ۱۶۰+ (۱۶۵ آخرین)؛ جلسهٔ دیگر بازهٔ خودش را دارد.
+
+## به‌روزرسانی 2026-12-19
+- نام اپ «کارجا» است. آیکن adaptive در `res/drawable/ic_launcher_{background,foreground,monochrome}.xml` است (گرادیان در `aapt:attr`، روی شبکهٔ ۵۱۲ با scale 0.165).
+- نوار پایین (`TABS` در `MainActivity`): جستجو، آگهی‌ها (`ApplicationsRoute`)، تحلیل‌ها، حساب کاربری.
+- `IntroRoute`: اگر `shelf.choice(INTRO_DONE)` (کلید `intro.done.v2`) برابر "1" نباشد، start destination است. با پایان اینترو `introDone=true` می‌شود و NavHost با `SearchRoute` از نو ساخته می‌شود.
+- همهٔ `onBack`ها از `nav.back()` استفاده می‌کنند که آخرین صفحه را pop نمی‌کند (خالی شدن back stack یعنی صفحهٔ سفید).
+- `CareearApp` یک بار `accountStore.enableBoardsAsGuests` را صدا می‌زند تا بوردها به‌صورت مهمان تب بگیرند.
+- HelpFab سراسری حذف شد؛ `HelpButton` حالا خودش آیکن «؟» را در نوار بالا می‌کشد.

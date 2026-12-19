@@ -66,9 +66,9 @@ private data class TopLevel(val route: Any, val label: String, val icon: ImageVe
 
 private val TABS = listOf(
     TopLevel(SearchRoute, "جستجو", Icons.Outlined.Search),
-    TopLevel(ApplicationsRoute, "درخواست‌ها", AppIcons.Resume),
+    TopLevel(ApplicationsRoute, "آگهی‌ها", AppIcons.Resume),
     TopLevel(AnalysisRoute, "تحلیل‌ها", AppIcons.Analytics),
-    TopLevel(ProfileRoute, "پروفایل", Icons.Outlined.AccountCircle),
+    TopLevel(ProfileRoute, "حساب کاربری", Icons.Outlined.AccountCircle),
 )
 
 class MainActivity : ComponentActivity() {
@@ -124,6 +124,9 @@ class MainActivity : ComponentActivity() {
                 // The app is Persian-first, so lay out right-to-left regardless of device locale.
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     val nav = rememberNavController()
+                    // Never pops the last screen: an empty back stack is a blank white page.
+                    // The intro shows until it is finished once; then the app starts at the search screen.
+                    var introDone by remember { mutableStateOf(container.shelf.choice(com.careear.analyzer.ui.intro.INTRO_DONE) == "1") }
                     val entry by nav.currentBackStackEntryAsState()
                     val destination = entry?.destination
                     // The bar shows only on the three top-level screens.
@@ -185,31 +188,42 @@ class MainActivity : ComponentActivity() {
                         androidx.compose.foundation.layout.Box(Modifier.padding(padding).consumeWindowInsets(padding).nestedScroll(helpScroll)) {
                         androidx.compose.runtime.CompositionLocalProvider(
                             com.careear.analyzer.ui.search.LocalOpenCompany provides { hit -> nav.navigate(com.careear.analyzer.ui.CompanyRoute(hit)) },
+                            com.careear.analyzer.ui.search.LocalOpenResume provides { nav.navigate(ResumeRoute) },
+                            com.careear.analyzer.ui.search.LocalOpenAi provides { nav.navigate(com.careear.analyzer.ui.AiHubRoute) },
                             com.careear.analyzer.ui.linkedin.LocalOpenLinkedInPerson provides { p, ctx -> nav.navigate(com.careear.analyzer.ui.LinkedInPersonRoute(p.url, p.name, p.photo, p.headline, ctx?.jobTitle, ctx?.company, ctx?.kind)) },
                         ) {
                         NavHost(
                             nav,
-                            startDestination = SearchRoute,
+                            startDestination = if (introDone) SearchRoute else com.careear.analyzer.ui.IntroRoute,
                             // Inner screens have their own top bars; give them only the bar's space.
                             modifier = Modifier.fillMaxSize(),
                         ) {
+                            composable<com.careear.analyzer.ui.IntroRoute> {
+                                com.careear.analyzer.ui.intro.IntroScreen(
+                                    onOpenResume = { nav.navigate(ResumeRoute) },
+                                    onOpenAi = { nav.navigate(AiSettingsRoute) },
+                                    onFinish = { container.shelf.setChoice(com.careear.analyzer.ui.intro.INTRO_DONE, "1"); introDone = true },
+                                )
+                            }
                             composable<SearchRoute> {
                                 SearchScreen(
                                     onOpenJob = { nav.navigate(JobDetailRoute(it)) },
                                     onOpenAlerts = { nav.navigate(AlertsRoute) },
                                     onOpenCompany = { nav.navigate(com.careear.analyzer.ui.CompanyRoute(it)) },
+                                    onOpenResume = { nav.navigate(ResumeRoute) },
+                                    onOpenAi = { nav.navigate(com.careear.analyzer.ui.AiHubRoute) },
                                 )
                             }
                             composable<com.careear.analyzer.ui.LinkedInPersonRoute> { entry ->
                                 val r = entry.toRoute<com.careear.analyzer.ui.LinkedInPersonRoute>()
                                 com.careear.analyzer.ui.linkedin.LinkedInPersonScreen(
-                                    r.url, r.name, r.photo, r.headline, onBack = { nav.popBackStack() },
+                                    r.url, r.name, r.photo, r.headline, onBack = { nav.back() },
                                     connectContext = com.careear.analyzer.data.linkedin.ConnectContext(r.jobTitle, r.company, r.kind),
                                 )
                             }
                             composable<com.careear.analyzer.ui.CompanyRoute> { entry ->
                                 val route = entry.toRoute<com.careear.analyzer.ui.CompanyRoute>()
-                                com.careear.analyzer.ui.search.CompanyScreen(route.hit, onBack = { nav.popBackStack() }, onOpenJob = { nav.navigate(JobDetailRoute(it)) })
+                                com.careear.analyzer.ui.search.CompanyScreen(route.hit, onBack = { nav.back() }, onOpenJob = { nav.navigate(JobDetailRoute(it)) })
                             }
                             composable<ApplicationsRoute> { com.careear.analyzer.ui.applications.ApplicationsScreen(onOpenJob = { nav.navigate(JobDetailRoute(it)) }) }
                             composable<AnalysisRoute> { AnalysesScreen(onOpen = { nav.navigate(JobAnalysisRoute(it)) }, onOpenJob = { nav.navigate(JobDetailRoute(it)) }) }
@@ -228,38 +242,38 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                             composable<com.careear.analyzer.ui.FollowedCompaniesRoute> {
-                                com.careear.analyzer.ui.alerts.FollowedCompaniesScreen(onBack = { nav.popBackStack() }, onOpenCompany = { nav.navigate(com.careear.analyzer.ui.CompanyRoute(it)) })
+                                com.careear.analyzer.ui.alerts.FollowedCompaniesScreen(onBack = { nav.back() }, onOpenCompany = { nav.navigate(com.careear.analyzer.ui.CompanyRoute(it)) })
                             }
                             composable<com.careear.analyzer.ui.HiddenJobsRoute> {
-                                com.careear.analyzer.ui.search.HiddenJobsScreen(onBack = { nav.popBackStack() }, onOpenJob = { nav.navigate(JobDetailRoute(it)) })
+                                com.careear.analyzer.ui.search.HiddenJobsScreen(onBack = { nav.back() }, onOpenJob = { nav.navigate(JobDetailRoute(it)) })
                             }
                             composable<com.careear.analyzer.ui.SavedJobsRoute> {
-                                com.careear.analyzer.ui.search.SavedJobsScreen(onBack = { nav.popBackStack() }, onOpenJob = { nav.navigate(JobDetailRoute(it)) })
+                                com.careear.analyzer.ui.search.SavedJobsScreen(onBack = { nav.back() }, onOpenJob = { nav.navigate(JobDetailRoute(it)) })
                             }
                             composable<JobDetailRoute> {
                                 JobDetailScreen(
-                                    onBack = { nav.popBackStack() },
+                                    onBack = { nav.back() },
                                     onAnalyze = { job, rerun -> nav.navigate(JobAnalysisRoute(job, rerun)) },
                                     onOpenCompany = { nav.navigate(com.careear.analyzer.ui.CompanyRoute(it)) },
                                 )
                             }
                             composable<JobAnalysisRoute> {
                                 JobAnalysisScreen(
-                                    onBack = { nav.popBackStack() },
+                                    onBack = { nav.back() },
                                     onOpenResume = { nav.navigate(ResumeRoute) },
                                     onOpenAiSettings = { nav.navigate(AiSettingsRoute) },
                                     // Came from the ad: go back to it instead of stacking a second copy.
                                     onOpenJob = { job ->
-                                        if (nav.previousBackStackEntry?.destination?.hasRoute(JobDetailRoute::class) == true) nav.popBackStack()
+                                        if (nav.previousBackStackEntry?.destination?.hasRoute(JobDetailRoute::class) == true) nav.back()
                                         else nav.navigate(JobDetailRoute(job))
                                     },
                                 )
                             }
-                            composable<AiSettingsRoute> { AiSettingsScreen(onBack = { nav.popBackStack() }) }
-                            composable<AlertsRoute> { AlertsScreen(onBack = { nav.popBackStack() }, onOpenCompany = { nav.navigate(com.careear.analyzer.ui.CompanyRoute(it)) }) }
+                            composable<AiSettingsRoute> { AiSettingsScreen(onBack = { nav.back() }) }
+                            composable<AlertsRoute> { AlertsScreen(onBack = { nav.back() }, onOpenCompany = { nav.navigate(com.careear.analyzer.ui.CompanyRoute(it)) }) }
                             composable<ResumeRoute> {
                                 com.careear.analyzer.ui.resume.ResumesScreen(
-                                    onBack = { nav.popBackStack() },
+                                    onBack = { nav.back() },
                                     onOpen = { nav.navigate(com.careear.analyzer.ui.ResumeDetailRoute(it)) },
                                     onWriteText = { c, t -> nav.navigate(com.careear.analyzer.ui.ResumeTextRoute(category = c.name, title = t)) },
                                 )
@@ -267,7 +281,7 @@ class MainActivity : ComponentActivity() {
                             composable<com.careear.analyzer.ui.ResumeDetailRoute> { entry ->
                                 ResumeScreen(
                                     id = entry.toRoute<com.careear.analyzer.ui.ResumeDetailRoute>().id,
-                                    onBack = { nav.popBackStack() },
+                                    onBack = { nav.back() },
                                     onOpenAiSettings = { nav.navigate(AiSettingsRoute) },
                                     onEditText = { nav.navigate(com.careear.analyzer.ui.ResumeTextRoute(id = it)) },
                                 )
@@ -278,9 +292,9 @@ class MainActivity : ComponentActivity() {
                                     id = route.id,
                                     initialTitle = route.title,
                                     category = runCatching { com.careear.analyzer.data.profiles.ProfileCategory.valueOf(route.category) }.getOrDefault(com.careear.analyzer.data.profiles.ProfileCategory.Employment),
-                                    onBack = { nav.popBackStack() },
+                                    onBack = { nav.back() },
                                     onSaved = { id ->
-                                        nav.popBackStack()
+                                        nav.back()
                                         // A new résumé opens on its own page, where its profile is built.
                                         if (route.id == null) nav.navigate(com.careear.analyzer.ui.ResumeDetailRoute(id))
                                     },
@@ -288,7 +302,7 @@ class MainActivity : ComponentActivity() {
                             }
                             composable<com.careear.analyzer.ui.AiHubRoute> {
                                 com.careear.analyzer.ui.ai.AiHubScreen(
-                                    onBack = { nav.popBackStack() },
+                                    onBack = { nav.back() },
                                     onOpenConnection = { nav.navigate(AiSettingsRoute) },
                                     onOpenKnowledge = { nav.navigate(com.careear.analyzer.ui.KnowledgeRoute(it.name)) },
                                 )
@@ -296,30 +310,35 @@ class MainActivity : ComponentActivity() {
                             composable<com.careear.analyzer.ui.KnowledgeRoute> { entry ->
                                 val scope = com.careear.analyzer.data.knowledge.KnowledgeScope.valueOf(entry.toRoute<com.careear.analyzer.ui.KnowledgeRoute>().scope)
                                 com.careear.analyzer.ui.ai.KnowledgeScreen(
-                                    scope, onBack = { nav.popBackStack() },
+                                    scope, onBack = { nav.back() },
                                     onInterview = { nav.navigate(com.careear.analyzer.ui.KnowledgeInterviewRoute(scope.name)) },
                                 )
                             }
                             composable<com.careear.analyzer.ui.KnowledgeInterviewRoute> { entry ->
                                 val scope = com.careear.analyzer.data.knowledge.KnowledgeScope.valueOf(entry.toRoute<com.careear.analyzer.ui.KnowledgeInterviewRoute>().scope)
                                 com.careear.analyzer.ui.ai.KnowledgeInterviewScreen(
-                                    scope, onBack = { nav.popBackStack() },
+                                    scope, onBack = { nav.back() },
                                     onOpenConnection = { nav.navigate(AiSettingsRoute) },
                                 )
                             }
-                            composable<AboutRoute> { AboutScreen(onBack = { nav.popBackStack() }) }
+                            composable<AboutRoute> { AboutScreen(onBack = { nav.back() }) }
                             composable<com.careear.analyzer.ui.RecentJobsRoute> {
-                                com.careear.analyzer.ui.search.RecentJobsScreen(onBack = { nav.popBackStack() }, onOpenJob = { nav.navigate(JobDetailRoute(it)) })
+                                com.careear.analyzer.ui.search.RecentJobsScreen(onBack = { nav.back() }, onOpenJob = { nav.navigate(JobDetailRoute(it)) })
                             }
-                            composable<com.careear.analyzer.ui.SettingsRoute> { com.careear.analyzer.ui.settings.SettingsScreen(onBack = { nav.popBackStack() }) }
-                            composable<com.careear.analyzer.ui.SourcesRoute> { com.careear.analyzer.ui.settings.SourcesScreen(onBack = { nav.popBackStack() }) }
+                            composable<com.careear.analyzer.ui.SettingsRoute> { com.careear.analyzer.ui.settings.SettingsScreen(onBack = { nav.back() }) }
+                            composable<com.careear.analyzer.ui.SourcesRoute> { com.careear.analyzer.ui.settings.SourcesScreen(onBack = { nav.back() }) }
                         }
                         }
-                        com.careear.analyzer.ui.common.HelpFab(showHelp, helpAway, Modifier.align(androidx.compose.ui.Alignment.BottomEnd))
+                        // Help is a «?» in each screen's top bar now; nothing floats over the content.
                         }
                     }
                 }
             }
         }
     }
+}
+
+/** Back one screen, unless it is the only one left (popping that leaves a blank page). */
+private fun androidx.navigation.NavController.back() {
+    if (previousBackStackEntry != null) popBackStack()
 }

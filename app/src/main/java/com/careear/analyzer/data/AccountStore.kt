@@ -49,6 +49,17 @@ class AccountStore(context: Context) {
         if (fresh.isNotEmpty()) save(_connected.value + fresh, _guests.value + fresh)
     }
 
+    /**
+     * Job boards show up from the start, as a guest: their ads are public, and a new user should not have to
+     * find the accounts page before seeing them. Done once; a board the user disconnects stays off.
+     */
+    fun enableBoardsAsGuests(ids: List<String>) {
+        if (prefs.getBoolean(KEY_BOARDS_GUEST, false)) return
+        prefs.edit().putBoolean(KEY_BOARDS_GUEST, true).apply()
+        val fresh = ids.filterNot { it in _connected.value }
+        if (fresh.isNotEmpty()) save(_connected.value + fresh, _guests.value + fresh)
+    }
+
     fun connect(siteId: String, asGuest: Boolean) = save(
         connected = _connected.value + siteId,
         guests = if (asGuest) _guests.value + siteId else _guests.value - siteId,
@@ -71,6 +82,7 @@ class AccountStore(context: Context) {
         const val KEY_TRACKING = "tracking_sites"
         const val KEY_PUBLIC = "public_sources_v1"
         const val KEY_KNOWN_PUBLIC = "public_sources_known"
+        const val KEY_BOARDS_GUEST = "boards_as_guests_v1"
         /** Public sources added after the first set; switched on once on phones that had the app before. */
         val ADDED_LATER = setOf("linkedin")
     }

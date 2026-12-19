@@ -10,6 +10,7 @@ import com.careear.analyzer.data.model.JobPage
 import com.careear.analyzer.data.model.JobPosting
 import com.careear.analyzer.data.remote.WebPageLoader
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -39,8 +40,18 @@ class JobRepository(
             else if (adapter is com.careear.analyzer.data.adapter.DirectSiteAdapter) adapter.searchDirect(query, page)
             else adapter.adapt(loader.extract(adapter.site, adapter.searchUrl(query, page), adapter.extractionScript(page))))
                 .also { runCatching { onSeen(it.jobs) } }
+        }.map { loaded ->
+            when (loaded) {
+                is com.careear.analyzer.data.cache.Loaded.Cached -> loaded.copy(value = relevant(siteId, query, loaded.value))
+                is com.careear.analyzer.data.cache.Loaded.Fresh -> loaded.copy(value = relevant(siteId, query, loaded.value))
+            }
         }
     }
+
+    /** On sites whose search is loose, only ads whose title is about the searched words; paging goes on as the site says. */
+    private fun relevant(siteId: String, query: String, page: JobPage): JobPage =
+        if (siteId !in com.careear.analyzer.data.util.TitleRelevance.LOOSE_SEARCH) page
+        else page.copy(jobs = page.jobs.filter { com.careear.analyzer.data.util.TitleRelevance.matches(it.title, query) })
 
     /**
      * First page straight from the site (no cached copy), also stored in the cache so the app
@@ -50,12 +61,12 @@ class JobRepository(
         val adapter = adapters[siteId] ?: error("No adapter for $siteId")
         val page = if (adapter is com.careear.analyzer.data.adapter.DirectSiteAdapter) adapter.searchDirect(query, 1)
         else adapter.adapt(loader.extract(adapter.site, adapter.searchUrl(query, 1), adapter.extractionScript(1), interactive = false))
-        return page.also { cache.put(searchKey(siteId, query, 1), JobPage.serializer(), it); runCatching { onSeen(it.jobs) } }
+        return relevant(siteId, query, page.also { cache.put(searchKey(siteId, query, 1), JobPage.serializer(), it); runCatching { onSeen(it.jobs) } })
     }
 
     /** First results page as last cached, without going to the site. */
     suspend fun cachedFirstPage(siteId: String, query: String): JobPage? =
-        cache.get(searchKey(siteId, query, 1), JobPage.serializer())?.value
+        cache.get(searchKey(siteId, query, 1), JobPage.serializer())?.value?.let { relevant(siteId, query, it) }
 
     private fun searchKey(siteId: String, query: String, page: Int): String {
         val o = optionsFor(siteId).toSortedMap().entries.joinToString("&") { "${it.key}=${it.value}" }

@@ -182,33 +182,22 @@ class JobvisionSalaryClient(
         position: SalaryPosition,
         seniority: SeniorityFilter = SeniorityFilter.All,
     ): SalaryBenchmark? {
+        // JobVision's keyword search is fuzzy (an "Android" search also returns Unity, Flutter and even
+        // courier ads) and it ignores category ids, so only ads whose title names the position count.
+        val title = titleMatcher(position)
         val samples = mutableListOf<AdSalarySample>()
-        for (page in 1..2) {
+        for (page in 1..MAX_PAGES) {
             val body = JSONObject().apply {
-                if (position.isSoftwareChild || position.categoryId == null) {
-                    put("keyword", position.keyword)
-                } else {
-                    put("jobCategoryId", position.categoryId)
-                }
+                put("keyword", position.keyword)
+                if (position.isSoftwareChild) put("jobCategoryUrlTitle", "developer")
                 put("pageSize", 30)
                 put("requestedPage", page)
                 put("sortBy", 0)
             }
             val raw = runCatching { http.postJson("$JOB_API/v1/JobPost/List", body.toString()) }.getOrNull() ?: break
             val pageSamples = parseJobPostSalaries(raw)
-            samples += pageSamples.samples
+            samples += pageSamples.samples.filter { title.containsMatchIn(it.title) }
             if (pageSamples.totalReturned < 30) break
-        }
-        // If category filter returned no salaries, retry with keyword fallback.
-        if (samples.isEmpty() && !position.isSoftwareChild && position.keyword.isNotBlank()) {
-            val body = JSONObject()
-                .put("keyword", position.keyword)
-                .put("pageSize", 30)
-                .put("requestedPage", 1)
-                .put("sortBy", 0)
-            runCatching { http.postJson("$JOB_API/v1/JobPost/List", body.toString()) }.getOrNull()?.let {
-                samples += parseJobPostSalaries(it).samples
-            }
         }
         return computeBenchmark(
             samples = samples,
@@ -230,10 +219,11 @@ class JobvisionSalaryClient(
         private const val SALARY_API = "https://candidateapi.jobvision.ir/api/SalaryInsight"
         private const val JOB_API = "https://candidateapi.jobvision.ir/api"
         private const val SOFTWARE_CAT_ID = 30
-        private const val POSITIONS_CACHE_KEY = "jobvision:salary_positions:v1"
+        private const val POSITIONS_CACHE_KEY = "jobvision:salary_positions:v2"
+        private const val MAX_PAGES = 5
         private const val POSITIONS_TTL_MS = 7L * 24 * 3600_000L
 
-        internal data class AdSalarySample(val min: Float, val max: Float, val seniority: String?) {
+        internal data class AdSalarySample(val min: Float, val max: Float, val seniority: String?, val title: String = "") {
             val mid: Float get() = (min + max) / 2f
         }
 
@@ -262,7 +252,7 @@ class JobvisionSalaryClient(
                 }
                 if (low in 5f..600f && high in low..800f) {
                     val sen = p.optJSONObject("seniorityLevel")?.optString("titleFa")?.takeIf { it.isNotBlank() }
-                    out += AdSalarySample(low, high, sen)
+                    out += AdSalarySample(low, high, sen, p.optString("title"))
                 }
             }
             return ParsedPage(posts.length(), out)
@@ -357,6 +347,45 @@ class JobvisionSalaryClient(
             }
             return null
         }
+
+        /** What an ad's title must contain to count for [position]. */
+        internal fun titleMatcher(position: SalaryPosition): Regex {
+            val id = position.id.removePrefix("sw:").toIntOrNull()
+            val pattern = if (position.isSoftwareChild) SOFTWARE_TITLE[id] else null
+            if (pattern != null) return Regex(pattern, RegexOption.IGNORE_CASE)
+            val words = (position.titleFa.substringBefore(" - ").split(' ', '/', '،', '(', ')') +
+                position.titleEn.substringBefore(" - ").split(' ', '/', ',', '(', ')'))
+                .map { it.trim() }
+                .filter { it.length >= 3 && it.lowercase() !in GENERIC_WORDS }
+            val terms = words.ifEmpty { listOf(position.keyword) }.filter { it.isNotBlank() }
+            return Regex(terms.joinToString("|") { Regex.escape(it) }, RegexOption.IGNORE_CASE)
+        }
+
+        private val SOFTWARE_TITLE = mapOf(
+            33 to "android|اندروید",
+            45 to "\\bios\\b|آی ?او ?اس|swift",
+            40 to "flutter|فلاتر|react native|xamarin|ionic|کراس",
+            31 to "java(?!\\s?script)|جاوا(?!\\s?اسکریپت)|spring",
+            30 to "python|پایتون|django|جنگو",
+            28 to "\\.net|c#|دات ?نت|asp",
+            29 to "php|laravel|لاراول|پی ?اچ ?پی",
+            37 to "node|نود",
+            44 to "\\bgo\\b|golang|گولنگ",
+            32 to "react(?! native)|ری ?اکت",
+            38 to "angular|انگولار",
+            39 to "vue|nuxt",
+            34 to "front|فرانت|javascript|جاوا ?اسکریپت|html|css",
+            35 to "c\\+\\+|\\bqt\\b|سی ?پلاس",
+            36 to "database|\\bsql|oracle|پایگاه داده|دیتابیس|\\bdba\\b",
+            42 to "wordpress|وردپرس|\\bcms\\b",
+            43 to "windows|ویندوز|wpf|winform",
+            49 to "blockchain|بلاکچین|solidity",
+            50 to "ruby|rails",
+        )
+
+        private val GENERIC_WORDS = setOf(
+            "مدیریت", "کارشناس", "مهندسی", "خدمات", "طراحی", "مدیر", "سطوح", "and", "the", "manager", "engineering",
+        )
 
         private fun shortKeywordForChild(id: Int, raw: String): String = when (id) {
             28 -> "C# .NET"

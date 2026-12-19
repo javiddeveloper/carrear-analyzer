@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** Where «از من بپرس» is: questions → answers → suggestions to tick → saved. */
+/** Where «پرسش و پاسخ» is: questions → answers → suggestions to tick → saved. */
 data class InterviewUi(
     val step: Step = Step.Start,
     val questions: List<KnowledgeInterview.Question> = emptyList(),

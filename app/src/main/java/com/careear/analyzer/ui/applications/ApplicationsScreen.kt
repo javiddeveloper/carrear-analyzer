@@ -112,37 +112,59 @@ fun ApplicationsScreen(
     val shown = all.filter { it.siteId in signedIn }
     // Résumés sent to job boards and bids sent to freelance projects are different processes.
     var kind by rememberSaveable { mutableStateOf(0) }
+    val shelf = com.careear.analyzer.ui.common.rememberShelf()
+    val savedJobs by shelf.saved.collectAsStateWithLifecycle()
     val bids by (context.applicationContext as CareearApp).container.freelance.bids.all.collectAsStateWithLifecycle()
 
     Scaffold(topBar = {
         TopAppBar(
             title = {
                 Column {
-                    Text("درخواست‌ها", fontWeight = FontWeight.Bold)
-                    checkedAt.values.minOrNull()?.let {
+                    Text("آگهی‌ها", fontWeight = FontWeight.Bold)
+                    if (kind == 0) checkedAt.values.minOrNull()?.let {
                         Text("آخرین بررسی: ${PersianText.formatJalali(it)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             },
             actions = {
-                com.careear.analyzer.ui.common.HelpButton(com.careear.analyzer.ui.common.HelpTopics.applications(kind == 1))
+                com.careear.analyzer.ui.common.HelpButton(
+                    when (kind) {
+                        2 -> com.careear.analyzer.ui.common.HelpTopics.saved
+                        3 -> com.careear.analyzer.ui.common.HelpTopics.recent
+                        4 -> com.careear.analyzer.ui.common.HelpTopics.hidden
+                        else -> com.careear.analyzer.ui.common.HelpTopics.applications(kind == 1)
+                    }
+                )
                 if (kind == 0 && shown.isNotEmpty()) SortButton(ApplicationSort.entries.map { it to it.label }, sort, { sort = it })
-                if (refreshing) CircularProgressIndicator(Modifier.padding(end = Space.lg).size(22.dp), strokeWidth = 2.dp)
-                else if (signedIn.isNotEmpty()) IconButton(onClick = vm::refresh) { Icon(Icons.Outlined.Refresh, "بررسی دوباره") }
+                if (kind == 0) {
+                    if (refreshing) CircularProgressIndicator(Modifier.padding(end = Space.lg).size(22.dp), strokeWidth = 2.dp)
+                    else if (signedIn.isNotEmpty()) IconButton(onClick = vm::refresh) { Icon(Icons.Outlined.Refresh, "بررسی دوباره") }
+                }
             },
         )
     }) { outer ->
       Column(Modifier.padding(outer).fillMaxSize()) {
+        // Everything kept about ads, in one place: what was sent (jobs, freelance bids), then what was bookmarked,
+        // opened lately or hidden.
         com.careear.analyzer.ui.common.PillTabs(
             listOf(
-                com.careear.analyzer.ui.common.PillTab("رزومه‌ها", count = shown.size.takeIf { it > 0 }),
-                com.careear.analyzer.ui.common.PillTab("پیشنهادها", count = bids.count { it.status != com.careear.analyzer.data.freelance.BidStatus.Draft }.takeIf { it > 0 }),
+                com.careear.analyzer.ui.common.PillTab("ارسال‌شده", count = shown.size.takeIf { it > 0 }),
+                com.careear.analyzer.ui.common.PillTab("پیشنهاد فریلنس", count = bids.count { it.status != com.careear.analyzer.data.freelance.BidStatus.Draft }.takeIf { it > 0 }),
+                com.careear.analyzer.ui.common.PillTab("نشان‌شده", count = savedJobs.size.takeIf { it > 0 }),
+                com.careear.analyzer.ui.common.PillTab("دیده‌شده"),
+                com.careear.analyzer.ui.common.PillTab("پنهان"),
             ),
             selected = kind, onSelect = { kind = it }, modifier = Modifier.padding(vertical = Space.sm),
         )
         val padding = PaddingValues(0.dp)
+        when (kind) {
+            2 -> Box(Modifier.weight(1f)) { com.careear.analyzer.ui.search.SavedJobsScreen(onBack = {}, onOpenJob = onOpenJob, embedded = true) }
+            3 -> Box(Modifier.weight(1f)) { com.careear.analyzer.ui.search.RecentJobsScreen(onBack = {}, onOpenJob = onOpenJob, embedded = true) }
+            4 -> Box(Modifier.weight(1f)) { com.careear.analyzer.ui.search.HiddenJobsScreen(onBack = {}, onOpenJob = onOpenJob, embedded = true) }
+            else -> {}
+        }
         if (kind == 1) com.careear.analyzer.ui.freelance.BidsList(onOpenJob, byFit = false, modifier = Modifier.weight(1f))
-        else Box(Modifier.weight(1f)) {
+        else if (kind == 0) Box(Modifier.weight(1f)) {
         if (signedIn.isEmpty()) {
             EmptyState(
                 icon = AppIcons.Resume,

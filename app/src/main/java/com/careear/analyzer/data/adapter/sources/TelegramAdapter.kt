@@ -57,7 +57,7 @@ class TelegramAdapter(private val http: HttpClient, private val channels: () -> 
             .filter { matches(it.text, query) }
             .sortedByDescending { it.time }
         posts.forEach { texts[it.id] = it.text to it.time }
-        JobPage(posts.map { it.toJob(now) }, hasNextPage = false)
+        JobPage(posts.map { it.toJob(now, query) }, hasNextPage = false)
     }
 
     override suspend fun detailDirect(job: JobPosting): JobDetail {
@@ -76,9 +76,9 @@ class TelegramAdapter(private val http: HttpClient, private val channels: () -> 
     }
 
     private data class Post(val channel: String, val id: String, val text: String, val time: Long, val channelTitle: String?) {
-        fun toJob(now: Long): JobPosting {
+        fun toJob(now: Long, query: String = ""): JobPosting {
             val lines = text.lines().map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("#") }
-            val title = lines.firstOrNull()?.let(::clean)?.take(90) ?: "آگهی تلگرام"
+            val title = pickTitle(lines, query) ?: "آگهی تلگرام"
             val city = com.careear.analyzer.data.shelf.JobFacts.city(text)
             val salary = lines.firstOrNull { PersianText.salaryMillions(it) != null && it.length < 80 }
             val days = ((now - time) / DAY).toInt()
@@ -165,6 +165,21 @@ class TelegramAdapter(private val http: HttpClient, private val channels: () -> 
 
         /** Drops emoji and markers channels put around a title. */
         fun clean(s: String) = s.replace(Regex("[\\p{So}\\p{Cn}\\uFE0F\\u200D*_~|]+"), " ").replace(Regex("\\s+"), " ").trim().trim('-', ':', '،')
+
+        /**
+         * A post's title. Channels often post a digest of several ads under a banner («آگهی های استان : تهران»,
+         * «زمان ارسال: …»): the title is then the line that has the searched words, else the first line that
+         * isn't banner.
+         */
+        internal fun pickTitle(lines: List<String>, query: String = ""): String? {
+            val cleaned = lines.map(::clean).filter { it.length >= 3 }
+            val content = cleaned.filterNot { BANNER.containsMatchIn(it) }
+            val words = norm(query).split(Regex("\\s+")).filter { it.isNotBlank() }
+            val hit = if (words.isEmpty()) null else content.firstOrNull { line -> norm(line).let { n -> words.all { n.contains(it) } } }
+            return (hit ?: content.firstOrNull() ?: cleaned.firstOrNull())?.take(90)
+        }
+
+        private val BANNER = Regex("""^(آگهی\s*(‌|\s)?(ها|های)?\s*(استان|شهر|استخدام)|زمان\s*ارسال|کانال|عضو\s*شوید|@|https?://|استخدام\s*(در\s*)?(استان|شهر)?\s*[:：]?\s*\S{0,12}$)""")
 
         private fun companyIn(lines: List<String>): String? = lines.take(6).firstNotNullOfOrNull { COMPANY.find(it)?.value?.let(::clean) }
     }

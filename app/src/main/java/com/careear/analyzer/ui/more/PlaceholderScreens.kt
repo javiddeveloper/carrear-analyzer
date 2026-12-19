@@ -38,4 +38,4 @@ private fun ComingSoon(title: String, icon: ImageVector, body: String, onBack: (
 }
 
 @Composable
-fun AboutScreen(onBack: () -> Unit) = ComingSoon("دربارهٔ ما", Icons.Outlined.Info, "دربارهٔ کاریابی اینجا می‌آید.", onBack)
+fun AboutScreen(onBack: () -> Unit) = ComingSoon("دربارهٔ ما", Icons.Outlined.Info, "دربارهٔ کارجا اینجا می‌آید.", onBack)
